@@ -16,3 +16,7 @@ Statuses: `draft` → `spec_ready` → `ready` → `in_progress` → `needs_revi
 | SCH-006 | Add the RoomStore seam, the memory store, and the store contract suite | M1 | M1.6 | web-app | high | SCH-004 | | | | draft | | | tickets/SCH-006-roomstore-memory-store-contract.md |
 | SCH-007 | Add pure room rules and server auth helpers | M1 | M1.3,M1.4,M1.6 | web-app | high | SCH-004 | | | | draft | | | tickets/SCH-007-room-rules-and-auth-helpers.md |
 | SCH-008 | Add client API wrappers and per-room session storage | M1 | M1.1,M1.2 | web-app | standard | SCH-004 | | | | draft | | | tickets/SCH-008-client-api-and-session-storage.md |
+| SCH-009 | Add Upstash Redis store and env-based store selection | M1 | M1.6 | | high | SCH-006 | | | | draft | | | tickets/SCH-009-upstash-redis-store-and-env-store-selection.md |
+| SCH-010 | Add game service: create room, join, room view | M1 | M1.1,M1.2 | | high | SCH-004,SCH-006,SCH-007 | | | | draft | | | tickets/SCH-010-game-service-create-join-room-view.md |
+| SCH-011 | Replace starter home page and metadata with the create-room form | M1 | M1.1 | | standard | SCH-008 | | | | draft | | | tickets/SCH-011-create-room-home-page.md |
+| SCH-012 | Add room state polling hook | M1 | M1.2 | | high | SCH-008 | | | | draft | | | tickets/SCH-012-room-state-polling-hook.md |
