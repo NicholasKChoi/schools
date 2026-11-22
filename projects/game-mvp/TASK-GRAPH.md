@@ -20,3 +20,7 @@ Statuses: `draft` → `spec_ready` → `ready` → `in_progress` → `needs_revi
 | SCH-010 | Add game service: create room, join, room view | M1 | M1.1,M1.2 | | high | SCH-004,SCH-006,SCH-007 | | | | draft | | | tickets/SCH-010-game-service-create-join-room-view.md |
 | SCH-011 | Replace starter home page and metadata with the create-room form | M1 | M1.1 | | standard | SCH-008 | | | | draft | | | tickets/SCH-011-create-room-home-page.md |
 | SCH-012 | Add room state polling hook | M1 | M1.2 | | high | SCH-008 | | | | draft | | | tickets/SCH-012-room-state-polling-hook.md |
+| SCH-013 | Add game service rounds: finalize, submit answer, advance, end of game | M1 | M1.3,M1.4,M1.5,M1.6 | | high | SCH-010,SCH-005 | | | | draft | | | tickets/SCH-013-game-service-rounds.md |
+| SCH-014 | Add round, countdown, reveal views and host controls | M1 | M1.3,M1.4,M1.5 | | high | SCH-012,SCH-008 | | | | draft | | | tickets/SCH-014-round-countdown-reveal-views.md |
+| SCH-015 | Add HTTP API route handlers and runtime deps | M1 | M1.1,M1.2,M1.3,M1.4,M1.6 | | high | SCH-013,SCH-009 | | | | draft | | | tickets/SCH-015-http-api-route-handlers.md |
+| SCH-016 | Add room screen: route page, join form, lobby, player list, ended screen | M1 | M1.1,M1.2,M1.6 | | standard | SCH-012,SCH-014 | | | | draft | | | tickets/SCH-016-room-screen.md |
