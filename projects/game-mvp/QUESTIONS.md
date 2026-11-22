@@ -72,6 +72,7 @@ next: Q13
 kind: handoff
 blocks: M1.7 (A full game with at least 3 phones is played on a Vercel pr…)
 options: A) Done | B) Not now
+thread: 1574100644577677392
 
 Room state in production needs Upstash Redis on the Vercel project schools. Nothing blocks ticket work now; it is needed before the M1.7 phone test.
 - Run in a terminal in /home/choin/git/schools: vercel integration add upstash/upstash-kv (connect to Preview and Production)
