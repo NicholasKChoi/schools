@@ -68,31 +68,6 @@ An example, one of three items split from a backlog triage:
 
 next: Q20
 
-## Q12: Install Upstash Redis on the schools Vercel project
-kind: handoff
-blocks: M1.7 (A full game with at least 3 phones is played on a Vercel pr…)
-options: A) Done | B) Not now
-thread: 1574100644577677392
-
-Room state in production needs Upstash Redis on the Vercel project schools. Nothing blocks ticket work now; it is needed before the M1.7 phone test.
-- Run in a terminal in /home/choin/git/schools: vercel integration add upstash/upstash-kv (connect to Preview and Production)
-
-### Answer
-
-## Q17: SCH-009: how should the Redis scripts get tested before merge?
-kind: decision
-blocks: SCH-009 (Add Upstash Redis store and env-based store selection)
-options: A) Real Upstash DB: use the Vercel integration from Q12 | B) Local Redis test path: no hosted DB needed, extra tooling
-recommendation: A: Q12 already installs it; fewest moving parts
-research: reports/SCH-009-spec-gate-2.md
-thread: 1574107085170278636
-
-SCH-009 (Upstash Redis store) cannot merge until its Lua scripts run against a real database; the contract suite skips without one.
-- Option A: you provide a reachable Upstash DB (vercel env pull once the integration is installed, see Q12).
-- Option B: a local Redis path for tests (needs a tool choice).
-
-### Answer
-
 ## Q18: Merge PR #3 (add typecheck script)?
 kind: handoff
 blocks: SCH-003 (Add typecheck script)
