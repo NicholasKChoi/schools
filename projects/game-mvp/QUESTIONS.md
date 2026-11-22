@@ -66,7 +66,7 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q17
+next: Q19
 
 ## Q12: Install Upstash Redis on the schools Vercel project
 kind: handoff
@@ -79,63 +79,27 @@ Room state in production needs Upstash Redis on the Vercel project schools. Noth
 
 ### Answer
 
-## Q13: Ready-made, editable prompt packs for hosts: how should this be tracked?
+## Q17: SCH-009: how should the Redis scripts get tested before merge?
 kind: decision
-blocks: backlog
-options: A) Standalone bug | B) Standalone chore | C) Debug: cause unknown | D) Milestone: plan it as its own feature | E) Docs | F) Drop: not wanted
-recommendation: D: it adds new behavior and needs design, so it is not a bug or chore
-research: reports/M1-research-2.md
-priority: low
-thread: 1574102087351140535
+blocks: SCH-009 (Add Upstash Redis store and env-based store selection)
+options: A) Real Upstash DB: use the Vercel integration from Q12 | B) Local Redis test path: no hosted DB needed, extra tooling
+recommendation: A: Q12 already installs it; fewest moving parts
+research: reports/SCH-009-spec-gate-2.md
+thread: 1574107085170278636
 
-Only you can decide whether starting from a ready-made pack belongs in the product and where it is tracked; nothing else waits on this.
-- The idea: a host starts a game from a hand-written pack of prompts with accepted answers (no AI), then edits it, instead of typing every prompt.
-- Why: Jackbox and Kahoot both ship content, so hosts do not start from a blank page.
-- Cost: someone has to write the packs, and the edit flow needs design.
+SCH-009 (Upstash Redis store) cannot merge until its Lua scripts run against a real database; the contract suite skips without one.
+- Option A: you provide a reachable Upstash DB (vercel env pull once the integration is installed, see Q12).
+- Option B: a local Redis path for tests (needs a tool choice).
 
 ### Answer
 
-## Q14: Host picks when a round starts: how should this be tracked?
-kind: decision
-blocks: backlog
-options: A) Standalone bug | B) Standalone chore | C) Debug: cause unknown | D) Milestone: plan it in M2 | E) Docs | F) Drop: not wanted
-recommendation: D: your own request, new host-control behavior, fits M2
-research: reports/M1-research-2.md
-priority: low
-thread: 1574102098239299725
+## Q18: Merge PR #3 (add typecheck script)?
+kind: handoff
+blocks: SCH-003 (Add typecheck script)
+options: A) Done | B) Not now
+thread: 1574107087737323601
 
-Only you can decide where your own request lands; nothing else waits on this.
-- The request: the host chooses when each round starts instead of it starting automatically; you raised it when approving the M1 design.
-- Fit: the second milestone already lists host controls (skip prompt, kick player, end game).
-
-### Answer
-
-## Q15: 2 old follow-ups from the test-runner ticket: keep the defects only?
-kind: decision
-blocks: backlog
-options: A) Keep defects only | B) Triage each | C) Drop all
-recommendation: A: both are real failures on a fresh checkout with one shared fix
-research: reports/M1-research-2.md
-priority: low
-thread: 1574102101590544385
-
-Only you can decide how much cleanup is worth your review time; nothing else waits on this. Dev tooling only; nothing changes for players.
-- Typecheck fails on a fresh checkout until a generated types folder exists. Defect. Tag: chore.
-- Lint (includes the typecheck) fails the same way; earlier 'lint passed' may have relied on a leftover build. Defect, same cause. Tag: chore.
-- (The third old item, tests picking up the factory's work folders, is already folded into the first game ticket.)
-
-### Answer
-
-## Q16: 1 old follow-up from the CI ticket: drop it?
-kind: decision
-blocks: backlog
-options: A) Keep defects only | B) Triage each | C) Drop all
-recommendation: C: nothing is wrong today; it is a risk only
-research: reports/M1-research-2.md
-priority: low
-thread: 1574102105059238020
-
-Only you can decide whether a rare outside outage is worth a ticket; nothing else waits on this.
-- The app loads fonts from Google at build time, so a Google Fonts outage would fail the CI build until it recovers. Nothing fails now. Nit. Tag if kept: chore (host fonts locally).
+PR #3 (SCH-003 typecheck script, merge risk low) is an open draft. Auto-merge was denied by the permission classifier.
+- Merge it on GitHub, or run allow.sh --with-merge from a normal shell.
 
 ### Answer

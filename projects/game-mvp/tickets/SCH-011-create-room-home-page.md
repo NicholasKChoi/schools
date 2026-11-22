@@ -4,11 +4,11 @@
 - **Component**: web-app
 - **Milestone**: M1
 - **Priority**: high
-- **Risk**: standard
+- **Risk**: high
 - **Invariants**: No answer shown before the reveal (`src/app/**`, `src/components/**`; the form is the host's authoring screen and renders no player answers); One server-side matching function (`src/**`; `parseAnswerLines` only splits lines and neither normalizes nor de-duplicates, and the form never compares answers); Room password gates the room (`src/lib/**`; the form sends the password only in the create request and stores only the host session, never the password); Prompts stay hidden until played (`src/**`; the prompt list the host types stays in the form and the create request and is never stored client-side)
 - **Unverified assumptions**: `useRouter` from `next/navigation` can be replaced in a jsdom test with a mock, and the client `router.push` navigates to the room page in a real browser (the tests mock it; the room page ships in a later ticket); `FormData`/focus behavior in jsdom matches browsers for `element.focus()` and `document.activeElement` (the focus-on-first-invalid-field test runs in jsdom only)
 - **LOC estimate**: 70 (business logic only: `parse-answer-lines.ts` ~15, form state, validation mapping, submit flow ~55; markup, styling, and tests excluded)
-- **Depends on**: SCH-008
+- **Depends on**: SCH-004, SCH-008
 - **On merge**: none
 - **Source**: design/M1.md UI (Home `CreateRoomForm`), Answer-line format, Caller tables, Extension points (`initialPrompts`); plans/M1.md outline I; M1.1
 
@@ -33,7 +33,8 @@ Use design/M1.md names exactly. Imports from `src/` go through the `@/*` alias. 
 - Delete `public/file.svg`, `public/globe.svg`, `public/next.svg`, `public/vercel.svg`, `public/window.svg`. Only the starter `page.tsx` references them (a search of `src/` and `README.md` at the base finds no other reference); `src/app/favicon.ico` stays.
 - Colocated new tests in the default jsdom environment, using Testing Library (`@testing-library/react`, already installed; `@testing-library/user-event` is not installed and this ticket does not add it, so use `fireEvent`): `src/lib/game/parse-answer-lines.test.ts` (starts with `// @vitest-environment node`, per the design's rule for `src/lib/game/**`) and `src/components/create-room-form.test.tsx`. The form test replaces `next/navigation`'s `useRouter` and `@/lib/client/api`'s `createRoom` and `@/lib/client/session`'s `saveSession` with mocks; no real network or storage use is needed.
 - Docs: `README.md` covers setup, `npm test`, and deploys and does not describe the home page, so no doc becomes untrue. Existing tests: the search found no test that depends on this change (the one existing test, `src/components/harness-fixture.test.tsx`, is unrelated).
-- Review focus: the submit ordering (validate before any request, `saveSession` before `router.push`), and that the payload is built through `parseAnswerLines` and the schema rather than from raw textarea text.
+- A test that imports `src/app/layout.tsx` (to read its `metadata` export) must `vi.mock("next/font/google")`, since the layout calls `Geist` and `Geist_Mono` at module load and those cannot run under vitest; alternatively the page-level test plus the build carry the metadata criterion.
+- Risk is high because the result depends on the order of operations (PROJECT.md strongModelTriggers): validation before any request, `saveSession` before `router.push`, and at most one create request in flight (each request makes a room, which a revert cannot undo). Each of these has its own criterion below, and the payload must be built through `parseAnswerLines` and the schema rather than from raw textarea text.
 
 **Out of scope:** the room page `src/app/r/[roomId]/page.tsx` and every `src/components/room/*` component (the `router.push` target is built later), route handlers, the service, any server module, `createRoom` and `saveSession` themselves (SCH-008), the schemas and limits (SCH-004), ready-made prompt packs (only the `initialPrompts` prop is added), a host name or any player-facing field, and a Playwright or other browser test harness (none exists).
 
@@ -51,10 +52,16 @@ Single-component change outside the core control loop and no new cross-component
 - [ ] Submit flow, failure and busy state: while the mocked `createRoom` promise is pending the submit button is disabled and a second submit event sends no second request; after a resolved `ok: false` (a server code, for example `store_unavailable`, and a `network_error`) the error message is visible at the top of the form, every input still holds what was typed, the button is enabled again, and neither `saveSession` nor the router push was called. It fails if inputs are cleared, if the button stays disabled, or if a second request is sent while pending.
 - [ ] `CreateRoomForm` given an `initialPrompts` prop renders those prompts (text and answers one per line) in place of the single empty prompt, and a submit then sends them; omitted, it renders one empty prompt.
 - [ ] Neither the home page nor the layout metadata mentions "Create Next App" or "Generated by create next app", and the home page renders `CreateRoomForm` and no starter content: a test (or the metadata export read in a test) asserts the title and description strings do not contain "Create Next App", and `npm run build` passes with the home page prerendered (no request-data or `<Suspense>` error under `cacheComponents`). The five starter SVGs under `public/` no longer exist and nothing imports or references them (the typecheck and build pass; deleting them left no broken reference).
-- [ ] `parse-answer-lines.ts` and `create-room-form.tsx` import nothing marked `server-only` and no `node:` module (checked by review against the diff); the form imports `CreateRoomRequestSchema` and the limits from `src/lib/game/` and the client wrappers from `src/lib/client/` rather than redefining a limit, a schema rule, a URL, or the session key.
+- [ ] (respec 1) `parse-answer-lines.ts` and `create-room-form.tsx` stay client-safe: `npm run build` passes with the home page importing the form (Next fails a client bundle that imports `server-only` or a `node:` module), and `src/lib/game/parse-answer-lines.test.ts` runs under `// @vitest-environment node` with no `server-only` stub or alias applied to it. The form imports `CreateRoomRequestSchema` and the limits from `src/lib/game/` and the client wrappers from `src/lib/client/` rather than redefining a limit, a schema rule, a URL, or the session key.
 - [ ] `npm run lint && npx tsc --noEmit`, `npm run build`, and `npm test` pass.
 - [ ] No INVARIANTS.md regressions
 
 ## Open questions
 
 none
+
+## Re-spec 1 - 2026-11-22
+
+- Underspecified: Risk was `standard` although the result depends on order of operations (validate before request, `saveSession` before push, one request in flight), a strongModelTriggers item; the client-safe import criterion rested on a reviewer reading the diff.
+- Changed: Risk raised to high with the ordering rationale in Scope; the import criterion now rests on `npm run build` and the node-environment test with no `server-only` stub; Scope notes the `next/font/google` mock for a test that imports the layout; Depends on names SCH-004 alongside SCH-008.
+- No branch work exists yet; nothing to keep or discard.
