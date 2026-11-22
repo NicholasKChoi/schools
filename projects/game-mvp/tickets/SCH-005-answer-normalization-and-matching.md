@@ -1,0 +1,55 @@
+# SCH-005: Add answer normalization and the one matching function
+
+- **Type**: Feature
+- **Component**: web-app
+- **Milestone**: M1
+- **Priority**: high
+- **Risk**: high
+- **Invariants**: One server-side matching function (this ticket writes the function; both modules stay server-only and nothing client-side may import them); Prompts stay hidden until played (`src/**`; `computeReveal` takes one prompt and returns only the answers players gave, never the accepted-answer list); Room password gates the room (only because its `src/lib/**` path matches; the modules are pure and touch no room state)
+- **Unverified assumptions**: none
+- **LOC estimate**: 110 (business logic only: `normalize.ts` ~40, `match.ts` ~70; tests excluded)
+- **Depends on**: SCH-004
+- **On merge**: none
+- **Source**: design/M1.md Normalization, Matching (Contracts) and Behavior rules > Matching, Criteria map M1.5; plans/M1.md outline B; M1.5
+
+## Context
+
+Whether two answers are "the same" is the core of the game and is decided in exactly one server-side place: `normalizeAnswer` turns text into a comparison string, and `computeReveal` groups a round's answers by it and marks the players who share a group as schooled. This ticket adds those two pure modules and their tests; the service finalize step (a later ticket) is their only caller, so no route, store, or view changes.
+
+## Scope
+
+Use the design's export names exactly. The types `Prompt`, `PlayerRecord`, `RoundReveal`, and `RevealEntry` come from `src/lib/game/types.ts` as SCH-004 adds it (not yet integrated). SCH-004 also adds the Vitest alias that resolves `import "server-only"` to a stub, which these modules and tests rely on.
+
+- New `src/lib/game/normalize.ts`: first statement `import "server-only"`. Exports `normalizeAnswer(text: string): string` implementing design/M1.md "Normalization" in its stated order: NFKD and removal of combining marks, lowercase, `&` to ` and `, removal of the apostrophe characters `'`, `’`, `‘`, `` ` ``, every other character that is not a letter or number (`\p{L}`, `\p{N}`) to a space, split on whitespace and drop empties, drop a leading `the`/`a`/`an` only when more than one word remains, per-word singularization for words of 3+ characters (measured before singularizing: drop a trailing `s` unless it ends in `ss`; then `ie` to `y`; then drop a trailing `e`), join words with no separator. The design's sample list (Normalization, "Samples") is the starting test table. The regex forms with `\p{..}` and the `u` flag pass `tsc` at the repo's `ES2017` target (checked at the base).
+- New `src/lib/game/match.ts`: first statement `import "server-only"`. Exports the types `AnswerIndex` and `RevealInput` and the functions of design/M1.md "Matching":
+  - `buildAnswerIndex(prompt: Prompt): AnswerIndex`: a map from `normalizeAnswer(answer.text)` to the accepted-answer's list index; a key already present keeps the lower index; texts that normalize to `""` are skipped.
+  - `answerKey(text: string, index: AnswerIndex): string`: normalizes the raw `text` once; `"a:<i>"` when the index holds that normalized text, else `"n:<normalized>"`. It is the single place a text becomes a key.
+  - `computeReveal(input: RevealInput): RoundReveal` with `RevealInput = { roundIndex, prompt, players, answers }` (`players`: the round's `PlayerRecord`s in join order, used in the order given; `answers`: playerId to stored text). One entry per round player. `answer` is the player's text as display text (trimmed, inner whitespace collapsed, per the `RevealEntry` contract) or `null` when the player has no entry in `answers`; `group` is `null` iff `answer` is `null`, otherwise numbered from 0 in order of first appearance walking the players in join order, answered players only, one number per distinct key; `schooled` is true iff another entry has the same group. Entry order: schooled entries by group, then join order within a group; then answered unschooled entries by join order; then no-answer entries by join order. Entries in `answers` for ids not in `players` are ignored. The result is deterministic for the same input and does not mutate the input.
+  - Grouping uses `answerKey` over a `buildAnswerIndex(input.prompt)` built once per call; no other comparison of answer texts exists in the module.
+- New colocated tests `src/lib/game/normalize.test.ts` and `src/lib/game/match.test.ts`, each starting with `// @vitest-environment node`, written as tables per common.md Tests, helper builders in the file for `Prompt` and `PlayerRecord`.
+- Existing tests: none depends on this change (search of `src/` at the base finds only `harness-fixture.test.tsx`, unrelated). Docs: no doc becomes untrue (`README.md` covers setup and `npm test` only); the design is the contract reference.
+
+**Out of scope:** the service finalize step, `submitAnswer`'s empty-answer check (the service calls `normalizeAnswer`; a later ticket), the store, `rules.ts`, any client or UI code, fuzzy matching or aliases (M2), a pluralization dictionary or irregular plurals (`mice`, `viruses` stay non-matches), and any edit to `REPO.md` or `BACKLOG.md`.
+
+## Diagrams
+
+Single-component change outside the core control loop; no diagram required.
+
+## Acceptance criteria
+
+- [ ] `normalizeAnswer` returns the design's sample results: every sample pair under "Normalization > Samples" (`The Beatles`/`beatles`, `Spider-Man`/`spider man`, `Pokémon`, `Glasses`/`glass`, `Cherries`/`cherry`, `Shoes`/`shoe`, `Macy's`/`Macy`, `Rock & Roll`/`rock and roll`, `?!`) yields the listed output, and the documented non-matches (`virus` vs `viruses`, `mouse` vs `mice`, `NYC` vs `New York City`) yield different strings.
+- [ ] Each normalization step has a row a wrong implementation fails: an apostrophe is removed rather than turned into a space (`Macy's` vs `Macy`); `&` becomes `and` before punctuation is stripped (`Rock & Roll` vs `rock and roll`); a leading article is dropped only when more than one word remains (a lone `The` is not `""`) and only at the start (`Beauty and the Beast` keeps its inner `the`); singularization applies only to words of 3+ characters measured before singularizing (a 2-character word ending in `s` is unchanged); the three suffix rules apply in the order `s`, `ie`, `e` (`Cherries` and `Shoes` pin both orders); a compatibility character folds (fullwidth `ＮＹＣ` equals `nyc`); digits and non-Latin letters survive (a non-Latin word and a numeric answer do not normalize to `""`). A mutation check applies each rejected alternative as a working implementation and shows the named row fails.
+- [ ] Repeated calls with the same input, interleaved with other inputs, return the same value (a test fails on a stateful global regex).
+- [ ] `buildAnswerIndex` rows: a list with two entries that normalize equal (`New York`, `new york`) maps that key to the lower index; an entry that normalizes to `""` is skipped; an empty list gives an index that resolves nothing.
+- [ ] `answerKey` rows: a text that normalizes to a listed text gets the `a:<index>` form with the listed entry's index; an unlisted text gets the `n:<normalized>` form; two texts equal after normalization get the same key whether listed or not. `answerKey` applies `normalizeAnswer` to the raw text exactly once: a test uses a pair for which normalizing twice would change the outcome (for example a list entry `Bus` with the answer `Buses`, which differ after one pass and would match after two) and fails if the text or the listed entries are normalized a second time. No unit test of `answerKey` or `computeReveal` needs a store or a service.
+- [ ] A `computeReveal` table covers, with the design's inputs: listed match (`New York` and `new york` against list `New York`: one group, both schooled); unlisted identical match (two equal answers to a prompt that lists none: one group, both schooled); unlisted different answers (not grouped, `schooled` false); `NYC` against a listed `New York City` (no match); duplicate accepted entries (both answers group together whichever entry they equal); a player with no entry in `answers` (`answer`, `group` null, `schooled` false); a prompt with zero accepted answers.
+- [ ] `computeReveal` order and numbering: a test with at least 5 players in join order mixing two schooled groups (their members interleaved in join order), an answered unschooled player, and a no-answer player asserts the exact entry order of the design (schooled by group then join order, then answered unschooled, then no-answer), that group numbers follow first appearance in join order (not entry order and not key order), that an unschooled answered player still receives a group number that is not reused, and that the result is the same when called twice on the same input. It fails if the sort ignores join order within a group or numbers groups by alphabetical key.
+- [ ] `computeReveal` display text: an answer given with leading, trailing, or repeated inner spaces appears in the entry as trimmed with inner whitespace collapsed, and still groups with the equivalent clean answer; the `answers` input object and `players` array are unchanged afterwards. An entry in `answers` for a player not in `players` produces no entry.
+- [ ] `RoundReveal.roundIndex` equals the input `roundIndex`, and the returned entries carry the fields of `RevealEntry` only (no normalized string or key leaks into the result; a test serializes the result and checks it holds neither the `a:`/`n:` key text of any answer nor the accepted-answer list of the prompt).
+- [ ] `normalize.ts` and `match.ts` each begin with `import "server-only"`, and their tests run under `// @vitest-environment node`; a leftover reference to either module from a `"use client"` file does not exist at the end state (checked by review against the diff).
+- [ ] `npm test`, `npm run lint`, `npx next typegen && npx tsc --noEmit`, and `npm run build` pass.
+- [ ] No INVARIANTS.md regressions
+
+## Open questions
+
+- designer: what should `computeReveal` do with an answer whose text normalizes to `""` (for example `"?!"`)? The service rejects such text with `answer_empty` before storing, so play never produces one; as specified, `answerKey` gives it the key `n:` and two such answers would group together. Options: keep that, or treat it as a no-answer entry. No criterion covers this input until the designer picks.

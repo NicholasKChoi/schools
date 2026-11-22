@@ -1,18 +1,10 @@
 {
- "openPRs": {
-  "1": {
-   "headSha": "7e1a131b3027e69037b4206a2c0bd6b8d43d2319",
-   "rerunTally": 0
-  },
-  "2": {
-   "headSha": "7709d7cd296f49cb5435834b8489ab37ebb52215",
-   "rerunTally": 0
-  }
- },
+ "openPRs": {},
  "retro": {},
  "milestone": {
   "id": "M1",
   "step": "3 tickets",
   "waiting": []
- }
+ },
+ "lastBaseSha": "ebfea87222fb74bdf050f59feb023f11eb83cdf7"
 }

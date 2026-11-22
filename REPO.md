@@ -16,7 +16,7 @@ commands:
   shellSetup: ""                  # node v24 / npm already on the default PATH; no .nvmrc or engines
   build: "npm run build"
   lint: "npm run lint && npx tsc --noEmit"
-  unit: ""                        # no test runner yet (BACKLOG.md)
+  unit: "npm test"
   codegen: ""
   acceptance: ""                  # no harness yet (BACKLOG.md)
   acceptanceSetup: ""
@@ -75,7 +75,7 @@ read `node_modules/next/dist/docs/` before writing Next.js code.
 
 ## CI behavior
 
-No GitHub Actions workflows and no required checks. Vercel deploys every pushed branch (preview) and
+The `ci` workflow's `ci` job runs lint, type check, build, and tests on every PR (not a required check). Vercel deploys every pushed branch (preview) and
 `main` (production); the Vercel check is the only status on a PR. The state branch is excluded by
 `vercel.json` on `code-factory-state`.
 
