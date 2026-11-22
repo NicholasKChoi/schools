@@ -1,0 +1,58 @@
+import { z } from "zod";
+import {
+  ANSWER_MAX_LEN,
+  MAX_ACCEPTED_PER_PROMPT,
+  MAX_PROMPTS,
+  NAME_MAX_LEN,
+  PASSWORD_MAX_LEN,
+  PROMPT_MAX_LEN,
+  TIMER_OPTIONS,
+} from "./limits";
+
+const trimmedText = (max: number) => z.string().trim().min(1).max(max);
+
+const PromptSchema = z.object({
+  text: trimmedText(PROMPT_MAX_LEN),
+  answers: z
+    .array(z.object({ text: trimmedText(ANSWER_MAX_LEN) }))
+    .max(MAX_ACCEPTED_PER_PROMPT),
+});
+
+export const CreateRoomRequestSchema = z.object({
+  password: trimmedText(PASSWORD_MAX_LEN),
+  timerSeconds: z.literal(TIMER_OPTIONS),
+  prompts: z.array(PromptSchema).min(1).max(MAX_PROMPTS),
+});
+export type CreateRoomRequest = z.infer<typeof CreateRoomRequestSchema>;
+
+/** Type checks only: the service applies the password and name rules in its own order. */
+export const JoinRoomRequestSchema = z.object({
+  password: z.string(),
+  name: z.string(),
+});
+export type JoinRoomRequest = z.infer<typeof JoinRoomRequestSchema>;
+
+export const SubmitAnswerRequestSchema = z.object({
+  roundIndex: z.number().int().min(0),
+  text: trimmedText(ANSWER_MAX_LEN),
+});
+export type SubmitAnswerRequest = z.infer<typeof SubmitAnswerRequestSchema>;
+
+export const AdvanceRequestSchema = z.object({
+  from: z.discriminatedUnion("phase", [
+    z.object({ phase: z.literal("lobby"), roundIndex: z.null() }),
+    z.object({
+      phase: z.literal("revealed"),
+      roundIndex: z.number().int().min(0),
+    }),
+  ]),
+});
+export type AdvanceRequest = z.infer<typeof AdvanceRequestSchema>;
+
+export function normalizeName(
+  raw: string,
+): { name: string; nameKey: string } | null {
+  const name = raw.trim().replace(/\s+/g, " ");
+  if (name.length < 1 || name.length > NAME_MAX_LEN) return null;
+  return { name, nameKey: name.normalize("NFKC").toLowerCase() };
+}
