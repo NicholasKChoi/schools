@@ -137,6 +137,7 @@ options: A) Approve: planning starts | B) Not yet: I will reply with changes
 recommendation: A: every default has a stated alternative in the doc
 research: design/M1.md
 priority: high
+thread: 1573917159376035850
 
 Approve the M1 design and its defaults in one answer; the design is in design/M1.md.
 - Timer: host picks 30/45/60/90/120s per room, default 60; 1s grace after the deadline
