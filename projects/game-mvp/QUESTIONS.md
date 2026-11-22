@@ -66,95 +66,87 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q6
+next: Q11
 
-## Q1: Confirm the 7 things that must work for the first playable game? Yes: tickets get planned against them
+## Q6: Where should room state be stored?
+kind: decision
+blocks: M1 (A room of friends can play schools on their phones)
+options: A) Upstash Redis (Marketplace): simplest fit | B) Neon Postgres: more setup | C) Supabase: realtime built in, second account
+recommendation: A: short-lived key data, atomic writes, billed through Vercel
+research: design/M1.md
+priority: high
+thread: 1573917141516943432
+
+Room state must live outside the Vercel servers so every phone sees the same game.
+- A) Upstash Redis via Vercel Marketplace: fits short-lived many-small-writes state; ~324K commands per 30-phone 2h evening (free-tier limit unverified)
+- B) Neon Postgres: tables and migrations, heavier
+- C) Supabase: built-in realtime, but a second platform account
+You would install it once on the schools project before the M1.7 phone test.
+
+### Answer
+
+## Q7: How should phones get live updates?
+kind: decision
+blocks: M1 (A room of friends can play schools on their phones)
+options: A) Poll every 2s: robust, ~2s delay | B) Held-open stream: faster, fragile and costlier
+recommendation: A: no realtime provider on the Marketplace; polling is robust on phones
+research: design/M1.md
+priority: high
+thread: 1573917149284802621
+
+How phones learn that someone answered or the host advanced.
+- A) Each phone asks the server every 2s: works through screen locks and bad Wi-Fi; ~108K function calls per evening; updates within ~2s
+- B) Held-open stream per phone: sub-second, but needs pub/sub, keeps a function running per phone, drops when locked
+
+### Answer
+
+## Q8: Does the host play too?
+kind: decision
+blocks: M1 (A room of friends can play schools on their phones)
+options: A) Yes, host is player 1 with extra buttons | B) Host only runs the game
+recommendation: A: simpler, and a party host usually wants to play
+research: design/M1.md
+priority: high
+thread: 1573917152744837150
+
+Whether the host is also a player.
+- A) Yes: host enters a name at creation, is player 1, answers like everyone, and gets Start/Next buttons
+- B) Host only runs the game: no answer box, adds a host-only identity to every endpoint
+
+### Answer
+
+## Q9: Can accepted answers have aliases?
+kind: decision
+blocks: M1 (A room of friends can play schools on their phones)
+options: A) Yes, alternatives after = | B) No, one plain answer per line
+recommendation: A: otherwise the answer list does nothing in M1
+research: design/M1.md
+priority: high
+thread: 1573917155919929530
+
+Whether accepted answers can list alternatives.
+- A) Yes: one answer per line, alternatives after =, e.g. New York City = NYC = Big Apple; any of them counts as the same answer
+- B) Plain one-per-line list, no aliases (the list then changes nothing in M1, since identical unlisted answers already match)
+
+### Answer
+
+## Q10: Approve the M1 design and its defaults?
 kind: confirmation
 blocks: M1 (A room of friends can play schools on their phones)
-options: A) Approve all 7: planning starts on them | B) Not yet: I will reply with what to change
-recommendation: A: they cover the whole loop from create room to finished game on real phones
-research: reports/M1-research-1.md
+options: A) Approve: planning starts | B) Not yet: I will reply with changes
+recommendation: A: every default has a stated alternative in the doc
+research: design/M1.md
 priority: high
-thread: 1573913333424328885
-answered: 2026-11-22T04:12Z discord
 
-You set what "done" means for the first milestone; planning cannot start until you agree.
-- Home page: host makes a room with a password and a list of prompts, each with accepted answers, and gets a shareable link (the starter page goes away).
-- Joining: a player opens the link, enters the password and a name; every phone sees the player list update with no reload. At least 30 players per room.
-- Host runs the game: starts it and advances prompts. Players see only the current prompt, never later prompts or the answer lists.
-- Answering: one answer per player per round; phones show who has answered, not what. Round ends when everyone answered or the timer runs out; a timed-out player has no answer.
-- Reveal: all answers show at once; schooled players are marked. Answers are compared after ignoring case, punctuation, spacing, plurals, and must match the accepted list exactly. Two unlisted answers count as the same if identical after that cleanup.
-- Shared storage: room state lives in an external store so every Vercel server instance agrees; the game ends after the last prompt.
-- Proof: a full game with at least 3 phones is played on a Vercel preview.
-- Not in this milestone (comes next): fuzzy (typo-tolerant) matching, drink counting and summary, host controls (skip, kick, end game), rejoining, rooms expiring after 1 day.
-
-### Answer
-A) Approve all 7: planning starts on them
-
-## Q2: Add a browser test setup (Playwright) as a standalone chore?
-kind: decision
-blocks: backlog
-options: A) Standalone bug | B) Standalone chore | C) Debug it first | D) Make it a milestone | E) Docs only | F) Drop it
-recommendation: B, Priority medium: the acceptance check skips every ticket without it, and M1 is multi-phone realtime
-research: reports/M1-research-1.md
-thread: 1573913336528244778
-answered: 2026-11-22T04:12Z discord
-
-You decide whether browser-test infrastructure is worth a PR to review now; the first milestone's tickets run without automatic acceptance checks until it exists.
-- Backlog entry: build an acceptance harness with Playwright (browser end-to-end tests).
-- Without it every ticket's acceptance gate is skipped, so multi-phone behavior is only checked by hand.
-- Suggested ticket priority: medium.
+Approve the M1 design and its defaults in one answer; the design is in design/M1.md.
+- Timer: host picks 30/45/60/90/120s per room, default 60; 1s grace after the deadline
+- Matching: case, punctuation, whitespace removed entirely, 3 plural suffix rules, drops leading the/a/an, & = and
+- Room password compared trimmed, case-insensitive; names 1-20 chars unique ignoring case; up to 50 players, 2 to start
+- Late joiners allowed, play from next round; 1-50 prompts, zero accepted answers allowed
+- One answer per round, no editing; host advances after every reveal, last advance ends game
+- Reveal never shows the accepted list; seat kept in localStorage; room keys expire after 24h
+- JSON Route Handlers, in-memory store for local dev/tests; Vitest added by first ticket, no Playwright in M1
+- Starter public/*.svg deleted
+You must install Upstash on the project before M1.7.
 
 ### Answer
-F) Drop it
-
-## Q3: Add a unit test runner (Vitest) and npm test as a standalone chore?
-kind: decision
-blocks: backlog
-options: A) Standalone bug | B) Standalone chore | C) Debug it first | D) Make it a milestone | E) Docs only | F) Drop it
-recommendation: B, Priority high: builders have no way to check the answer-matching logic without it
-research: reports/M1-research-1.md
-thread: 1573913339564920934
-answered: 2026-11-22T04:12Z discord
-
-You decide whether this goes ahead of the game tickets; the answer cleanup and matching rules cannot be tested properly until it exists.
-- Backlog entry: add Vitest and an `npm test` script.
-- Today there is no test command at all, so matching and normalization code ships unchecked.
-- Suggested ticket priority: high.
-
-### Answer
-B) Standalone chore
-
-## Q4: Add GitHub Actions CI (checks on every PR) as a standalone chore?
-kind: decision
-blocks: backlog
-options: A) Standalone bug | B) Standalone chore | C) Debug it first | D) Make it a milestone | E) Docs only | F) Drop it
-recommendation: B, Priority medium: useful once tests and a typecheck exist
-research: reports/M1-research-1.md
-thread: 1573913342924296263
-answered: 2026-11-22T04:12Z discord
-
-You decide whether automated checks on every pull request are worth setting up now; nothing else waits on this.
-- Backlog entry: add GitHub Actions CI.
-- Most useful after the test runner and typecheck chores land, since it would run those.
-- Suggested ticket priority: medium.
-
-### Answer
-B) Standalone chore
-
-## Q5: Add a typecheck npm script as a standalone chore?
-kind: decision
-blocks: backlog
-options: A) Standalone bug | B) Standalone chore | C) Debug it first | D) Make it a milestone | E) Docs only | F) Drop it
-recommendation: B, Priority low: a tiny change that gives builders and CI a type check
-research: reports/M1-research-1.md
-priority: low
-thread: 1573913346036731994
-answered: 2026-11-22T04:12Z discord
-
-You decide whether this small cleanup is worth a PR now; nothing else waits on it.
-- Backlog entry: add a typecheck script (type errors checked without a full build).
-- Suggested ticket priority: low.
-
-### Answer
-B) Standalone chore
