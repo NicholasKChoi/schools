@@ -12,3 +12,25 @@ The total refunded on an order is at most the amount captured.
 Paths: src/billing/**, src/orders/refund*.ts
 Likely break: a partial refund that checks only its own amount, not the running total.
 -->
+
+## No answer shown before the reveal
+Until a round is revealed, no player's screen shows another player's answer to the current prompt.
+(Players are assumed honest: this is a UI rule, not a server-side secrecy guarantee.)
+Paths: src/app/**, src/components/**
+Likely break: a lobby or progress view that renders submitted answers instead of only who has answered.
+
+## One server-side matching function
+Whether two answers are the same is decided on the server by one shared function, applied
+identically to every pair; no client computes sameness.
+Paths: src/**
+Likely break: a component that re-normalizes or compares answers itself to highlight matches.
+
+## Room password gates the room
+A client without the room's password cannot join, read the room's state, or submit an answer.
+Paths: src/app/**/route.ts, src/app/**/actions.ts, src/lib/**
+Likely break: a new read endpoint or server action that loads room state by room id alone.
+
+## Prompts stay hidden until played
+Players see a prompt only once its round starts; the prompt list and accepted answers reach only the host.
+Paths: src/**
+Likely break: a room-state payload that includes the full prompt list for every client.

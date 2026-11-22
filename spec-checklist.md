@@ -16,3 +16,14 @@ line applies only to diffs touching those globs.
 ## Naming
 
 - [ ] Names state intent, not the one mode that is true today. No dead or aspirational enum values.
+
+## Game rules
+
+- [ ] No component renders another player's answer for an unrevealed round.
+  Paths: src/app/**, src/components/**
+- [ ] Every sameness decision calls the one shared server-side matching function; no client code compares answers.
+  Paths: src/**
+- [ ] Every new route handler or server action that reads or writes a room checks the room password (or a session derived from it).
+  Paths: src/app/**/route.ts, src/app/**/actions.ts, src/lib/**
+- [ ] Room-state payloads sent to players omit unplayed prompts and the accepted-answer lists.
+  Paths: src/**

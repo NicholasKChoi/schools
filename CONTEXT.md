@@ -31,3 +31,6 @@ same thing as someone else got "schooled" and drinks.
 
 <!-- Non-goals for the whole repo, so reviewers can flag scope creep. A project's own non-goals go in
      its PROJECT.md. -->
+
+- Accounts or sign-in; players are anonymous.
+- AI or LLM answer matching.

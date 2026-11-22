@@ -1,0 +1,53 @@
+# Schools MVP: Milestones
+
+<!-- One section per milestone. The planner turns a milestone into tickets; status reports coverage. -->
+
+## M1: A room of friends can play schools on their phones
+
+**Outcome:** The host creates a room with a password and a list of prompts, each with its accepted
+answers, and shares a link. Players join on their phones with a display name, answer each prompt
+before a timer runs out, and see every answer revealed at once with schooled players marked. The
+starter page is gone.
+
+### Exit criteria
+
+Each criterion gets an id so tickets and evidence can point at it. Mark the kind:
+`code` (tickets can satisfy it), `ops` (a human action: rollout, agreement, sign-off), or `evidence`
+(a measurement or report).
+
+| id | criterion | kind | covered by | status |
+|----|-----------|------|------------|--------|
+
+### Delivery sequence
+
+1. Room creation (password, prompts with accepted-answer lists) and joining with a display name.
+2. Live room state on every phone.
+3. Rounds: answering with a timer, simultaneous reveal.
+4. Matching: normalization and exact match to the accepted-answer list.
+
+### Safety and contracts
+
+- Room state must live outside a single function instance (Vercel functions share no memory).
+- The UI never shows another player's answer before the reveal.
+
+## M2: A full evening of play
+
+**Outcome:** A room runs smoothly for a couple of hours with ~30 players: fuzzy answer matching,
+drink counting with a screenshot-able summary, host controls (skip prompt, kick player, end game),
+rejoining after a dropped connection, and rooms expiring after 1 day.
+
+### Exit criteria
+
+| id | criterion | kind | covered by | status |
+|----|-----------|------|------------|--------|
+
+### Delivery sequence
+
+1. Drink counting and summary.
+2. Host controls.
+3. Fuzzy matching.
+4. Rejoin and room expiry.
+
+### Safety and contracts
+
+- Score must survive reconnects for the whole evening.
