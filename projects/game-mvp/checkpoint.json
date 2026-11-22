@@ -1,1 +1,24 @@
-{"openPRs": {}, "retro": {}, "milestone": {"id": "M1", "step": "1b design approval", "waiting": ["Q6", "Q7", "Q8", "Q9", "Q10"]}}
+{
+ "openPRs": {
+  "1": {
+   "headSha": "7e1a131b3027e69037b4206a2c0bd6b8d43d2319",
+   "rerunTally": 0
+  },
+  "2": {
+   "headSha": "7709d7cd296f49cb5435834b8489ab37ebb52215",
+   "rerunTally": 0
+  }
+ },
+ "retro": {},
+ "milestone": {
+  "id": "M1",
+  "step": "1b design approval",
+  "waiting": [
+   "Q6",
+   "Q7",
+   "Q8",
+   "Q9",
+   "Q10"
+  ]
+ }
+}

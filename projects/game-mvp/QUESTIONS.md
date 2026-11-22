@@ -66,7 +66,7 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q11
+next: Q12
 
 ## Q6: Where should room state be stored?
 kind: decision
@@ -149,5 +149,17 @@ Approve the M1 design and its defaults in one answer; the design is in design/M1
 - JSON Route Handlers, in-memory store for local dev/tests; Vitest added by first ticket, no Playwright in M1
 - Starter public/*.svg deleted
 You must install Upstash on the project before M1.7.
+
+### Answer
+
+## Q11: Merge PR #1 and #2 (auto-merge was denied)
+kind: handoff
+blocks: SCH-001 (Add Vitest unit test runner), SCH-002 (Add GitHub Actions CI), SCH-003 (Add typecheck script)
+options: A) Done, merged or allowed | B) Not now
+thread: 1573921893684224030
+
+PRs #1 (SCH-001 Vitest runner) and #2 (SCH-002 GitHub Actions CI) are open drafts on main. Both are medium risk, passed every gate, and PR #2's ci check is green. They qualify under autoMerge (maxMergeRisk high), but the merge command was denied by the permission classifier in this session. SCH-003 (typecheck script) waits on SCH-001 merging.
+- Option A: mark both ready and merge them yourself on GitHub (SCH-001 first)
+- Option B: run in a normal shell: bash /home/choin/git/code-factory/scripts/allow.sh --with-merge /home/choin/git/schools, then the next pass merges them
 
 ### Answer
