@@ -125,6 +125,7 @@ blocks: backlog
 options: A) Standalone bug | B) Standalone chore | C) Debug it first | D) Make it a milestone | E) Docs only | F) Drop it
 recommendation: B, Priority medium: useful once tests and a typecheck exist
 research: reports/M1-research-1.md
+thread: 1573913342924296263
 
 You decide whether automated checks on every pull request are worth setting up now; nothing else waits on this.
 - Backlog entry: add GitHub Actions CI.
@@ -140,6 +141,7 @@ options: A) Standalone bug | B) Standalone chore | C) Debug it first | D) Make i
 recommendation: B, Priority low: a tiny change that gives builders and CI a type check
 research: reports/M1-research-1.md
 priority: low
+thread: 1573913346036731994
 
 You decide whether this small cleanup is worth a PR now; nothing else waits on it.
 - Backlog entry: add a typecheck script (type errors checked without a full build).
