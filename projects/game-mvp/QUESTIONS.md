@@ -76,6 +76,7 @@ recommendation: A: they cover the whole loop from create room to finished game o
 research: reports/M1-research-1.md
 priority: high
 thread: 1573913333424328885
+answered: 2026-11-22T04:12Z discord
 
 You set what "done" means for the first milestone; planning cannot start until you agree.
 - Home page: host makes a room with a password and a list of prompts, each with accepted answers, and gets a shareable link (the starter page goes away).
@@ -88,6 +89,7 @@ You set what "done" means for the first milestone; planning cannot start until y
 - Not in this milestone (comes next): fuzzy (typo-tolerant) matching, drink counting and summary, host controls (skip, kick, end game), rejoining, rooms expiring after 1 day.
 
 ### Answer
+A) Approve all 7: planning starts on them
 
 ## Q2: Add a browser test setup (Playwright) as a standalone chore?
 kind: decision
@@ -96,6 +98,7 @@ options: A) Standalone bug | B) Standalone chore | C) Debug it first | D) Make i
 recommendation: B, Priority medium: the acceptance check skips every ticket without it, and M1 is multi-phone realtime
 research: reports/M1-research-1.md
 thread: 1573913336528244778
+answered: 2026-11-22T04:12Z discord
 
 You decide whether browser-test infrastructure is worth a PR to review now; the first milestone's tickets run without automatic acceptance checks until it exists.
 - Backlog entry: build an acceptance harness with Playwright (browser end-to-end tests).
@@ -103,6 +106,7 @@ You decide whether browser-test infrastructure is worth a PR to review now; the 
 - Suggested ticket priority: medium.
 
 ### Answer
+F) Drop it
 
 ## Q3: Add a unit test runner (Vitest) and npm test as a standalone chore?
 kind: decision
@@ -111,6 +115,7 @@ options: A) Standalone bug | B) Standalone chore | C) Debug it first | D) Make i
 recommendation: B, Priority high: builders have no way to check the answer-matching logic without it
 research: reports/M1-research-1.md
 thread: 1573913339564920934
+answered: 2026-11-22T04:12Z discord
 
 You decide whether this goes ahead of the game tickets; the answer cleanup and matching rules cannot be tested properly until it exists.
 - Backlog entry: add Vitest and an `npm test` script.
@@ -118,6 +123,7 @@ You decide whether this goes ahead of the game tickets; the answer cleanup and m
 - Suggested ticket priority: high.
 
 ### Answer
+B) Standalone chore
 
 ## Q4: Add GitHub Actions CI (checks on every PR) as a standalone chore?
 kind: decision
@@ -126,6 +132,7 @@ options: A) Standalone bug | B) Standalone chore | C) Debug it first | D) Make i
 recommendation: B, Priority medium: useful once tests and a typecheck exist
 research: reports/M1-research-1.md
 thread: 1573913342924296263
+answered: 2026-11-22T04:12Z discord
 
 You decide whether automated checks on every pull request are worth setting up now; nothing else waits on this.
 - Backlog entry: add GitHub Actions CI.
@@ -133,6 +140,7 @@ You decide whether automated checks on every pull request are worth setting up n
 - Suggested ticket priority: medium.
 
 ### Answer
+B) Standalone chore
 
 ## Q5: Add a typecheck npm script as a standalone chore?
 kind: decision
@@ -142,9 +150,11 @@ recommendation: B, Priority low: a tiny change that gives builders and CI a type
 research: reports/M1-research-1.md
 priority: low
 thread: 1573913346036731994
+answered: 2026-11-22T04:12Z discord
 
 You decide whether this small cleanup is worth a PR now; nothing else waits on it.
 - Backlog entry: add a typecheck script (type errors checked without a full build).
 - Suggested ticket priority: low.
 
 ### Answer
+B) Standalone chore
