@@ -17,6 +17,13 @@ Each criterion gets an id so tickets and evidence can point at it. Mark the kind
 
 | id | criterion | kind | covered by | status |
 |----|-----------|------|------------|--------|
+| M1.1 | The home page (replacing the starter page and "Create Next App" metadata) lets a host create a room with a password, a list of prompts each with its accepted answers, and get a shareable room link. | code | | open |
+| M1.2 | A player opens the room link, enters the password and a display name, and joins; every phone in the room sees the player list update without a reload. Rooms accept at least 30 players. | code | | open |
+| M1.3 | The host starts the game and advances prompts; each player sees only the current prompt, never unplayed prompts or accepted-answer lists. | code | | open |
+| M1.4 | Each player submits one answer per round; all phones show who has answered but not what. The round ends when every player has answered or the timer expires; a player who timed out has no answer. | code | | open |
+| M1.5 | When the round ends, every phone reveals all answers at once and marks schooled players: answers are normalized (case, punctuation, whitespace, plurals) and matched exactly to the accepted-answer list; two unlisted answers match when identical after normalization. | code | | open |
+| M1.6 | Room state lives in an external store, so it is consistent across Vercel function instances; the game ends after the last prompt. | code | | open |
+| M1.7 | A full game with at least 3 phones is played on a Vercel preview deployment. | evidence | | open |
 
 ### Delivery sequence
 
