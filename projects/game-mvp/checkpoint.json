@@ -12,13 +12,7 @@
  "retro": {},
  "milestone": {
   "id": "M1",
-  "step": "1b design approval",
-  "waiting": [
-   "Q6",
-   "Q7",
-   "Q8",
-   "Q9",
-   "Q10"
-  ]
+  "step": "3 tickets",
+  "waiting": []
  }
 }

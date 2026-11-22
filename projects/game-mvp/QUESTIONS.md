@@ -66,100 +66,14 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q12
+next: Q13
 
-## Q6: Where should room state be stored?
-kind: decision
-blocks: M1 (A room of friends can play schools on their phones)
-options: A) Upstash Redis (Marketplace): simplest fit | B) Neon Postgres: more setup | C) Supabase: realtime built in, second account
-recommendation: A: short-lived key data, atomic writes, billed through Vercel
-research: design/M1.md
-priority: high
-thread: 1573917141516943432
-
-Room state must live outside the Vercel servers so every phone sees the same game.
-- A) Upstash Redis via Vercel Marketplace: fits short-lived many-small-writes state; ~324K commands per 30-phone 2h evening (free-tier limit unverified)
-- B) Neon Postgres: tables and migrations, heavier
-- C) Supabase: built-in realtime, but a second platform account
-You would install it once on the schools project before the M1.7 phone test.
-
-### Answer
-
-## Q7: How should phones get live updates?
-kind: decision
-blocks: M1 (A room of friends can play schools on their phones)
-options: A) Poll every 2s: robust, ~2s delay | B) Held-open stream: faster, fragile and costlier
-recommendation: A: no realtime provider on the Marketplace; polling is robust on phones
-research: design/M1.md
-priority: high
-thread: 1573917149284802621
-
-How phones learn that someone answered or the host advanced.
-- A) Each phone asks the server every 2s: works through screen locks and bad Wi-Fi; ~108K function calls per evening; updates within ~2s
-- B) Held-open stream per phone: sub-second, but needs pub/sub, keeps a function running per phone, drops when locked
-
-### Answer
-
-## Q8: Does the host play too?
-kind: decision
-blocks: M1 (A room of friends can play schools on their phones)
-options: A) Yes, host is player 1 with extra buttons | B) Host only runs the game
-recommendation: A: simpler, and a party host usually wants to play
-research: design/M1.md
-priority: high
-thread: 1573917152744837150
-
-Whether the host is also a player.
-- A) Yes: host enters a name at creation, is player 1, answers like everyone, and gets Start/Next buttons
-- B) Host only runs the game: no answer box, adds a host-only identity to every endpoint
-
-### Answer
-
-## Q9: Can accepted answers have aliases?
-kind: decision
-blocks: M1 (A room of friends can play schools on their phones)
-options: A) Yes, alternatives after = | B) No, one plain answer per line
-recommendation: A: otherwise the answer list does nothing in M1
-research: design/M1.md
-priority: high
-thread: 1573917155919929530
-
-Whether accepted answers can list alternatives.
-- A) Yes: one answer per line, alternatives after =, e.g. New York City = NYC = Big Apple; any of them counts as the same answer
-- B) Plain one-per-line list, no aliases (the list then changes nothing in M1, since identical unlisted answers already match)
-
-### Answer
-
-## Q10: Approve the M1 design and its defaults?
-kind: confirmation
-blocks: M1 (A room of friends can play schools on their phones)
-options: A) Approve: planning starts | B) Not yet: I will reply with changes
-recommendation: A: every default has a stated alternative in the doc
-research: design/M1.md
-priority: high
-thread: 1573917159376035850
-
-Approve the M1 design and its defaults in one answer; the design is in design/M1.md.
-- Timer: host picks 30/45/60/90/120s per room, default 60; 1s grace after the deadline
-- Matching: case, punctuation, whitespace removed entirely, 3 plural suffix rules, drops leading the/a/an, & = and
-- Room password compared trimmed, case-insensitive; names 1-20 chars unique ignoring case; up to 50 players, 2 to start
-- Late joiners allowed, play from next round; 1-50 prompts, zero accepted answers allowed
-- One answer per round, no editing; host advances after every reveal, last advance ends game
-- Reveal never shows the accepted list; seat kept in localStorage; room keys expire after 24h
-- JSON Route Handlers, in-memory store for local dev/tests; Vitest added by first ticket, no Playwright in M1
-- Starter public/*.svg deleted
-You must install Upstash on the project before M1.7.
-
-### Answer
-
-## Q11: Merge PR #1 and #2 (auto-merge was denied)
+## Q12: Install Upstash Redis on the schools Vercel project
 kind: handoff
-blocks: SCH-001 (Add Vitest unit test runner), SCH-002 (Add GitHub Actions CI), SCH-003 (Add typecheck script)
-options: A) Done, merged or allowed | B) Not now
-thread: 1573921893684224030
+blocks: M1.7 (A full game with at least 3 phones is played on a Vercel pr…)
+options: A) Done | B) Not now
 
-PRs #1 (SCH-001 Vitest runner) and #2 (SCH-002 GitHub Actions CI) are open drafts on main. Both are medium risk, passed every gate, and PR #2's ci check is green. They qualify under autoMerge (maxMergeRisk high), but the merge command was denied by the permission classifier in this session. SCH-003 (typecheck script) waits on SCH-001 merging.
-- Option A: mark both ready and merge them yourself on GitHub (SCH-001 first)
-- Option B: run in a normal shell: bash /home/choin/git/code-factory/scripts/allow.sh --with-merge /home/choin/git/schools, then the next pass merges them
+Room state in production needs Upstash Redis on the Vercel project schools. Nothing blocks ticket work now; it is needed before the M1.7 phone test.
+- Run in a terminal in /home/choin/git/schools: vercel integration add upstash/upstash-kv (connect to Preview and Production)
 
 ### Answer
