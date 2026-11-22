@@ -12,7 +12,7 @@ export function parseAuthHeader(header: string | null): Session | null {
   if (header === null || !header.startsWith(PREFIX)) return null;
   const credential = header.slice(PREFIX.length);
   const dot = credential.indexOf(".");
-  if (dot < 1) return null;
+  if (dot === -1) return null;
   const id = credential.slice(0, dot);
   const token = credential.slice(dot + 1);
   if (token === "") return null;

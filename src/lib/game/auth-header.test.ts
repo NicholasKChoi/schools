@@ -14,6 +14,8 @@ describe("parseAuthHeader", () => {
       { role: "player", playerId, token: "x" },
     ],
     ["no dot", "Bearer abc", null],
+    ["no dot, host-like", "Bearer hostx", null],
+    ["no dot, id-like", `Bearer ${playerId}x`, null],
     ["empty id", "Bearer .x", null],
     ["lowercase prefix", "bearer host.x", null],
     ["11-char id", `Bearer ${playerId.slice(0, 11)}.x`, null],
