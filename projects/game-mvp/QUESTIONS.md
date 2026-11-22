@@ -66,7 +66,7 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q20
+next: Q21
 
 ## Q18: Merge PR #3 (add typecheck script)?
 kind: handoff
