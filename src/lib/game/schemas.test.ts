@@ -1,0 +1,166 @@
+// @vitest-environment node
+import { describe, expect, it } from "vitest";
+import {
+  ANSWER_MAX_LEN,
+  MAX_ACCEPTED_PER_PROMPT,
+  MAX_PROMPTS,
+  NAME_MAX_LEN,
+  PASSWORD_MAX_LEN,
+  PROMPT_MAX_LEN,
+  TIMER_OPTIONS,
+} from "./limits";
+import {
+  AdvanceRequestSchema,
+  CreateRoomRequestSchema,
+  JoinRoomRequestSchema,
+  SubmitAnswerRequestSchema,
+  normalizeName,
+} from "./schemas";
+
+const prompt = { text: "Name a fruit", answers: [{ text: "apple" }] };
+const create = (over: Record<string, unknown> = {}) => ({
+  password: "pizza",
+  timerSeconds: 60,
+  prompts: [prompt],
+  ...over,
+});
+const withPrompt = (over: Record<string, unknown>) =>
+  create({ prompts: [{ ...prompt, ...over }] });
+const answers = (n: number) =>
+  Array.from({ length: n }, (_, i) => ({ text: `a${i}` }));
+const prompts = (n: number) => Array.from({ length: n }, () => prompt);
+
+describe("CreateRoomRequestSchema", () => {
+  it.each<[string, unknown, boolean]>([
+    ["password at the limit", create({ password: "p".repeat(PASSWORD_MAX_LEN) }), true],
+    ["password one past the limit", create({ password: "p".repeat(PASSWORD_MAX_LEN + 1) }), false],
+    ["empty password", create({ password: "" }), false],
+    ["whitespace-only password", create({ password: "   " }), false],
+    ["padded password at the limit", create({ password: ` ${"p".repeat(PASSWORD_MAX_LEN)} ` }), true],
+    ["prompt text at the limit", withPrompt({ text: "t".repeat(PROMPT_MAX_LEN) }), true],
+    ["prompt text one past the limit", withPrompt({ text: "t".repeat(PROMPT_MAX_LEN + 1) }), false],
+    ["whitespace-only prompt text", withPrompt({ text: "  \t " }), false],
+    ["padded prompt text at the limit", withPrompt({ text: ` ${"t".repeat(PROMPT_MAX_LEN)} ` }), true],
+    ["answer text at the limit", withPrompt({ answers: [{ text: "x".repeat(ANSWER_MAX_LEN) }] }), true],
+    ["answer text one past the limit", withPrompt({ answers: [{ text: "x".repeat(ANSWER_MAX_LEN + 1) }] }), false],
+    ["whitespace-only answer text", withPrompt({ answers: [{ text: "   " }] }), false],
+    ["padded answer text at the limit", withPrompt({ answers: [{ text: ` ${"x".repeat(ANSWER_MAX_LEN)} ` }] }), true],
+    ["accepted answers at the limit", withPrompt({ answers: answers(MAX_ACCEPTED_PER_PROMPT) }), true],
+    ["accepted answers one past the limit", withPrompt({ answers: answers(MAX_ACCEPTED_PER_PROMPT + 1) }), false],
+    ["zero accepted answers", withPrompt({ answers: [] }), true],
+    ["prompts at the limit", create({ prompts: prompts(MAX_PROMPTS) }), true],
+    ["prompts one past the limit", create({ prompts: prompts(MAX_PROMPTS + 1) }), false],
+    ["no prompts", create({ prompts: [] }), false],
+    ["timer outside the options", create({ timerSeconds: 61 }), false],
+    ["timer as a string", create({ timerSeconds: "60" }), false],
+  ])("%s", (_name, input, accepted) => {
+    expect(CreateRoomRequestSchema.safeParse(input).success).toBe(accepted);
+  });
+
+  it.each(TIMER_OPTIONS)("accepts timer option %i", (timerSeconds) => {
+    expect(CreateRoomRequestSchema.safeParse(create({ timerSeconds })).success).toBe(true);
+  });
+
+  it("parses padded values to their trimmed strings", () => {
+    const parsed = CreateRoomRequestSchema.parse({
+      password: ` ${"p".repeat(PASSWORD_MAX_LEN)} `,
+      timerSeconds: 30,
+      prompts: [{ text: ` ${"t".repeat(PROMPT_MAX_LEN)} `, answers: [{ text: ` ${"x".repeat(ANSWER_MAX_LEN)} ` }] }],
+    });
+    expect(parsed.password).toBe("p".repeat(PASSWORD_MAX_LEN));
+    expect(parsed.prompts[0].text).toBe("t".repeat(PROMPT_MAX_LEN));
+    expect(parsed.prompts[0].answers[0].text).toBe("x".repeat(ANSWER_MAX_LEN));
+  });
+
+  it("strips an unknown key without rejecting", () => {
+    const parsed = CreateRoomRequestSchema.parse(create({ hostName: "Ann" }));
+    expect(parsed).not.toHaveProperty("hostName");
+    expect(parsed.password).toBe("pizza");
+  });
+});
+
+describe("JoinRoomRequestSchema", () => {
+  it.each<[string, unknown, boolean]>([
+    ["empty strings", { password: "", name: "" }, true],
+    ["over-long strings", { password: "p".repeat(500), name: "n".repeat(500) }, true],
+    ["non-string name", { password: "x", name: 42 }, false],
+    ["non-string password", { password: null, name: "x" }, false],
+    ["missing name", { password: "x" }, false],
+  ])("%s", (_name, input, accepted) => {
+    expect(JoinRoomRequestSchema.safeParse(input).success).toBe(accepted);
+  });
+
+  it("does not trim", () => {
+    expect(JoinRoomRequestSchema.parse({ password: " a ", name: " b " })).toEqual({
+      password: " a ",
+      name: " b ",
+    });
+  });
+});
+
+describe("SubmitAnswerRequestSchema", () => {
+  it.each<[string, unknown, boolean]>([
+    ["round 0", { roundIndex: 0, text: "x" }, true],
+    ["negative round", { roundIndex: -1, text: "x" }, false],
+    ["fractional round", { roundIndex: 1.5, text: "x" }, false],
+    ["whitespace-only text", { roundIndex: 0, text: "  " }, false],
+    ["text at the limit", { roundIndex: 0, text: "x".repeat(ANSWER_MAX_LEN) }, true],
+    ["text one past the limit", { roundIndex: 0, text: "x".repeat(ANSWER_MAX_LEN + 1) }, false],
+    ["padded text at the limit", { roundIndex: 0, text: ` ${"x".repeat(ANSWER_MAX_LEN)} ` }, true],
+  ])("%s", (_name, input, accepted) => {
+    expect(SubmitAnswerRequestSchema.safeParse(input).success).toBe(accepted);
+  });
+
+  it("parses the text trimmed", () => {
+    expect(SubmitAnswerRequestSchema.parse({ roundIndex: 2, text: "  hi " })).toEqual({
+      roundIndex: 2,
+      text: "hi",
+    });
+  });
+});
+
+describe("AdvanceRequestSchema", () => {
+  it.each<[string, unknown, boolean]>([
+    ["lobby with null", { from: { phase: "lobby", roundIndex: null } }, true],
+    ["revealed with 0", { from: { phase: "revealed", roundIndex: 0 } }, true],
+    ["revealed with 7", { from: { phase: "revealed", roundIndex: 7 } }, true],
+    ["answering", { from: { phase: "answering", roundIndex: 0 } }, false],
+    ["ended", { from: { phase: "ended", roundIndex: null } }, false],
+    ["lobby with a number", { from: { phase: "lobby", roundIndex: 0 } }, false],
+    ["revealed with null", { from: { phase: "revealed", roundIndex: null } }, false],
+    ["revealed with a negative", { from: { phase: "revealed", roundIndex: -1 } }, false],
+    ["revealed with a fraction", { from: { phase: "revealed", roundIndex: 0.5 } }, false],
+  ])("%s", (_name, input, accepted) => {
+    expect(AdvanceRequestSchema.safeParse(input).success).toBe(accepted);
+  });
+});
+
+describe("normalizeName", () => {
+  it.each<[string, string, { name: string; nameKey: string } | null]>([
+    ["collapses and trims", "  Bob   Smith ", { name: "Bob Smith", nameKey: "bob smith" }],
+    ["all whitespace", "   ", null],
+    ["empty", "", null],
+    ["at the limit", "n".repeat(NAME_MAX_LEN), { name: "n".repeat(NAME_MAX_LEN), nameKey: "n".repeat(NAME_MAX_LEN) }],
+    ["one past the limit", "n".repeat(NAME_MAX_LEN + 1), null],
+    [
+      "long only before collapsing",
+      `${"a".repeat(9)}${" ".repeat(8)}${"b".repeat(10)}`,
+      { name: `${"a".repeat(9)} ${"b".repeat(10)}`, nameKey: `${"a".repeat(9)} ${"b".repeat(10)}` },
+    ],
+    ["tab and newline runs collapse", "a\t\n b", { name: "a b", nameKey: "a b" }],
+    ["NFKC then lowercase", "ＢＯＢ", { name: "ＢＯＢ", nameKey: "bob" }],
+    ["NFKC ligature", "ﬁsh", { name: "ﬁsh", nameKey: "fish" }],
+  ])("%s", (_name, raw, expected) => {
+    expect(normalizeName(raw)).toEqual(expected);
+  });
+
+  it("the collapse case is long enough raw and short enough collapsed", () => {
+    const raw = `${"a".repeat(9)}${" ".repeat(8)}${"b".repeat(10)}`;
+    expect(raw.length).toBeGreaterThan(NAME_MAX_LEN);
+    expect(raw.replace(/\s+/g, " ").length).toBeLessThanOrEqual(NAME_MAX_LEN);
+  });
+
+  it("the NFKC case differs from a plain lowercase", () => {
+    expect("ＢＯＢ".toLowerCase()).not.toBe("bob");
+  });
+});
