@@ -16,6 +16,10 @@ driveOnAnswer: true               # true (needs questionBoard): an owner answer 
 maxOpenQuestions: 5               # board items open at once; board.py queues the rest (handoffs and repros
                                   #   always post), and stages size their questions to the free slots;
                                   #   none or 0: no cap
+questionBot: auto                 # auto: the manager, file, and drive start the bot; manual: the owner runs
+                                  #   the bot and none of those commands starts it
+designQuestions: board            # board: milestone stages 0 criteria to 2b design questions ask per
+                                  #   questionBoard; chat: they ask in chat, and a drive stops before them
 
 strongModelTriggers:              # any hit => ticket risk is high (strong model for implementer and review)
   # Not triggers alone: docs, data snapshots, dependency/config upgrades, dead-code deletion, UI styling, test-only.

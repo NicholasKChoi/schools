@@ -73,11 +73,13 @@ kind: handoff
 blocks: SCH-003 (Add typecheck script)
 options: A) Done | B) Not now
 thread: 1574107087737323601
+answered: 2026-11-23T00:07Z discord
 
 PR #3 (SCH-003 typecheck script, merge risk low) is an open draft. Auto-merge was denied by the permission classifier.
 - Merge it on GitHub, or run allow.sh --with-merge from a normal shell.
 
 ### Answer
+A) Done
 
 ## Q19: Merge PR #4 (game foundations)?
 kind: handoff
@@ -85,8 +87,10 @@ blocks: SCH-004 (Add game foundations: shared types, limits, request schemas…)
 options: A) Done | B) Not now
 priority: high
 thread: 1574111432457592922
+answered: 2026-11-23T00:07Z discord
 
 PR #4 (game foundations, merge risk low) is an open draft; PR #3 (Q18) is waiting too. Both gates passed. Auto-merge was denied by the permission classifier, and the project's later tickets cannot start until #4 merges.
 - Merge #4 on GitHub (and #3), or run from a normal shell: bash /home/choin/git/code-factory/scripts/allow.sh --with-merge /home/choin/git/schools
 
 ### Answer
+A) Done

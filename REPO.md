@@ -6,7 +6,7 @@ host: github.com
 repo: NicholasKChoi/schools
 baseBranch: main
 stateBranch: code-factory-state
-stateVersion: 9
+stateVersion: 11
 pushState: true
 worktreeRoot: worktrees
 upgrade:
@@ -47,9 +47,9 @@ retro:
 humanReviewSignal: undraft
 autoMerge:
   maxMergeRisk: high
-  requireChecks: false            # no CI workflows; owner chose to merge on tech-lead risk alone
+  requireChecks: true             # wait for the `ci` GitHub Actions workflow to pass
   method: squash
-  admin: true                     # gh pr merge --admin (owner choice)
+  admin: false                    # private repo on GitHub Free: no branch protection to bypass
 choreBudget: 2
 triage:
   auto: false
