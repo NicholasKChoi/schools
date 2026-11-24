@@ -1,0 +1,174 @@
+import "server-only";
+import { ROUND_GRACE_MS } from "./limits";
+import type {
+  PlayerRecord,
+  Prompt,
+  RoomDoc,
+  RoomView,
+  RoundReveal,
+  RoundState,
+  RoundView,
+  Viewer,
+} from "./types";
+
+export type ViewInput = {
+  /** After the finalize step. */
+  doc: RoomDoc;
+  players: PlayerRecord[];
+  viewer: Viewer;
+  /** Non-null iff doc.phase === "answering". */
+  answering: { answeredPlayerIds: string[]; myAnswer: string | null } | null;
+  /** Non-null iff doc.phase is "revealed" or "ended". */
+  reveal: RoundReveal | null;
+  /** Becomes serverNow. */
+  now: number;
+};
+
+type RoundAnswers = Pick<RoundView, "answeredPlayerIds" | "myAnswer">;
+
+function byJoinOrder(a: PlayerRecord, b: PlayerRecord): number {
+  if (a.joinedAt !== b.joinedAt) return a.joinedAt - b.joinedAt;
+  if (a.playerId === b.playerId) return 0;
+  return a.playerId < b.playerId ? -1 : 1;
+}
+
+function inJoinOrder(players: PlayerRecord[]): PlayerRecord[] {
+  return [...players].sort(byJoinOrder);
+}
+
+export function startRound(
+  doc: RoomDoc,
+  players: PlayerRecord[],
+  prompt: Prompt,
+  index: number,
+  now: number,
+): RoomDoc {
+  const follows =
+    doc.phase === "lobby"
+      ? index === 0
+      : doc.phase === "revealed" &&
+        doc.round !== null &&
+        index === doc.round.index + 1;
+  if (!follows || index >= doc.promptCount) {
+    throw new Error(`startRound: round ${index} cannot start from phase ${doc.phase}`);
+  }
+  return {
+    ...doc,
+    phase: "answering",
+    round: {
+      index,
+      prompt: prompt.text,
+      startedAt: now,
+      deadline: now + doc.timerSeconds * 1000,
+      playerIds: inJoinOrder(players).map((p) => p.playerId),
+    },
+  };
+}
+
+export function markRevealed(doc: RoomDoc): RoomDoc {
+  if (doc.phase !== "answering") {
+    throw new Error(`markRevealed: phase ${doc.phase} is not answering`);
+  }
+  return { ...doc, phase: "revealed" };
+}
+
+export function endGame(doc: RoomDoc): RoomDoc {
+  if (doc.phase !== "revealed" || doc.round?.index !== doc.promptCount - 1) {
+    throw new Error(`endGame: phase ${doc.phase} is not the last reveal`);
+  }
+  return { ...doc, phase: "ended" };
+}
+
+export function shouldCloseRound(
+  doc: RoomDoc,
+  answeredCount: number,
+  now: number,
+): boolean {
+  const round = doc.round;
+  if (doc.phase !== "answering" || round === null) return false;
+  return (
+    answeredCount >= round.playerIds.length ||
+    now >= round.deadline + ROUND_GRACE_MS
+  );
+}
+
+function answersFromReveal(
+  round: RoundState,
+  reveal: RoundReveal,
+  viewer: Viewer,
+): RoundAnswers {
+  const answered = new Set(
+    reveal.entries.filter((e) => e.answer !== null).map((e) => e.playerId),
+  );
+  const viewerId = viewer.role === "player" ? viewer.playerId : null;
+  const own = reveal.entries.find((e) => e.playerId === viewerId);
+  return {
+    answeredPlayerIds: round.playerIds.filter((id) => answered.has(id)),
+    myAnswer: own?.answer ?? null,
+  };
+}
+
+function roundAnswers(input: ViewInput, round: RoundState): RoundAnswers {
+  const { doc, answering, reveal } = input;
+  if (doc.phase === "answering") {
+    if (answering === null) {
+      throw new Error("buildRoomView: an answering room needs its answering input");
+    }
+    return {
+      answeredPlayerIds: [...answering.answeredPlayerIds],
+      myAnswer: answering.myAnswer,
+    };
+  }
+  if (reveal === null) {
+    throw new Error(`buildRoomView: a ${doc.phase} room needs its reveal`);
+  }
+  if (reveal.roundIndex !== round.index) {
+    throw new Error(
+      `buildRoomView: reveal is for round ${reveal.roundIndex}, not ${round.index}`,
+    );
+  }
+  return answersFromReveal(round, reveal, input.viewer);
+}
+
+function buildRoundView(input: ViewInput): RoundView | null {
+  const { doc, viewer } = input;
+  if (doc.phase === "lobby") return null;
+  const round = doc.round;
+  if (round === null) {
+    throw new Error(`buildRoomView: a ${doc.phase} room has no round`);
+  }
+  const answers = roundAnswers(input, round);
+  return {
+    index: round.index,
+    prompt: round.prompt,
+    deadline: round.deadline,
+    playerIds: [...round.playerIds],
+    answeredPlayerIds: answers.answeredPlayerIds,
+    myAnswer: viewer.role === "host" ? null : answers.myAnswer,
+  };
+}
+
+export function buildRoomView(input: ViewInput): RoomView {
+  const { doc } = input;
+  if (input.answering !== null && doc.phase !== "answering") {
+    throw new Error(`buildRoomView: answering input given in phase ${doc.phase}`);
+  }
+  const revealPhase = doc.phase === "revealed" || doc.phase === "ended";
+  if (input.reveal !== null && !revealPhase) {
+    throw new Error(`buildRoomView: reveal given in phase ${doc.phase}`);
+  }
+  return {
+    roomId: doc.roomId,
+    serverNow: input.now,
+    viewer: input.viewer,
+    players: inJoinOrder(input.players).map((p) => ({
+      playerId: p.playerId,
+      name: p.name,
+    })),
+    promptCount: doc.promptCount,
+    timerSeconds: doc.timerSeconds,
+    phase: doc.phase,
+    round: buildRoundView(input),
+    reveal: input.reveal,
+  };
+}
