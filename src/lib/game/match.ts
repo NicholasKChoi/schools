@@ -66,12 +66,12 @@ export function computeReveal(input: RevealInput): RoundReveal {
     name: player.name,
     answer,
     group,
-    schooled: group !== null && groupSizes[group] > 1,
+    schooled: group === null || groupSizes[group] > 1,
   }));
 
   // The sort is stable, so members of a group stay in join order.
   const schooled = entries
-    .filter((entry) => entry.schooled)
+    .filter((entry) => entry.schooled && entry.answer !== null)
     .sort((a, b) => (a.group ?? 0) - (b.group ?? 0));
   const unschooled = entries.filter(
     (entry) => !entry.schooled && entry.answer !== null,

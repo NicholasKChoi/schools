@@ -73,7 +73,7 @@ export type RevealEntry = {
   answer: string | null;
   /** Null iff answer is null; 0..k-1 by first appearance in join order. */
   group: number | null;
-  /** True iff another entry has the same group. */
+  /** True iff the answer is null, or another entry has the same group. */
   schooled: boolean;
 };
 
