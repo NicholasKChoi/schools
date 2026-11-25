@@ -77,6 +77,14 @@ function failure(code: "stale_state" | "not_enough_players" | "store_unavailable
 const button = () => screen.queryByRole("button") as HTMLButtonElement | null;
 const alertText = () => screen.queryByRole("alert")?.textContent ?? null;
 
+function startAdvance(view: RoomView, beforeClick?: () => void) {
+  const call = pending();
+  const { rerender } = renderControls(view);
+  beforeClick?.();
+  fireEvent.click(button()!);
+  return { call, rerender };
+}
+
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
@@ -115,11 +123,8 @@ describe("HostControls request", () => {
     ["lobby", makeView("lobby", null), makeView("revealed", 0), "Next prompt"],
     ["revealed at round 3", makeView("revealed", 3), makeView("revealed", 4), "End game"],
   ])("%s: sends the rendered state once and stays disabled until a new state", async (_name, view, next, nextLabel) => {
-    const call = pending();
-    const { rerender } = renderControls(view);
-    expect(button()!.disabled).toBe(false);
+    const { call, rerender } = startAdvance(view, () => expect(button()!.disabled).toBe(false));
 
-    fireEvent.click(button()!);
     expect(advanceMock).toHaveBeenCalledTimes(1);
     expect(advanceMock).toHaveBeenCalledWith(ROOM_ID, hostSession, {
       from: { phase: view.phase, roundIndex: view.round?.index ?? null },
@@ -145,9 +150,7 @@ describe("HostControls errors", () => {
     ["not_enough_players", failure("not_enough_players"), { refresh: false, error: true }],
     ["store_unavailable", failure("store_unavailable"), { refresh: false, error: true }],
   ])("%s", async (_name, result, expected) => {
-    const call = pending();
-    renderControls(makeView("lobby", null, { playerCount: MIN_PLAYERS_TO_START }));
-    fireEvent.click(button()!);
+    const { call } = startAdvance(makeView("lobby", null, { playerCount: MIN_PLAYERS_TO_START }));
     expect(button()!.disabled).toBe(true);
 
     await call.settle(result);
@@ -161,10 +164,9 @@ describe("HostControls errors", () => {
 
 describe("HostControls late results", () => {
   it("drops a failure that settles after the state changed", async () => {
-    const call = pending();
-    const { rerender } = renderControls(makeView("revealed", 2, { promptCount: 4 }));
-    expect(button()!.textContent).toBe("Next prompt");
-    fireEvent.click(button()!);
+    const { call, rerender } = startAdvance(makeView("revealed", 2, { promptCount: 4 }), () =>
+      expect(button()!.textContent).toBe("Next prompt"),
+    );
 
     rerender(makeView("revealed", 3, { promptCount: 4 }));
     await call.settle(failure("store_unavailable"));
@@ -179,9 +181,7 @@ describe("HostControls late results", () => {
   });
 
   it("refreshes instead of applying an ok that settles after the state changed", async () => {
-    const call = pending();
-    const { rerender } = renderControls(makeView("revealed", 2));
-    fireEvent.click(button()!);
+    const { call, rerender } = startAdvance(makeView("revealed", 2));
 
     rerender(makeView("revealed", 3));
     await call.settle({ ok: true, data: makeView("answering", 3) });

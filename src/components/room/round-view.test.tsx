@@ -101,6 +101,14 @@ function type(value: string) {
   fireEvent.change(input()!, { target: { value } });
 }
 
+function startSubmit(view = makeView(), text = "Pizza") {
+  const call = pending();
+  const { rerender, unmount } = renderRound(view);
+  type(text);
+  fireEvent.submit(answerForm());
+  return { call, rerender, unmount };
+}
+
 function advance(ms: number) {
   act(() => {
     vi.advanceTimersByTime(ms);
@@ -236,10 +244,7 @@ describe("RoundView answering", () => {
     ["round_closed", failure("round_closed"), { refresh: true, error: true, keepsText: false }],
     ["store_unavailable", failure("store_unavailable"), { refresh: false, error: true, keepsText: true }],
   ])("%s result", async (_name, result, expected) => {
-    const call = pending();
-    renderRound(makeView());
-    type("?!");
-    fireEvent.submit(answerForm());
+    const { call } = startSubmit(makeView(), "?!");
 
     await call.settle(result);
 
@@ -301,10 +306,7 @@ describe("RoundView time's up", () => {
   });
 
   it("clears the lock, typed text, and error on the next round", async () => {
-    const call = pending();
-    const { rerender } = renderRound(makeView({ index: 2 }));
-    type("Pizza");
-    fireEvent.submit(answerForm());
+    const { call, rerender } = startSubmit(makeView({ index: 2 }));
     await call.settle(failure("store_unavailable"));
     advance(60_000);
     expect(alertText()).not.toBeNull();
@@ -318,10 +320,7 @@ describe("RoundView time's up", () => {
 
 describe("RoundView late results", () => {
   it("drops a failure that settles after the round changed", async () => {
-    const call = pending();
-    const { rerender } = renderRound(makeView({ index: 2 }));
-    type("Pizza");
-    fireEvent.submit(answerForm());
+    const { call, rerender } = startSubmit(makeView({ index: 2 }));
     advance(60_000);
     expect(timesUp()).not.toBeNull();
 
@@ -335,10 +334,7 @@ describe("RoundView late results", () => {
   });
 
   it("refreshes instead of applying an ok that settles after the round changed", async () => {
-    const call = pending();
-    const { rerender } = renderRound(makeView({ index: 2 }));
-    type("Pizza");
-    fireEvent.submit(answerForm());
+    const { call, rerender } = startSubmit(makeView({ index: 2 }));
 
     rerender(makeView({ index: 3, deadline: NOW + 120_000 }));
     await call.settle({ ok: true, data: makeView({ index: 2, myAnswer: "Pizza" }) });
@@ -348,10 +344,7 @@ describe("RoundView late results", () => {
   });
 
   it("does not apply an ok that settles after unmount", async () => {
-    const call = pending();
-    const { unmount } = renderRound(makeView());
-    type("Pizza");
-    fireEvent.submit(answerForm());
+    const { call, unmount } = startSubmit();
 
     unmount();
     await call.settle({ ok: true, data: makeView({ myAnswer: "Pizza" }) });
