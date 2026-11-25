@@ -37,6 +37,8 @@ const field = (label: string | RegExp) =>
   screen.getByLabelText(label) as HTMLInputElement;
 const button = (name: string | RegExp) =>
   screen.getByRole("button", { name }) as HTMLButtonElement;
+const answersLabel = (n: number) =>
+  `Prompt ${n} accepted answers, one per line (optional, not used yet in this version)`;
 const promptTexts = () => screen.queryAllByLabelText(/^Prompt \d+ text$/);
 const createButton = () => button(/^(Create room|Creating room…)$/);
 
@@ -67,7 +69,7 @@ describe("CreateRoomForm payload", () => {
     type("Answer timer", "90");
     type("Prompt 1 text", "Name a US state");
     type(
-      "Prompt 1 accepted answers, one per line",
+      answersLabel(1),
       "  New York  \r\n\n California\n\tRhode   Island \n",
     );
     fireEvent.click(button("Add prompt"));
@@ -95,12 +97,34 @@ describe("CreateRoomForm payload", () => {
   });
 });
 
+describe("CreateRoomForm accepted-answers field", () => {
+  it("is labeled optional and not used yet", () => {
+    render(<CreateRoomForm />);
+    const label = screen.getByText(/^Prompt 1 accepted answers/).textContent ?? "";
+    expect(label).toMatch(/optional/i);
+    expect(label).toMatch(/not used yet/i);
+  });
+
+  it("sends an empty answers list when left empty", async () => {
+    render(<CreateRoomForm />);
+    fillValid();
+    expect(field(answersLabel(1)).value).toBe("");
+
+    await submit();
+
+    expect(createRoomMock).toHaveBeenCalledTimes(1);
+    expect(createRoomMock.mock.calls[0][0].prompts).toEqual([
+      { text: "Name a US state", answers: [] },
+    ]);
+  });
+});
+
 describe("CreateRoomForm prompts", () => {
   it("starts with one empty prompt, adds with focus, and keeps at least one", () => {
     render(<CreateRoomForm />);
     expect(promptTexts()).toHaveLength(1);
     expect(field("Prompt 1 text").value).toBe("");
-    expect(field("Prompt 1 accepted answers, one per line").value).toBe("");
+    expect(field(answersLabel(1)).value).toBe("");
     expect(field("Answer timer").value).toBe(String(DEFAULT_TIMER_SECONDS));
     expect(screen.queryByLabelText(/name/i)).toBeNull();
     expect(button("Remove prompt 1").disabled).toBe(true);
@@ -150,13 +174,13 @@ describe("CreateRoomForm inline validation", () => {
       "over-long accepted answer in the second prompt",
       () => {
         fillValid();
-        type("Prompt 1 accepted answers, one per line", "New York");
+        type(answersLabel(1), "New York");
         fireEvent.click(button("Add prompt"));
         type("Prompt 2 text", "Name a fruit");
-        type("Prompt 2 accepted answers, one per line", `Apple\n${longAnswer}`);
+        type(answersLabel(2), `Apple\n${longAnswer}`);
       },
-      "Prompt 2 accepted answers, one per line",
-      ["Prompt 1 accepted answers, one per line", "Prompt 2 text"],
+      answersLabel(2),
+      [answersLabel(1), "Prompt 2 text"],
     ],
     [
       "empty password and empty prompt text focus the password",
@@ -216,7 +240,7 @@ describe("CreateRoomForm submit", () => {
     createRoomMock.mockReturnValue(new Promise((resolve) => (settle = resolve)));
     render(<CreateRoomForm />);
     fillValid();
-    type("Prompt 1 accepted answers, one per line", "New York\nCalifornia");
+    type(answersLabel(1), "New York\nCalifornia");
 
     expect(createButton().disabled).toBe(false);
     await submit();
@@ -232,7 +256,7 @@ describe("CreateRoomForm submit", () => {
     expect(screen.getByRole("alert").textContent).toBe(failure.ok ? "" : failure.error.message);
     expect(field("Room password").value).toBe("pizza");
     expect(field("Prompt 1 text").value).toBe("Name a US state");
-    expect(field("Prompt 1 accepted answers, one per line").value).toBe("New York\nCalifornia");
+    expect(field(answersLabel(1)).value).toBe("New York\nCalifornia");
     expect(createButton().disabled).toBe(false);
     expect(saveSessionMock).not.toHaveBeenCalled();
     expect(push).not.toHaveBeenCalled();
@@ -272,7 +296,7 @@ describe("CreateRoomForm initialPrompts", () => {
     render(<CreateRoomForm initialPrompts={initialPrompts} />);
     expect(promptTexts()).toHaveLength(2);
     expect(field("Prompt 1 text").value).toBe("Name a US state");
-    expect(field("Prompt 1 accepted answers, one per line").value).toBe("New York\nCalifornia");
+    expect(field(answersLabel(1)).value).toBe("New York\nCalifornia");
 
     type("Room password", "pizza");
     await submit();

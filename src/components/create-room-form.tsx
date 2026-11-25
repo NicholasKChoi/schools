@@ -269,7 +269,8 @@ export function CreateRoomForm({
             />
             {errorText(textKey)}
             <label htmlFor={answersKey} className="text-sm font-medium">
-              Prompt {i + 1} accepted answers, one per line
+              Prompt {i + 1} accepted answers, one per line (optional, not used yet in this
+              version)
             </label>
             <textarea
               id={answersKey}
