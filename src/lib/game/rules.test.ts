@@ -1,0 +1,355 @@
+// @vitest-environment node
+import { describe, expect, it } from "vitest";
+import { ROUND_GRACE_MS } from "./limits";
+import {
+  buildRoomView,
+  endGame,
+  markRevealed,
+  shouldCloseRound,
+  startRound,
+  type ViewInput,
+} from "./rules";
+import type {
+  GamePhase,
+  PlayerRecord,
+  Prompt,
+  RoomDoc,
+  RoomView,
+  RoundReveal,
+  RoundState,
+  Viewer,
+} from "./types";
+
+const player = (
+  playerId: string,
+  name: string,
+  joinedAt: number,
+): PlayerRecord => ({
+  playerId,
+  name,
+  nameKey: `namekey-secret-${playerId}`,
+  joinedAt,
+  tokenHash: `tokenhash-secret-${playerId}`,
+});
+
+const ann = player("pa", "Ann", 7_770_001);
+const bob = player("pb", "Bob", 7_770_002);
+const cy = player("pc", "Cy", 7_770_002);
+const dee = player("pd", "Dee", 7_770_003);
+// Unsorted, with a joinedAt tie (Bob, Cy) that only the playerId breaks.
+const unsortedPlayers = [dee, cy, ann, bob];
+
+const round = (over: Partial<RoundState> = {}): RoundState => ({
+  index: 1,
+  prompt: "Name a fruit",
+  startedAt: 5_000,
+  deadline: 65_000,
+  playerIds: ["pa", "pb", "pc"],
+  ...over,
+});
+
+const doc = (over: Partial<RoomDoc> = {}): RoomDoc => ({
+  roomId: "abcdefghjk",
+  version: 7,
+  createdAt: 1_000,
+  expiresAt: 86_401_000,
+  passwordHash: "scrypt$passwordhash-secret$x",
+  hostTokenHash: "hosttokenhash-secret",
+  timerSeconds: 60,
+  promptCount: 2,
+  phase: "answering",
+  round: round(),
+  ...over,
+});
+
+const lobbyDoc = doc({ phase: "lobby", round: null });
+const prompt: Prompt = {
+  text: "Name a colour",
+  answers: [{ text: "accepted-secret-red" }, { text: "accepted-secret-blue" }],
+};
+
+describe("startRound", () => {
+  it("starts round 0 from the lobby", () => {
+    const before = doc({ phase: "lobby", round: null, timerSeconds: 45 });
+    const input = structuredClone(before);
+    const players = [bob, ann];
+
+    const next = startRound(input, players, prompt, 0, 10_000);
+
+    const serialized = JSON.stringify(next);
+    for (const accepted of prompt.answers) {
+      expect(serialized).not.toContain(accepted.text);
+    }
+    expect(next.version).toBe(7);
+    expect(next).toEqual({
+      ...before,
+      phase: "answering",
+      round: {
+        index: 0,
+        prompt: "Name a colour",
+        startedAt: 10_000,
+        deadline: 55_000,
+        playerIds: ["pa", "pb"],
+      },
+    });
+    expect(input).toEqual(before);
+    expect(players).toEqual([bob, ann]);
+  });
+
+  it("starts the next round from a reveal, dropping the previous prompt", () => {
+    const before = doc({
+      phase: "revealed",
+      promptCount: 3,
+      round: round({ index: 0, prompt: "previous-prompt-secret" }),
+    });
+
+    const next = startRound(before, [ann, bob, cy], prompt, 1, 90_000);
+
+    expect(JSON.stringify(next)).not.toContain("previous-prompt-secret");
+    expect(next.phase).toBe("answering");
+    expect(next.round).toEqual({
+      index: 1,
+      prompt: "Name a colour",
+      startedAt: 90_000,
+      deadline: 150_000,
+      playerIds: ["pa", "pb", "pc"],
+    });
+  });
+
+  it("puts round players in join order, then playerId, whatever the input order", () => {
+    const next = startRound(lobbyDoc, unsortedPlayers, prompt, 0, 0);
+    expect(next.round?.playerIds).toEqual(["pa", "pb", "pc", "pd"]);
+  });
+
+  it.each<[string, RoomDoc, number]>([
+    ["index 1 from the lobby", lobbyDoc, 1],
+    ["a skipped index from a reveal", doc({ phase: "revealed", promptCount: 5, round: round({ index: 0 }) }), 2],
+    ["a repeated index from a reveal", doc({ phase: "revealed", promptCount: 5, round: round({ index: 0 }) }), 0],
+    ["index equal to promptCount", doc({ phase: "revealed", promptCount: 2, round: round({ index: 1 }) }), 2],
+    ["the next index from answering", doc({ phase: "answering", promptCount: 5, round: round({ index: 0 }) }), 1],
+    ["index 0 from ended", doc({ phase: "ended", promptCount: 2, round: round({ index: 1 }) }), 0],
+  ])("throws for %s", (_name, from, index) => {
+    expect(() => startRound(from, [ann, bob], prompt, index, 0)).toThrow(/^startRound:/);
+  });
+});
+
+describe("markRevealed and endGame", () => {
+  it.each<[string, (d: RoomDoc) => RoomDoc, RoomDoc, GamePhase]>([
+    ["markRevealed from answering", markRevealed, doc({ phase: "answering" }), "revealed"],
+    ["endGame from the last reveal", endGame, doc({ phase: "revealed", promptCount: 2, round: round({ index: 1 }) }), "ended"],
+  ])("%s", (_name, transition, before, phase) => {
+    const input = structuredClone(before);
+
+    const next = transition(input);
+
+    expect(next).toEqual({ ...before, phase });
+    expect(input).toEqual(before);
+  });
+
+  it.each<[string, (d: RoomDoc) => RoomDoc, RoomDoc]>([
+    ["markRevealed from lobby", markRevealed, lobbyDoc],
+    ["markRevealed from revealed", markRevealed, doc({ phase: "revealed" })],
+    ["markRevealed from ended", markRevealed, doc({ phase: "ended", round: round({ index: 1 }) })],
+    ["endGame from a reveal that is not the last", endGame, doc({ phase: "revealed", promptCount: 2, round: round({ index: 0 }) })],
+    ["endGame from lobby", endGame, lobbyDoc],
+    ["endGame from answering on the last round", endGame, doc({ phase: "answering", promptCount: 2, round: round({ index: 1 }) })],
+    ["endGame from ended", endGame, doc({ phase: "ended", promptCount: 2, round: round({ index: 1 }) })],
+  ])("%s throws", (_name, transition, from) => {
+    expect(() => transition(from)).toThrow(Error);
+  });
+});
+
+describe("shouldCloseRound", () => {
+  const closeAt = round().deadline + ROUND_GRACE_MS;
+
+  it.each<[string, RoomDoc, number, number, boolean]>([
+    ["one answer short before the grace ends", doc(), 2, closeAt - 1, false],
+    ["every round player answered before the deadline (the host is never counted)", doc(), 3, 0, true],
+    ["deadline plus grace exactly, no answers", doc(), 0, closeAt, true],
+    ["one ms before deadline plus grace, no answers", doc(), 0, closeAt - 1, false],
+    ["lobby", lobbyDoc, 3, closeAt, false],
+    ["revealed", doc({ phase: "revealed" }), 3, closeAt, false],
+    ["ended", doc({ phase: "ended" }), 3, closeAt, false],
+  ])("%s", (_name, d, answeredCount, now, expected) => {
+    expect(shouldCloseRound(d, answeredCount, now)).toBe(expected);
+  });
+});
+
+// Reveal order differs from round.playerIds order; Bob gave no answer.
+const reveal: RoundReveal = {
+  roundIndex: 1,
+  entries: [
+    { playerId: "pc", name: "Cy", answer: "apple", group: 0, schooled: true },
+    { playerId: "pa", name: "Ann", answer: "Apple", group: 0, schooled: true },
+    { playerId: "pb", name: "Bob", answer: null, group: null, schooled: false },
+  ],
+};
+
+const hostViewer: Viewer = { role: "host" };
+const viewerFor = (p: PlayerRecord): Viewer => ({
+  role: "player",
+  playerId: p.playerId,
+  name: p.name,
+});
+
+const viewInput = (over: Partial<ViewInput> = {}): ViewInput => ({
+  doc: doc(),
+  players: unsortedPlayers,
+  viewer: viewerFor(ann),
+  answering: { answeredPlayerIds: ["pa", "pc"], myAnswer: "banana" },
+  reveal: null,
+  now: 123_456,
+  ...over,
+});
+
+const phaseInput = (phase: GamePhase, viewer: Viewer): ViewInput => {
+  if (phase === "lobby") {
+    return viewInput({ doc: lobbyDoc, viewer, answering: null });
+  }
+  if (phase === "answering") {
+    const myAnswer = viewer.role === "host" ? null : "banana";
+    return viewInput({ viewer, answering: { answeredPlayerIds: ["pa", "pc"], myAnswer } });
+  }
+  return viewInput({ doc: doc({ phase }), viewer, answering: null, reveal });
+};
+
+describe("buildRoomView visibility", () => {
+  // Stored data a careless spread of the doc or the round would leak into the view.
+  const leakyDoc = (d: RoomDoc): RoomDoc =>
+    ({
+      ...d,
+      prompts: [{ text: "later-prompt-secret", answers: [{ text: "accepted-secret-doc" }] }],
+      round: d.round && { ...d.round, answers: [{ text: "accepted-secret-round" }] },
+    }) as RoomDoc;
+
+  const secrets = [
+    "passwordhash-secret",
+    "hosttokenhash-secret",
+    "tokenhash-secret",
+    "namekey-secret",
+    "joinedAt",
+    "777000",
+    "accepted-secret",
+    "later-prompt-secret",
+    "startedAt",
+  ];
+
+  const baseView = {
+    roomId: "abcdefghjk",
+    serverNow: 123_456,
+    players: [
+      { playerId: "pa", name: "Ann" },
+      { playerId: "pb", name: "Bob" },
+      { playerId: "pc", name: "Cy" },
+      { playerId: "pd", name: "Dee" },
+    ],
+    promptCount: 2,
+    timerSeconds: 60,
+  };
+  const roundView = {
+    index: 1,
+    prompt: "Name a fruit",
+    deadline: 65_000,
+    playerIds: ["pa", "pb", "pc"],
+    answeredPlayerIds: ["pa", "pc"],
+  };
+
+  it.each<[GamePhase, Viewer, Pick<RoomView, "round" | "reveal">]>([
+    ["lobby", hostViewer, { round: null, reveal: null }],
+    ["lobby", viewerFor(ann), { round: null, reveal: null }],
+    ["answering", hostViewer, { round: { ...roundView, myAnswer: null }, reveal: null }],
+    ["answering", viewerFor(ann), { round: { ...roundView, myAnswer: "banana" }, reveal: null }],
+    ["revealed", hostViewer, { round: { ...roundView, myAnswer: null }, reveal }],
+    ["revealed", viewerFor(ann), { round: { ...roundView, myAnswer: "Apple" }, reveal }],
+    ["ended", hostViewer, { round: { ...roundView, myAnswer: null }, reveal }],
+    ["ended", viewerFor(ann), { round: { ...roundView, myAnswer: "Apple" }, reveal }],
+  ])("%s view for %o carries only the listed fields", (phase, viewer, expected) => {
+    const input = phaseInput(phase, viewer);
+    const view = buildRoomView({ ...input, doc: leakyDoc(input.doc) });
+
+    const serialized = JSON.stringify(view);
+    for (const secret of secrets) {
+      expect(serialized).not.toContain(secret);
+    }
+    expect(view).toEqual({ ...baseView, viewer, phase, ...expected });
+  });
+});
+
+describe("buildRoomView per phase", () => {
+  it("gives a lobby no round and no reveal", () => {
+    const view = buildRoomView(phaseInput("lobby", viewerFor(ann)));
+    expect(view.round).toBeNull();
+    expect(view.reveal).toBeNull();
+  });
+
+  it("takes answered ids and the player's own answer from the answering input", () => {
+    const view = buildRoomView(
+      viewInput({ answering: { answeredPlayerIds: ["pc"], myAnswer: "kiwi" } }),
+    );
+    expect(view.round?.answeredPlayerIds).toEqual(["pc"]);
+    expect(view.round?.myAnswer).toBe("kiwi");
+    expect(view.reveal).toBeNull();
+  });
+
+  it("gives the host no answer while answering even when the input carries one", () => {
+    const view = buildRoomView(
+      viewInput({ viewer: hostViewer, answering: { answeredPlayerIds: ["pa"], myAnswer: "kiwi" } }),
+    );
+    expect(view.round?.myAnswer).toBeNull();
+  });
+
+  it.each<["revealed" | "ended"]>([["revealed"], ["ended"]])(
+    "%s takes answered ids from the reveal in round order, not reveal order",
+    (phase) => {
+      const revealOrder = reveal.entries.map((e) => e.playerId);
+      expect(revealOrder).not.toEqual(round().playerIds);
+
+      const view = buildRoomView(phaseInput(phase, viewerFor(ann)));
+
+      expect(view.round?.answeredPlayerIds).toEqual(["pa", "pc"]);
+      expect(view.reveal).toEqual(reveal);
+    },
+  );
+
+  it.each<[string, Viewer, string | null]>([
+    ["a player with an answer", viewerFor(ann), "Apple"],
+    ["a player with no answer", viewerFor(bob), null],
+    ["a player with no entry (joined mid-round)", viewerFor(dee), null],
+    ["the host", hostViewer, null],
+  ])("revealed myAnswer for %s", (_name, viewer, expected) => {
+    const view = buildRoomView(phaseInput("revealed", viewer));
+    expect(view.round?.myAnswer).toBe(expected);
+  });
+
+  it("lists players by join order, then playerId, with only playerId and name", () => {
+    const view = buildRoomView(viewInput());
+    expect(view.players).toEqual([
+      { playerId: "pa", name: "Ann" },
+      { playerId: "pb", name: "Bob" },
+      { playerId: "pc", name: "Cy" },
+      { playerId: "pd", name: "Dee" },
+    ]);
+  });
+
+  it("stamps serverNow from the input clock", () => {
+    const view = buildRoomView(viewInput({ now: 999_999 }));
+    expect(view.serverNow).toBe(999_999);
+  });
+
+  const answeringInput = { answeredPlayerIds: [], myAnswer: null };
+
+  it.each<[string, ViewInput, RegExp]>([
+    ["answering without answering input", viewInput({ answering: null }), /needs its answering input/],
+    ["answering input in the lobby", viewInput({ doc: lobbyDoc, answering: answeringInput }), /answering input given/],
+    ["answering input in revealed", viewInput({ doc: doc({ phase: "revealed" }), answering: answeringInput, reveal }), /answering input given/],
+    ["no reveal in revealed", viewInput({ doc: doc({ phase: "revealed" }), answering: null }), /needs its reveal/],
+    ["no reveal in ended", viewInput({ doc: doc({ phase: "ended" }), answering: null }), /needs its reveal/],
+    ["a reveal in the lobby", viewInput({ doc: lobbyDoc, answering: null, reveal }), /reveal given/],
+    ["a reveal in answering", viewInput({ reveal }), /reveal given/],
+    ["a reveal for another round", viewInput({ doc: doc({ phase: "revealed" }), answering: null, reveal: { ...reveal, roundIndex: 0 } }), /reveal is for round 0/],
+    ["answering with no round", viewInput({ doc: doc({ round: null }) }), /has no round/],
+    ["revealed with no round", viewInput({ doc: doc({ phase: "revealed", round: null }), answering: null, reveal }), /has no round/],
+  ])("throws for %s", (_name, input, message) => {
+    expect(() => buildRoomView(input)).toThrow(message);
+  });
+});
