@@ -16,6 +16,7 @@ const eslintConfig = defineConfig([
       "src/lib/game/schemas.ts",
       "src/lib/game/errors.ts",
       "src/lib/game/auth-header.ts",
+      "src/lib/game/parse-answer-lines.ts",
     ],
     rules: {
       "no-restricted-imports": [
