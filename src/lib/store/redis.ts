@@ -89,16 +89,13 @@ const HVALS = `return redis.call('HVALS', KEYS[1])`;
 // By default the client JSON-parses the strings it returns (an answer "123" comes back as a number), so
 // free text is read with a leading mark that makes it invalid JSON.
 const TEXT_MARK = "s";
-const MARKED_HKEYS = `
-local out = redis.call('HKEYS', KEYS[1])
+const marked = (command: "HKEYS" | "HGETALL") => `
+local out = redis.call('${command}', KEYS[1])
 for i = 1, #out do out[i] = '${TEXT_MARK}' .. out[i] end
 return out
 `;
-const MARKED_HGETALL = `
-local out = redis.call('HGETALL', KEYS[1])
-for i = 1, #out do out[i] = '${TEXT_MARK}' .. out[i] end
-return out
-`;
+const MARKED_HKEYS = marked("HKEYS");
+const MARKED_HGETALL = marked("HGETALL");
 
 /** Stored JSON comes back parsed or as a string, depending on the client's deserialization. */
 function parseStored<T>(value: unknown): T | null {
