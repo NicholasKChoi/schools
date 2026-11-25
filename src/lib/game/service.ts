@@ -58,7 +58,7 @@ type AuthedRoom = {
   viewer: Viewer;
 };
 
-/** Doc swaps one finalize step or one advance tries before it stops. */
+/** Swap attempts per finalize step or advance before giving up. */
 const SWAP_ATTEMPTS = 3;
 
 const roomNotFound = () =>
@@ -272,11 +272,12 @@ async function storeReveal(
   const round = doc.round;
   if (round === null) throw new Error("storeReveal: the doc has no round");
   await deps.store.closeRound(roomId, round.index, doc.expiresAt);
-  const answers = await deps.store.listAnswers(roomId, round.index);
-  const prompt = await loadPrompt(deps, roomId, round.index);
-  const players = (await deps.store.listPlayers(roomId)).filter((p) =>
-    round.playerIds.includes(p.playerId),
-  );
+  const [answers, prompt, allPlayers] = await Promise.all([
+    deps.store.listAnswers(roomId, round.index),
+    loadPrompt(deps, roomId, round.index),
+    deps.store.listPlayers(roomId),
+  ]);
+  const players = allPlayers.filter((p) => round.playerIds.includes(p.playerId));
   const reveal = computeReveal({
     roundIndex: round.index,
     prompt,
@@ -344,10 +345,11 @@ export async function submitAnswer(
   if (viewer.role !== "player" || !round.playerIds.includes(viewer.playerId)) {
     throw new GameError("not_in_round", "You are not playing this round.");
   }
-  if (deps.now() >= round.deadline + ROUND_GRACE_MS) {
+  const closeAndThrow = async (): Promise<never> => {
     await finalizeRound(deps, roomId, doc);
     throw roundClosed();
-  }
+  };
+  if (deps.now() >= round.deadline + ROUND_GRACE_MS) await closeAndThrow();
   if (normalizeAnswer(req.text) === "") {
     throw new GameError("answer_empty", "That answer has no letters or digits.");
   }
@@ -362,10 +364,7 @@ export async function submitAnswer(
   if (result === "already_answered") {
     throw new GameError("already_answered", "You already answered this round.");
   }
-  if (result === "round_closed") {
-    await finalizeRound(deps, roomId, doc);
-    throw roundClosed();
-  }
+  if (result === "round_closed") await closeAndThrow();
   const finalized = await finalizeRound(deps, roomId, doc);
   return buildView(deps, { ...room, doc: finalized.doc }, finalized.reveal);
 }
