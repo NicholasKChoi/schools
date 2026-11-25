@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { advanceRoom } from "@/lib/client/api";
+import { useMounted } from "@/lib/client/use-mounted";
 import type { RoomStateHook } from "@/lib/client/use-room-state";
 import { MIN_PLAYERS_TO_START } from "@/lib/game/limits";
 import type { AdvanceRequest } from "@/lib/game/schemas";
@@ -45,14 +46,7 @@ function AdvanceButton({
 }: HostControlsProps & { from: From }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const mounted = useRef(false);
-
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
+  const mounted = useMounted();
 
   const tooFewPlayers =
     from.phase === "lobby" && view.players.length < MIN_PLAYERS_TO_START;

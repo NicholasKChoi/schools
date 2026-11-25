@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { submitAnswer, type ClientErrorCode } from "@/lib/client/api";
+import { useMounted } from "@/lib/client/use-mounted";
 import type { RoomStateHook } from "@/lib/client/use-room-state";
 import { ANSWER_MAX_LEN } from "@/lib/game/limits";
 import type { RoomView, Session } from "@/lib/game/types";
@@ -37,14 +38,7 @@ function RoundPanel({
   refresh,
 }: RoundViewProps & { round: Round }) {
   const [timeUp, setTimeUp] = useState(false);
-  const mounted = useRef(false);
-
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
+  const mounted = useMounted();
 
   const viewer = view.viewer;
   const inRound = viewer.role === "player" && round.playerIds.includes(viewer.playerId);
