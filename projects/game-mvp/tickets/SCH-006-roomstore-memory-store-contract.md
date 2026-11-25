@@ -57,3 +57,17 @@ Single-component change outside the core control loop; no diagram required.
 ## Open questions
 
 none
+
+## Rework 1 - 2026-11-24 (review)
+
+Gate bounced: review (REQUEST CHANGES) at tip e1820d94b025d7536b76e23a4eb81b60aa0b6e44. Report reports/SCH-006-review-4.md.
+
+### Findings
+
+- `src/lib/store/memory.test.ts:53-61` (`expectRoomEmptyOnRecreate`): after the second `createRoom` the test never checks the new room exists, so a `createRoom` that returns `"ok"` over an expired id but writes nothing passes the suite (surviving break M65; the implementer's note that no path reaches it is wrong, `memory.test.ts:90` reaches it).
+
+### Required fixes
+
+- [ ] In `expectRoomEmptyOnRecreate`, keep the doc in a local `const doc = makeDoc(expiresAt)`, pass it to `createRoom`, and add `expect(await store.getRoom(roomId)).toEqual(doc)` right after the `"ok"` check.
+- [ ] Run and record this break failing on the new assertion: at `memory.ts:67`, put `const stale = rooms.get(doc.roomId); if (stale && now() > stale.expiresAt) return "ok";` before the `live` check.
+

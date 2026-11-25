@@ -15,7 +15,7 @@ upgrade:
 commands:
   shellSetup: ""                  # node v24 / npm already on the default PATH; no .nvmrc or engines
   build: "npm run build"
-  lint: "npm run lint && npx tsc --noEmit"
+  lint: "npm run lint && npm run typecheck"
   unit: "npm test"
   codegen: ""
   acceptance: ""                  # no harness yet (BACKLOG.md)
@@ -31,11 +31,11 @@ styleSources:
 
 exemplars: []
 
-schemaLibrary: ""
+schemaLibrary: zod
 
 criticalPaths: []
 
-babysit: false                    # no GitHub Actions workflows; nothing to watch
+babysit: false                    # owner's call: ci.yml exists, but Auto-merge waits on its checks via checks-evidence.sh
 
 models: {}
 questionResearch: medium

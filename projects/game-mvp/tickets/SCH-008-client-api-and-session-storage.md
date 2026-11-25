@@ -57,3 +57,23 @@ none
 - Underspecified: how a non-2xx error body is recognised (zod or hand-written) and whether an unknown `code` counts as the wire shape; the room-id path encoding had no test; the server-only criterion claimed a check that SCH-004's Vitest alias makes impossible.
 - Changed: Scope validates the error body with a zod schema whose `code` must be an own key of `ERROR_STATUS` and whose `message` must be a string, else `network_error` with status 0; criterion 4 adds unknown-code, inherited-name, and non-string-message rows; criterion 2 adds an encoded room-id row; criterion 8 keeps only the review-against-diff check.
 - No branch exists yet; no prior work is affected.
+
+## Rework 1 - 2026-11-24 (review)
+
+Gate bounced: review (REQUEST CHANGES) at tip 3fab6c460db142695b7b26e1bef51baf0c202a7a. Report reports/SCH-008-review-6.md. Production code needs no change; the findings are gaps in the mutation record.
+
+### Findings
+
+- `src/lib/client/api.test.ts:154` `toHaveBeenCalledTimes(1)`: no recorded break.
+- `src/lib/client/api.test.ts:165` GET rows' `init.body` toBeUndefined: no recorded break.
+- `src/lib/client/session.test.ts:261-264` "returns null for a room never saved": no recorded break.
+- `src/lib/client/session.test.ts:273-281` "keeps separate entries" (276-277) and "clears one only" (280): no recorded break.
+
+### Required fixes
+
+- [ ] Run and record: make `request` call `fetch` twice (fails `api.test.ts:154`).
+- [ ] Run and record: `api.ts:52` use `body: JSON.stringify(body ?? null)` (fails `api.test.ts:165`).
+- [ ] Run and record: make `key()` ignore the room id (fails `session.test.ts:261-264` and 276-277).
+- [ ] Run and record: make `clearSession` call `localStorage.clear()` (fails `session.test.ts:280`).
+- [ ] For any of these no break can fail, delete the assertion or case.
+

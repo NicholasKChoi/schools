@@ -80,3 +80,17 @@ none
 - Underspecified: the constant-time compare in `verifyPassword`/`verifyToken` was a review-only hotspot; the `getRandomValues` stub target and lookup time were unstated; the password length guard did not say it measures after trim or runs before scrypt; two criteria were code searches (`server-only`, no `node:` import in `rules.ts`).
 - Changed: Scope pins the trim-then-length guard before scrypt, the decoded-length check before `timingSafeEqual` from `node:crypto`, and the call-time `globalThis.crypto.getRandomValues`; a new criterion partially mocks `node:crypto` to test `timingSafeEqual` use, the length check, and that scrypt is skipped for empty or over-long input; the bias test stubs via `vi.spyOn(globalThis.crypto, "getRandomValues")`; `server-only` is the one justified review-only check and the `node:` search is dropped; the `startRound` "never a host id" clause, which could not fail, is replaced by the sorted-ids equality.
 - No branch work exists yet (SCH-004 is not integrated and this task has no branch), so nothing is lost.
+
+## Rework 1 - 2026-11-24 (review)
+
+Gate bounced: review (REQUEST CHANGES) at tip 9aeabcc487c867332a1478050bb8c51782dbe633. Report reports/SCH-007-review-6.md.
+
+### Findings
+
+- `src/lib/game/auth.test.ts:187`: the `resolves.toBe(false)` assertion in the four rows of "$name returns false for $case without calling timingSafeEqual" has no failing break in the record (A16, A17, K4, K7 fail on `not.toHaveBeenCalled` instead).
+
+### Required fixes
+
+- [ ] Run and record: `auth.ts:53` change `return false` to `throw new RangeError(...)`; both verifyPassword rows must reject.
+- [ ] Run and record: `auth.ts:95` the same change; both verifyToken rows must reject. If a break cannot fail the assertion, delete the assertion.
+

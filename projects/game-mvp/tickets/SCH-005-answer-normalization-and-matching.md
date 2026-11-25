@@ -68,3 +68,16 @@ none
 - Underspecified: the server-only / no-client-import invariant was checked only by review reading the diff; the Vitest `server-only` stub lets a dropped marker or a client import pass every gate.
 - Changed: added Scope item and criterion for `src/lib/game/server-only-boundary.test.ts` (first-statement check plus a table-tested client-import checker run over `src/`, with a mutation check); the no-leak criterion now requires listed answers no player gave (respec 2).
 - Stands: any branch work on `normalize.ts`, `match.ts`, and their tests; only the new boundary test file is added.
+
+## Rework 1 - 2026-11-24 (review, text)
+
+Gate bounced: review (REQUEST CHANGES) at tip 50ec6bc27d79cd2cd4e8d6edeb4a0e81fd35df30. No other gate had run.
+
+### Findings
+
+- `src/lib/game/server-only-boundary.test.ts:7` (text): the comment claims only this test notices a dropped marker or a client import. `next build` also rejects a client import when a route's module graph reaches it.
+
+### Required fixes
+
+- [ ] (text) In `src/lib/game/server-only-boundary.test.ts:7`, replace the line with exactly: `// Vitest aliases "server-only" to a stub, so no other test notices a dropped marker or a client import; \`next build\` catches a client import only when a route's module graph reaches it.`
+
