@@ -97,3 +97,19 @@ none
 - Underspecified: which form of `roomId` the screen passes on (raw vs lowercased), which with SCH-012's `applyView` roomId check would drop every submit/advance view for an upper-case URL; the room-change re-read had no criterion; the "hook unmounted" and "no server-only import" checks named no observable that a test or gate can actually see.
 - Changed: `RoomScreen` lowercases the id once and uses only that value everywhere (Scope, diagram, new lowercased-id criterion, room link criterion); room change drops and re-reads the session (Scope step 2, new criterion); terminal-error criterion observes the hook's call count; the import criterion is checked by `npm run build` and review, not by the unit tests.
 - Branch work: none exists yet (status `needs_spec` before implementation); nothing to keep or discard.
+
+## Rework 1 - 2026-11-24 (review)
+
+Gate: review (report reports/SCH-016-review-6.md) bounced tip 36c9be1ec40b7a877f261b11d69e5c33096ec1df. No earlier gate had passed it. Production code approved; all findings are in tests.
+
+### Findings
+- src/components/room/room-screen.test.tsx:233: `start.disabled` reads false even when a disabled `<fieldset>` wrapper disables the button; the criterion is untested.
+- src/components/room/room-screen.test.tsx:88: `expect(joinMock).not.toHaveBeenCalled()` cannot fail.
+- Items with no failing break in the mutation record: room-screen.test.tsx:75-89, :103-104, :120, :142, :286; join-form.test.tsx:77-79, :82-98, :161-162; player-list.test.tsx:35-36.
+
+### Required fixes
+- [ ] room-screen.test.tsx:233: assert `start.matches(":disabled")` is false (2 players). Record the break: wrap the phase view at room-screen.tsx:103 in `<fieldset disabled={error !== null}>`; false before, true after.
+- [ ] room-screen.test.tsx:88: delete the `joinMock` line.
+- [ ] Record one failing break per item, run in a scratch, in the implementer report: bad-id rows (room-screen.tsx:41 regex `/^[a-z0-9]{10}$/` and `/^[a-hjkmnp-z2-9]+$/`); `useRoomState(roomId.toUpperCase(), session)` at room-screen.tsx:85 and `RoomLink roomId={roomId.toUpperCase()}` at lobby-view.tsx:23; `saveSession(roomId.toUpperCase(), session)` at join-form.tsx:57; drop `key={roomId}` at room-screen.tsx:42 and effect deps to `[]` at :53; `case "lobby"` rendering RevealView in PhaseView; remove the `join-name-error` and `join-password-error` `<p>` blocks (join-form.tsx:110-114, :86-90); move `handleSubmit` from `<form onSubmit>` to the button onClick; change the condition at join-form.tsx:51 to also accept `room_full`. Where a test cannot be made to fail first by its break, fix the test so it does.
+- [ ] player-list.test.tsx:35-36: record breaks rendering `(view as any).password` and `(view as any).hostToken`, or drop the two strings.
+- [ ] Production code unchanged unless a break shows a test cannot be fixed otherwise.

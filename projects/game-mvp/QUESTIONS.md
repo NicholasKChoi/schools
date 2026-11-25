@@ -66,4 +66,18 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q22
+next: Q23
+
+## Q22: M1.7: play a 3-phone game on a Vercel preview and report
+kind: handoff
+blocks: M1.7 (A full game with at least 3 phones is played on a Vercel pr…)
+options: A) Done: played, all fine | B) Done: played, found problems (describe) | C) Not now
+recommendation: C: do it when 3 people are together
+thread: 1574986441866354811
+
+M1's code criteria (M1.1 to M1.6) are all merged and marked done. The last criterion, M1.7, needs a person: play a full game with at least 3 phones on a Vercel preview deployment of main.
+- Create a room on the preview URL, join from 2+ other phones, play every prompt to the end.
+- Report what you saw (anything broken or confusing) in your answer.
+- Nothing else is queued; the factory proceeds with a retro once M1.7 is done.
+
+### Answer
