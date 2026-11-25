@@ -39,7 +39,7 @@ const button = (name: string | RegExp) =>
   screen.getByRole("button", { name }) as HTMLButtonElement;
 const answersLabel = (n: number) =>
   `Prompt ${n} accepted answers, one per line (optional, not used yet in this version)`;
-const promptTexts =() => screen.queryAllByLabelText(/^Prompt \d+ text$/);
+const promptTexts = () => screen.queryAllByLabelText(/^Prompt \d+ text$/);
 const createButton = () => button(/^(Create room|Creating room…)$/);
 
 function type(label: string | RegExp, value: string) {
