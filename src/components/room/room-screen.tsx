@@ -1,0 +1,140 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
+import { clearSession, loadSession } from "@/lib/client/session";
+import { useRoomState } from "@/lib/client/use-room-state";
+import { ROOM_ID_PATTERN } from "@/lib/game/limits";
+import type { RoomView, Session } from "@/lib/game/types";
+import { JoinForm } from "./join-form";
+import { LobbyView } from "./lobby-view";
+import { RevealView } from "./reveal-view";
+import { RoundView } from "./round-view";
+
+type Gate =
+  | { kind: "loading" }
+  | { kind: "join" }
+  | { kind: "active"; session: Session }
+  | { kind: "gone" };
+
+type TerminalCode = "unauthorized" | "room_not_found";
+
+const linkClass = "font-medium underline";
+
+function NotFound() {
+  return (
+    <section className="flex flex-col gap-3">
+      <h2 className="text-2xl font-semibold">Room not found</h2>
+      <Link href="/" className={linkClass}>
+        Back to the home page
+      </Link>
+    </section>
+  );
+}
+
+function Loading() {
+  return <p role="status">Loading room…</p>;
+}
+
+export function RoomScreen({ roomId: rawRoomId }: { roomId: string }) {
+  const roomId = rawRoomId.toLowerCase();
+  if (!ROOM_ID_PATTERN.test(roomId)) return <NotFound />;
+  return <RoomGate key={roomId} roomId={roomId} />;
+}
+
+function RoomGate({ roomId }: { roomId: string }) {
+  const [gate, setGate] = useState<Gate>({ kind: "loading" });
+
+  useEffect(() => {
+    const session = loadSession(roomId);
+    // localStorage exists only in the browser, so reading it during render would not match the server HTML.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setGate(session === null ? { kind: "join" } : { kind: "active", session });
+  }, [roomId]);
+
+  const onTerminal = useCallback((code: TerminalCode) => {
+    setGate(code === "unauthorized" ? { kind: "join" } : { kind: "gone" });
+  }, []);
+
+  switch (gate.kind) {
+    case "loading":
+      return <Loading />;
+    case "gone":
+      return <NotFound />;
+    case "join":
+      return (
+        <JoinForm
+          roomId={roomId}
+          onJoined={(session) => setGate({ kind: "active", session })}
+        />
+      );
+    case "active":
+      return <ActiveRoom roomId={roomId} session={gate.session} onTerminal={onTerminal} />;
+  }
+}
+
+function ActiveRoom({
+  roomId,
+  session,
+  onTerminal,
+}: {
+  roomId: string;
+  session: Session;
+  onTerminal(code: TerminalCode): void;
+}) {
+  const { view, error, clockOffsetMs, applyView, refresh } = useRoomState(roomId, session);
+  const terminal = error === "unauthorized" || error === "room_not_found" ? error : null;
+
+  useEffect(() => {
+    if (terminal === null) return;
+    clearSession(roomId);
+    onTerminal(terminal);
+  }, [terminal, roomId, onTerminal]);
+
+  if (terminal !== null) return null;
+  if (view === null) {
+    return error === null ? <Loading /> : <Reconnecting />;
+  }
+
+  const props = { view, roomId, session, applyView, refresh, clockOffsetMs };
+  return (
+    <div className="flex flex-col gap-4">
+      {error !== null && <Reconnecting />}
+      <PhaseView {...props} />
+    </div>
+  );
+}
+
+function Reconnecting() {
+  return <p role="status">Reconnecting…</p>;
+}
+
+type PhaseViewProps = {
+  view: RoomView;
+  roomId: string;
+  session: Session;
+  clockOffsetMs: number;
+  applyView(v: RoomView): void;
+  refresh(): void;
+};
+
+function PhaseView(props: PhaseViewProps) {
+  switch (props.view.phase) {
+    case "lobby":
+      return <LobbyView {...props} />;
+    case "answering":
+      return <RoundView {...props} />;
+    case "revealed":
+      return <RevealView {...props} />;
+    case "ended":
+      return (
+        <div className="flex flex-col gap-4">
+          <h2 className="text-3xl font-bold">Game over</h2>
+          <RevealView {...props} />
+          <Link href="/" className={linkClass}>
+            Create a new room
+          </Link>
+        </div>
+      );
+  }
+}
