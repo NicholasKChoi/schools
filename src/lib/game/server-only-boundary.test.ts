@@ -4,7 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-// Vitest aliases "server-only" to a stub, so only this test notices a dropped marker or a client import.
+// Vitest aliases "server-only" to a stub, so no other test notices a dropped marker or a client import; `next build` catches a client import only when a route's module graph reaches it.
 const REPO_ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 const MATCHING_MODULES = ["src/lib/game/normalize", "src/lib/game/match"];
 
