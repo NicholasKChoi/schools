@@ -134,13 +134,14 @@ export async function joinRoom(
     throw new GameError("invalid_request", "That name is not valid.");
   }
   const token = newToken();
+  const tokenHash = hashToken(token);
   for (let attempt = 0; attempt < ROOM_ID_ATTEMPTS; attempt++) {
     const record: PlayerRecord = {
       playerId: newPlayerId(),
       name: named.name,
       nameKey: named.nameKey,
       joinedAt: deps.now(),
-      tokenHash: hashToken(token),
+      tokenHash,
     };
     const result = await deps.store.addPlayer(
       roomId,
