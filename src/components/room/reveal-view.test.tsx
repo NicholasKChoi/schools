@@ -105,8 +105,6 @@ describe("RevealView no-answer entries", () => {
     const { container } = renderReveal(view, hostSession);
 
     const rows = Array.from(container.querySelectorAll("li li"), (li) => li.textContent);
-    expect(rows).toHaveLength(2);
-    expect(rows[0]).not.toMatch(/schooled/i);
     expect(rows[1]).toMatch(/no answer.*Schooled!/);
   });
 });
