@@ -43,6 +43,13 @@ Each criterion gets an id so tickets and evidence can point at it. Mark the kind
 drink counting with a screenshot-able summary, host controls (skip prompt, kick player, end game),
 rejoining after a dropped connection, and rooms expiring after 1 day.
 
+**Host review on reveal (owner request, 2026-11-24):** on the reveal, the host's phone can **merge**
+two answer groups (e.g. `NYC` + `New York`, schooling those players) and **reject** an off-topic
+answer (counts as no answer); every phone updates. This replaces the per-prompt accepted-answer list,
+which becomes optional host prep or goes away. Fuzzy matching may shrink to suggested merges the host
+confirms. Open: are merges/rejects final, can they change after the next round starts, and does a
+rejected answer cost a drink.
+
 ### Exit criteria
 
 | id | criterion | kind | covered by | status |
@@ -51,7 +58,7 @@ rejoining after a dropped connection, and rooms expiring after 1 day.
 ### Delivery sequence
 
 1. Drink counting and summary.
-2. Host controls.
+2. Host controls, including host review on reveal (merge / reject answers).
 3. Fuzzy matching.
 4. Rejoin and room expiry.
 
