@@ -3,7 +3,7 @@ import { getGameDeps } from "@/lib/game/deps";
 import { errorResponse } from "@/lib/game/errors";
 import { SubmitAnswerRequestSchema } from "@/lib/game/schemas";
 import { submitAnswer } from "@/lib/game/service";
-import { jsonResponse, parseBody, type RoomRouteContext } from "../../http";
+import { jsonResponse, parseBody, type RoomRouteContext } from "@/app/api/rooms/http";
 
 export async function POST(
   request: Request,

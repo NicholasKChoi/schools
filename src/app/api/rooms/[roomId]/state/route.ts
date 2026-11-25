@@ -2,7 +2,7 @@ import { parseAuthHeader } from "@/lib/game/auth-header";
 import { getGameDeps } from "@/lib/game/deps";
 import { errorResponse } from "@/lib/game/errors";
 import { getRoomView } from "@/lib/game/service";
-import { jsonResponse, type RoomRouteContext } from "../../http";
+import { jsonResponse, type RoomRouteContext } from "@/app/api/rooms/http";
 
 export async function GET(
   request: Request,
