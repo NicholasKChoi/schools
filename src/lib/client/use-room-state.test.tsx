@@ -477,6 +477,22 @@ describe("lifecycle", () => {
     expect(result.current.view).toBe(fresh);
   });
 
+  it.each<[string, Props]>([
+    ["roomId", { roomId: OTHER_ROOM, session: HOST }],
+    ["credential", { roomId: ROOM, session: PLAYER }],
+  ])("returning to the first target after a %s change resets as a fresh mount", async (_name, away) => {
+    const { result, rerender } = setup(HOST);
+    await settle(0, ok(answeringView(T0 + 60_000, 7000)));
+    await advanceTo(T0 + POLL_INTERVAL_MS);
+    await settle(1, fail("network_error"));
+    expect(result.current).toMatchObject({ error: "network_error", clockOffsetMs: 7000 });
+    expect(result.current.view?.phase).toBe("answering");
+    rerender(away);
+    rerender({ roomId: ROOM, session: HOST });
+    expect(calls).toHaveLength(4);
+    expect(result.current).toMatchObject({ view: null, error: null, clockOffsetMs: 0 });
+  });
+
   it("a credential change clears a stop and resumes polling at once", async () => {
     const { result, rerender } = setup(HOST);
     await settle(0, fail("unauthorized", 401));

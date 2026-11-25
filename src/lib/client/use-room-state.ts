@@ -190,6 +190,6 @@ export function useRoomState(roomId: string, session: Session): RoomStateHook {
   const applyView = useCallback((v: RoomView) => pollerRef.current?.applyView(v), []);
   const refresh = useCallback(() => pollerRef.current?.refresh(), []);
 
-  const snapshot = state.key === key ? state.snapshot : INITIAL;
-  return { ...snapshot, applyView, refresh };
+  if (state.key !== key) setState({ key, snapshot: INITIAL });
+  return { ...state.snapshot, applyView, refresh };
 }
