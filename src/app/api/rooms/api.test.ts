@@ -1,0 +1,463 @@
+// @vitest-environment node
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { formatAuthHeader } from "@/lib/game/auth-header";
+import { ERROR_STATUS, GameError, type ErrorCode } from "@/lib/game/errors";
+import { ROUND_GRACE_MS } from "@/lib/game/limits";
+import type { CreateRoomRequest } from "@/lib/game/schemas";
+import type { GameDeps } from "@/lib/game/service";
+import type { GamePhase, RoomView, Session } from "@/lib/game/types";
+import { createMemoryRoomStore } from "@/lib/store/memory";
+import type { RoomStore } from "@/lib/store/types";
+import { POST as answerPOST } from "./[roomId]/answer/route";
+import { POST as advancePOST } from "./[roomId]/advance/route";
+import { POST as joinPOST } from "./[roomId]/join/route";
+import { GET as stateGET } from "./[roomId]/state/route";
+import { POST as createPOST } from "./route";
+
+const { getGameDeps } = vi.hoisted(() => ({ getGameDeps: vi.fn<() => GameDeps>() }));
+vi.mock("@/lib/game/deps", () => ({ getGameDeps }));
+
+const T0 = 1_800_000_000_000;
+const TIMER_SECONDS = 60;
+
+const prompts = [
+  { text: "Name a US state", answers: [{ text: "New York" }, { text: "California" }] },
+  { text: "Name a fruit you peel", answers: [{ text: "Mango" }, { text: "Papaya" }] },
+];
+const createReq: CreateRoomRequest = {
+  password: "pizza",
+  timerSeconds: TIMER_SECONDS,
+  prompts,
+};
+const UNKNOWN_ROOM_ID = "k3m7pq2xya";
+const UNKNOWN_PLAYER_ID = "abcdefghjkmn";
+
+let clock: { now: number };
+let store: RoomStore;
+
+beforeEach(() => {
+  clock = { now: T0 };
+  const now = () => clock.now;
+  store = createMemoryRoomStore(now);
+  getGameDeps.mockImplementation(() => ({ store, now }));
+});
+
+afterEach(() => {
+  getGameDeps.mockReset();
+  vi.restoreAllMocks();
+});
+
+type Route = "create" | "join" | "state" | "answer" | "advance";
+type SendOptions = { roomId?: string; body?: unknown; rawBody?: string; auth?: string };
+type Sent = { status: number; text: string; body: unknown };
+
+const roomHandlers = {
+  join: joinPOST,
+  state: stateGET,
+  answer: answerPOST,
+  advance: advancePOST,
+};
+
+async function send(route: Route, opts: SendOptions = {}): Promise<Sent> {
+  const { roomId = UNKNOWN_ROOM_ID, body, rawBody, auth } = opts;
+  const headers = new Headers();
+  if (auth !== undefined) headers.set("authorization", auth);
+  const payload = rawBody ?? (body === undefined ? undefined : JSON.stringify(body));
+  const method = route === "state" ? "GET" : "POST";
+  const url = route === "create" ? "http://localhost/api/rooms" : `http://localhost/api/rooms/${roomId}/${route}`;
+  const request = new Request(url, { method, headers, body: payload });
+  const res =
+    route === "create"
+      ? await createPOST(request)
+      : await roomHandlers[route](request, { params: Promise.resolve({ roomId }) });
+  expect(res.headers.get("cache-control")).toBe("no-store");
+  const text = await res.text();
+  return { status: res.status, text, body: JSON.parse(text) };
+}
+
+function expectError(res: Sent, code: ErrorCode) {
+  expect({ status: res.status, body: res.body }).toEqual({
+    status: ERROR_STATUS[code],
+    body: { error: { code, message: expect.any(String) } },
+  });
+}
+
+function view(res: Sent): RoomView {
+  expect(res.status).toBe(200);
+  return res.body as RoomView;
+}
+
+const bearer = (s: Session) => formatAuthHeader(s);
+
+async function newRoom(req: object = createReq) {
+  const res = await send("create", { body: req });
+  expect(res.status).toBe(201);
+  const { roomId, hostToken } = res.body as { roomId: string; hostToken: string };
+  return { roomId, hostToken, host: bearer({ role: "host", token: hostToken }) };
+}
+
+async function join(roomId: string, name: string) {
+  const res = await send("join", { roomId, body: { password: "pizza", name } });
+  expect(res.status).toBe(201);
+  const { playerId, token } = res.body as { playerId: string; token: string };
+  return { playerId, token, auth: bearer({ role: "player", playerId, token }) };
+}
+
+async function startedRoom() {
+  const room = await newRoom();
+  const ann = await join(room.roomId, "Ann");
+  const ben = await join(room.roomId, "Ben");
+  const started = await send("advance", {
+    roomId: room.roomId,
+    auth: room.host,
+    body: { from: { phase: "lobby", roundIndex: null } },
+  });
+  expect(view(started).phase).toBe("answering");
+  return { ...room, ann, ben };
+}
+
+describe("wire statuses and bodies", () => {
+  it("create returns 201 with the room id and host token", async () => {
+    const res = await send("create", { body: createReq });
+    expect(res.status).toBe(201);
+    expect(Object.keys(res.body as object).sort()).toEqual(["hostToken", "roomId"]);
+    const { roomId } = res.body as { roomId: string };
+    expect((await store.getRoom(roomId))?.roomId).toBe(roomId);
+  });
+
+  it("join returns 201 with a player id and token", async () => {
+    const { roomId } = await newRoom();
+    const res = await send("join", { roomId, body: { password: "pizza", name: "Ann" } });
+    expect(res.status).toBe(201);
+    expect(Object.keys(res.body as object).sort()).toEqual(["playerId", "token"]);
+    const { playerId } = res.body as { playerId: string };
+    expect((await store.listPlayers(roomId)).map((p) => p.playerId)).toEqual([playerId]);
+  });
+
+  it("state returns 200 with a host view for the host token and a player view for a player token", async () => {
+    const { roomId, host } = await newRoom();
+    const ann = await join(roomId, "Ann");
+
+    const hostView = view(await send("state", { roomId, auth: host }));
+    const annView = view(await send("state", { roomId, auth: ann.auth }));
+
+    expect(hostView.viewer).toEqual({ role: "host" });
+    expect(annView.viewer).toEqual({ role: "player", playerId: ann.playerId, name: "Ann" });
+  });
+
+  it("answer returns 200 with the trimmed text as myAnswer", async () => {
+    const { roomId, ann } = await startedRoom();
+    const res = await send("answer", {
+      roomId,
+      auth: ann.auth,
+      body: { roundIndex: 0, text: "  Quokka   Vermont  " },
+    });
+    expect(view(res).round?.myAnswer).toBe("Quokka Vermont");
+  });
+
+  it("advance returns 200 with the next phase", async () => {
+    const { roomId, host } = await newRoom();
+    await join(roomId, "Ann");
+    await join(roomId, "Ben");
+    const res = await send("advance", {
+      roomId,
+      auth: host,
+      body: { from: { phase: "lobby", roundIndex: null } },
+    });
+    const v = view(res);
+    expect(v.phase).toBe("answering");
+    expect(v.round?.index).toBe(0);
+  });
+});
+
+describe("body validation precedes auth and room lookup", () => {
+  const NOT_JSON = "{not json";
+  const rows: [string, Route, { rawBody?: string; body?: unknown }][] = [
+    ["create, not JSON", "create", { rawBody: NOT_JSON }],
+    ["create, empty", "create", { rawBody: "" }],
+    ["create, no prompts", "create", { body: { ...createReq, prompts: [] } }],
+    ["join, not JSON", "join", { rawBody: NOT_JSON }],
+    ["join, empty", "join", { rawBody: "" }],
+    ["join, numeric name", "join", { body: { password: "pizza", name: 42 } }],
+    ["answer, not JSON", "answer", { rawBody: NOT_JSON }],
+    ["answer, empty", "answer", { rawBody: "" }],
+    ["answer, non-integer round", "answer", { body: { roundIndex: 0.5, text: "Idaho" } }],
+    ["advance, not JSON", "advance", { rawBody: NOT_JSON }],
+    ["advance, empty", "advance", { rawBody: "" }],
+    ["advance, from answering", "advance", { body: { from: { phase: "answering", roundIndex: 0 } } }],
+  ];
+
+  it.each(rows)("%s gives 400 for an unknown room, an existing room, and no header", async (_name, route, bad) => {
+    const { roomId, ann } = await startedRoom();
+    const targets: SendOptions[] = [
+      { ...bad, roomId: UNKNOWN_ROOM_ID, auth: ann.auth },
+      { ...bad, roomId, auth: ann.auth },
+      { ...bad, roomId },
+    ];
+    for (const target of targets) {
+      expectError(await send(route, target), "invalid_request");
+    }
+  });
+});
+
+describe("create strips unknown keys", () => {
+  it("accepts a stale hostName and stores no host name", async () => {
+    const { roomId } = await newRoom({ ...createReq, hostName: "Zebulon" });
+
+    const doc = await store.getRoom(roomId);
+    expect(doc).not.toBeNull();
+    expect(JSON.stringify(doc)).not.toContain("Zebulon");
+  });
+});
+
+describe("the password gate at the HTTP level", () => {
+  const routeBodies: [Route, unknown][] = [
+    ["state", undefined],
+    ["answer", { roundIndex: 0, text: "Idaho" }],
+    ["advance", { from: { phase: "lobby", roundIndex: null } }],
+  ];
+  type Room = Awaited<ReturnType<typeof newRoom>> & { ann: Awaited<ReturnType<typeof join>> };
+  const credentials: [string, (r: Room) => string | undefined][] = [
+    ["no header", () => undefined],
+    ["Bearer abc", () => "Bearer abc"],
+    ["lowercase bearer scheme with the host token", (r) => `bearer host.${r.hostToken}`],
+    ["a player id not in the room", (r) => bearer({ role: "player", playerId: UNKNOWN_PLAYER_ID, token: r.ann.token })],
+    ["a player id with a wrong token", (r) => bearer({ role: "player", playerId: r.ann.playerId, token: r.hostToken })],
+    ["the host id with a wrong token", (r) => bearer({ role: "host", token: r.ann.token })],
+  ];
+  const cases = routeBodies.flatMap(([route, body]) =>
+    credentials.map(([name, auth]) => [route, name, body, auth] as const),
+  );
+
+  it.each(cases)("%s with %s is 401 with no view", async (route, _name, body, auth) => {
+    const room = await newRoom();
+    const ann = await join(room.roomId, "Ann");
+    const res = await send(route, { roomId: room.roomId, body, auth: auth({ ...room, ann }) });
+    expectError(res, "unauthorized");
+  });
+
+  it.each<[string, ErrorCode, { password: string; name: string }]>([
+    ["a wrong password", "wrong_password", { password: "pasta", name: "Ann" }],
+    ["the right password and a blank name", "invalid_request", { password: "pizza", name: "   " }],
+    ["a wrong password and a blank name", "wrong_password", { password: "pasta", name: "   " }],
+  ])("join with %s gives %s", async (_name, code, body) => {
+    const { roomId } = await newRoom();
+    expectError(await send("join", { roomId, body }), code);
+  });
+});
+
+describe("room id handling stays in the service", () => {
+  it("reaches the room through an upper-case id", async () => {
+    const { roomId, host } = await newRoom();
+    const v = view(await send("state", { roomId: roomId.toUpperCase(), auth: host }));
+    expect(v.roomId).toBe(roomId);
+  });
+
+  const bodies: Partial<Record<Route, unknown>> = {
+    join: { password: "pizza", name: "Cy" },
+    answer: { roundIndex: 0, text: "Idaho" },
+    advance: { from: { phase: "lobby", roundIndex: null } },
+  };
+  const rows = (["join", "state", "answer", "advance"] as const).flatMap((route) =>
+    [
+      ["an id that fails the pattern", "bad-id!"],
+      ["a well-formed id with no room", UNKNOWN_ROOM_ID],
+    ].map(([name, id]) => [route, name, id] as const),
+  );
+
+  it.each(rows)("%s to %s is room_not_found", async (route, _name, id) => {
+    const { ann } = await startedRoom();
+    const res = await send(route, { roomId: id, body: bodies[route], auth: ann.auth });
+    expectError(res, "room_not_found");
+  });
+});
+
+describe("service errors map to their status", () => {
+  const scenarios: [ErrorCode, () => Promise<Sent>][] = [
+    [
+      "not_host",
+      async () => {
+        const { roomId } = await newRoom();
+        const ann = await join(roomId, "Ann");
+        await join(roomId, "Ben");
+        return send("advance", { roomId, auth: ann.auth, body: { from: { phase: "lobby", roundIndex: null } } });
+      },
+    ],
+    [
+      "name_taken",
+      async () => {
+        const { roomId } = await newRoom();
+        await join(roomId, "Bob");
+        return send("join", { roomId, body: { password: "pizza", name: " bob" } });
+      },
+    ],
+    [
+      "already_answered",
+      async () => {
+        const { roomId, ann } = await startedRoom();
+        const body = { roundIndex: 0, text: "Idaho" };
+        expect((await send("answer", { roomId, auth: ann.auth, body })).status).toBe(200);
+        return send("answer", { roomId, auth: ann.auth, body: { roundIndex: 0, text: "Ohio" } });
+      },
+    ],
+    [
+      "round_closed",
+      async () => {
+        const { roomId, ann } = await startedRoom();
+        return send("answer", { roomId, auth: ann.auth, body: { roundIndex: 1, text: "Idaho" } });
+      },
+    ],
+    [
+      "stale_state",
+      async () => {
+        const { roomId, host } = await startedRoom();
+        return send("advance", { roomId, auth: host, body: { from: { phase: "revealed", roundIndex: 0 } } });
+      },
+    ],
+    [
+      "not_enough_players",
+      async () => {
+        const { roomId, host } = await newRoom();
+        await join(roomId, "Ann");
+        return send("advance", { roomId, auth: host, body: { from: { phase: "lobby", roundIndex: null } } });
+      },
+    ],
+  ];
+
+  it.each(scenarios)("%s", async (code, run) => {
+    expectError(await run(), code);
+  });
+});
+
+describe("failure paths", () => {
+  const validBodies: [Route, unknown, unknown][] = [
+    ["create", createReq, { ...createReq, prompts: [] }],
+    ["join", { password: "pizza", name: "Ann" }, { password: "pizza", name: 42 }],
+    ["state", undefined, undefined],
+    ["answer", { roundIndex: 0, text: "Idaho" }, { roundIndex: -1, text: "Idaho" }],
+    ["advance", { from: { phase: "lobby", roundIndex: null } }, { from: { phase: "ended" } }],
+  ];
+  const host = bearer({ role: "host", token: "tok" });
+
+  it.each(validBodies)("%s returns 503 when the store is unavailable", async (route, body) => {
+    getGameDeps.mockImplementation(() => {
+      throw new GameError("store_unavailable", "The room store is not configured.");
+    });
+    const res = await send(route, { body, auth: host });
+    expect(res.body).toEqual({
+      error: { code: "store_unavailable", message: "The room store is not configured." },
+    });
+    expect(res.status).toBe(ERROR_STATUS.store_unavailable);
+  });
+
+  it.each(validBodies.filter(([route]) => route !== "state"))(
+    "%s validates the body before touching the store",
+    async (route, _valid, invalid) => {
+      getGameDeps.mockImplementation(() => {
+        throw new GameError("store_unavailable", "The room store is not configured.");
+      });
+      expectError(await send(route, { body: invalid, auth: host }), "invalid_request");
+    },
+  );
+
+  it.each(validBodies)("%s returns 500 internal without the error's message", async (route, body) => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const secret = "redis exploded at secret-host:6379";
+    const failing = () => Promise.reject(new Error(secret));
+    const broken = Object.fromEntries(
+      Object.keys(createMemoryRoomStore()).map((name) => [name, failing]),
+    ) as unknown as RoomStore;
+    getGameDeps.mockImplementation(() => ({ store: broken, now: () => clock.now }));
+
+    const res = await send(route, { body, auth: host });
+
+    expectError(res, "internal");
+    expect(res.text).not.toContain("secret-host");
+    expect(errorSpy).toHaveBeenCalled();
+  });
+});
+
+describe("a whole game through the handlers", () => {
+  const VIEW_KEYS = ["phase", "players", "promptCount", "reveal", "roomId", "round", "serverNow", "timerSeconds", "viewer"];
+  const ROUND_KEYS = ["answeredPlayerIds", "deadline", "index", "myAnswer", "playerIds", "prompt"];
+  const ACCEPTED = prompts.flatMap((p) => p.answers.map((a) => a.text));
+  const ANN_ANSWER = "Quokka Vermont";
+  const BEN_ANSWER = "Narwhal Idaho";
+
+  it("plays from create to ended without leaking secrets", async () => {
+    const { roomId, host, hostToken } = await newRoom();
+    const ann = await join(roomId, "Ann");
+    const ben = await join(roomId, "Ben");
+    const secrets = async () => {
+      const doc = await store.getRoom(roomId);
+      const players = await store.listPlayers(roomId);
+      if (doc === null) throw new Error("room is gone");
+      return [
+        "passwordHash",
+        "hostTokenHash",
+        "tokenHash",
+        doc.passwordHash,
+        doc.hostTokenHash,
+        hostToken,
+        ...players.map((p) => p.tokenHash),
+        ...ACCEPTED,
+      ];
+    };
+
+    const check = async (res: Sent, phase: GamePhase, roundIndex: number | null): Promise<RoomView> => {
+      const v = view(res);
+      expect(Object.keys(v).sort()).toEqual(VIEW_KEYS);
+      expect(v.phase).toBe(phase);
+      expect(v.round?.index ?? null).toBe(roundIndex);
+      if (v.round !== null) expect(Object.keys(v.round).sort()).toEqual(ROUND_KEYS);
+      expect(v.reveal !== null).toBe(phase === "revealed" || phase === "ended");
+      for (const secret of await secrets()) expect(res.text).not.toContain(secret);
+      prompts.forEach((p, i) => {
+        if (i !== roundIndex) expect(res.text).not.toContain(p.text);
+      });
+      return v;
+    };
+    const stateOf = (auth: string) => send("state", { roomId, auth });
+    const advance = (from: object) => send("advance", { roomId, auth: host, body: { from } });
+
+    await check(await stateOf(host), "lobby", null);
+    await check(await stateOf(ann.auth), "lobby", null);
+
+    const started = await check(await advance({ phase: "lobby", roundIndex: null }), "answering", 0);
+    expect(started.round?.prompt).toBe(prompts[0].text);
+
+    const annAnswered = await check(
+      await send("answer", { roomId, auth: ann.auth, body: { roundIndex: 0, text: ANN_ANSWER } }),
+      "answering",
+      0,
+    );
+    expect(annAnswered.round?.myAnswer).toBe(ANN_ANSWER);
+    const benWhileAnswering = await stateOf(ben.auth);
+    await check(benWhileAnswering, "answering", 0);
+    expect(benWhileAnswering.text).not.toContain(ANN_ANSWER);
+    expect((await stateOf(host)).text).not.toContain(ANN_ANSWER);
+
+    const revealed = await check(
+      await send("answer", { roomId, auth: ben.auth, body: { roundIndex: 0, text: BEN_ANSWER } }),
+      "revealed",
+      0,
+    );
+    expect(revealed.reveal?.roundIndex).toBe(0);
+    expect(revealed.reveal?.entries.map((e) => e.answer).sort()).toEqual([BEN_ANSWER, ANN_ANSWER]);
+    await check(await stateOf(ann.auth), "revealed", 0);
+
+    const second = await check(await advance({ phase: "revealed", roundIndex: 0 }), "answering", 1);
+    if (second.round === null) throw new Error("the second round has no round view");
+    expect(second.round.prompt).toBe(prompts[1].text);
+
+    clock.now = second.round.deadline + ROUND_GRACE_MS;
+    const closed = await check(await stateOf(ann.auth), "revealed", 1);
+    expect(closed.reveal?.entries.every((e) => e.answer === null)).toBe(true);
+    await check(await stateOf(host), "revealed", 1);
+
+    await check(await advance({ phase: "revealed", roundIndex: 1 }), "ended", 1);
+    await check(await stateOf(ben.auth), "ended", 1);
+
+    expectError(await send("join", { roomId, body: { password: "pizza", name: "Late" } }), "game_ended");
+  });
+});
