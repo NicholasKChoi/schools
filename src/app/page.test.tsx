@@ -3,10 +3,6 @@ import { afterEach, expect, it, vi } from "vitest";
 import { metadata } from "./layout";
 import Home from "./page";
 
-vi.mock("next/font/google", () => ({
-  Geist: () => ({ variable: "" }),
-  Geist_Mono: () => ({ variable: "" }),
-}));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
 afterEach(cleanup);
