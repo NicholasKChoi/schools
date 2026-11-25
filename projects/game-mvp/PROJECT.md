@@ -45,13 +45,14 @@ an evening of a couple of hours.
 - 2026-11-21: Sameness is decided programmatically, never by AI: each answer is normalized and matched to the prompt's predefined list of accepted answers (M1: exact after normalization; M2: fuzzy search plus a heuristic). Two answers not on the list are a match when identical after the same normalization.
 - 2026-11-21: A round waits for every player to answer, with a timer; a player who times out counts as no answer.
 - 2026-11-21: Rooms hold about 30 players and live 1 day.
+- 2026-11-24: No answer counts as schooled: every player who times out is marked schooled on the reveal, even when only one player has no answer.
 
 ## Open questions
 
 - TODO: timer length, and whether the host sets it per room.
 - TODO: plural/normalization rules beyond case, punctuation, and whitespace.
 - TODO: fuzzy-match heuristic and threshold (M2).
-- TODO: drink scoring rules: how many drinks per schooling, and whether no-answer costs a drink (M2).
+- TODO: drink scoring rules: how many drinks per schooling (M2). No-answer is a schooling (2026-11-24).
 
 ## Out of scope
 

@@ -66,7 +66,7 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q23
+next: Q24
 
 ## Q22: M1.7: play a 3-phone game on a Vercel preview and report
 kind: handoff
@@ -81,3 +81,20 @@ M1's code criteria (M1.1 to M1.6) are all merged and marked done. The last crite
 - Nothing else is queued; the factory proceeds with a retro once M1.7 is done.
 
 ### Answer
+
+## Q23: Reveal group heading: may it show the host's accepted-answer text?
+kind: decision
+blocks: SCH-022 (Reveal groups as sections with answer heading), SCH-023 (Fun phrase per schooled group)
+options: A) Allow it: heading is the host listed text, e.g. "Mac and cheese"; players can tell it was listed | B) Dont: heading is the first players own text, e.g. "mac & cheese!!"; nothing from the host list is shown
+recommendation: B: the list only changes the heading, so A buys looks at the cost of changing a privacy rule; revisit if headings look messy
+research: reports/SCH-022-research-3.md
+thread: 1575008762736148571
+answered: 2026-11-25T04:44Z discord
+
+Only you can settle this: you asked for the group heading to be the matched accepted answer, but a standing rule says the host's accepted answers never reach players and the reveal never hints whether an answer was on the list. Both reveal tickets wait on it.
+- Grouping is the same either way: "mac & cheese!!" and "Mac and cheese" already land in one group because answers are compared after tidying case, punctuation, "&" and plurals.
+- A: heading is the host's text for that group only (not the rest of the list). Players can infer it was on the list when the heading differs from what they typed. Needs the rule, the M1 design and the decision log amended, and a stricter review.
+- B: heading is whatever the first player to join typed, tidied for spaces. May look messy, no rule change, smaller ticket.
+
+### Answer
+We should have already logged for M2 that there will be a host review process instead of an explicit list. So we should be able to use the normalized value instead of the first players value or the lists value
