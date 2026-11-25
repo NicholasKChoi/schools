@@ -77,3 +77,16 @@ none
 - Underspecified (spec-gate report 4): what a `submitAnswer` or `advanceRoom` result does when it settles after the round or view it was started from has changed (or the component unmounted); per-round reset did not say a late result is ignored, and the ticket was written without checking that `applyView` numbers at call time, so an old view would replace a newer one. Also unclear: countdown tick alignment, and the `RoundView` component/wire-type name clash.
 - Changed: new Late results rule (stale result changes no state, never calls `applyView`, calls `refresh()` only when server state changed or may have); `HostControls` in-flight flag and error tied to the rendered `(phase, round index)` pair; Countdown reports 0 at the first tick at or after the deadline, never before; `round-view.tsx` does not import the wire type under its own name; new Late result criterion; Countdown and `HostControls` request criteria updated; LOC 250 to 280.
 - Branch work: none exists (task is `draft` with no branch).
+
+## Rework 1 - 2026-11-24 (review)
+
+Gate: review (report reports/SCH-014-review-8.md) bounced tip a641703a821f99f2dd34ce5044cf699e2ad960d5. No earlier gate had passed it. Production code approved; findings are test duplication.
+
+### Findings
+- src/components/room/round-view.test.tsx:304-307, 321-324, 338-341, 351-354, and the error table at :239-242: five blocks repeat pending(), renderRound(...), type(...), fireEvent.submit(answerForm()).
+- src/components/room/host-controls.test.tsx:118-122, 148-150, 164-167, 182-184: four blocks repeat pending(), renderControls(view), fireEvent.click(button()!).
+
+### Required fixes
+- [x] In round-view.test.tsx add `startSubmit(view = makeView(), text = "Pizza")` returning `{ call, rerender, unmount }` (as create-room-form.test.tsx:47,52 and use-room-state.test.tsx:76 do) and use it in the five blocks.
+- [x] In host-controls.test.tsx add `startAdvance(view)` and use it in the four blocks; keep the two assertions that run before the click (:120 and :166), each is the only item one recorded break fails.
+- [x] Re-run the recorded mutation breaks against the changed blocks; no assertion changes.

@@ -88,3 +88,19 @@ none
 - Underspecified (spec-gate report 2): several high-risk decisions had no test that could fail (round-player-only answer count, `advanceRoom` swap retry and null re-read, use of the `putReveal`-returned reveal, no write before an auth/role rejection), the store's `round_closed` branch of `submitAnswer` did not say whether the finalize step runs, and the first criterion asked for an import check over code.
 - Changed: Scope now says the store's `round_closed` runs the finalize step and then throws, the trigger reads `deps.now()` itself, `closeRound`/`putReveal` take `doc.expiresAt`, the swap cap is one module-local constant (not `ROOM_ID_ATTEMPTS`), the existing-tests rule covers SCH-010 tests on a now-due round, and seam comments are updated; five criteria added or rewritten with `(respec 1)`, and the import clause replaced by a normalization-only grouping case in the reveal-content test.
 - No branch work exists yet (SCH-013 has not been implemented); nothing to keep or discard.
+
+## Rework 1 - 2026-11-24 (review)
+
+Gate: review (report reports/SCH-013-review-6.md) bounced tip ffd102d96611809c49adc4674e80b60d9d9296c2. No earlier gate had passed it. Production code in service.ts is approved; all findings are in service.test.ts.
+
+### Findings
+- src/lib/game/service.test.ts:1040: no recorded mutation break fails the error-code assertion in the "auth and role checks on a round due to close" table.
+- src/lib/game/service.test.ts:504: no recorded break fails the check that the stored doc moved to `revealed` exactly once (changed SCH-010 test).
+- src/lib/game/service.test.ts:1033: test name says "writes nothing" but only checks doc and reveal unchanged.
+- src/lib/game/service.test.ts: the steps that close round 0 (Ann answers "a0", Bob answers "b0") are copied into 7 new blocks, two also copy the play-to-the-end sequence.
+
+### Required fixes
+- [x] Record a break for :1040: delete the `not_host` check at service.ts:407-409 (temporarily, in the mutate scratch); the "a player's advance" row must fail at :1040. Keep the assertion.
+- [x] Record a break for :504: replace the swap call at service.ts:309 with `true` (in the mutate scratch); the test must fail. Keep the assertion.
+- [x] Rename the test at :1033 to exactly `"%s gives %s and leaves the doc and the reveal unchanged"`.
+- [x] Add helpers `revealFirstRound(r)` and `playToEnd(r)` next to `roundRoom` and use them in the 7 copying blocks, without changing any assertion; re-run the recorded mutation breaks against the changed blocks.
