@@ -12,22 +12,37 @@ import {
 import { GameError } from "./errors";
 import {
   MAX_PLAYERS,
+  MIN_PLAYERS_TO_START,
   ROOM_ID_ATTEMPTS,
   ROOM_ID_PATTERN,
   ROOM_TTL_SECONDS,
+  ROUND_GRACE_MS,
 } from "./limits";
-import { buildRoomView, type ViewInput } from "./rules";
+import { computeReveal } from "./match";
+import { normalizeAnswer } from "./normalize";
+import {
+  buildRoomView,
+  endGame,
+  markRevealed,
+  shouldCloseRound,
+  startRound,
+  type ViewInput,
+} from "./rules";
 import {
   normalizeName,
+  type AdvanceRequest,
   type CreateRoomRequest,
   type JoinRoomRequest,
+  type SubmitAnswerRequest,
 } from "./schemas";
 import type {
   CreateRoomResponse,
   JoinRoomResponse,
   PlayerRecord,
+  Prompt,
   RoomDoc,
   RoomView,
+  RoundReveal,
   Session,
   Viewer,
 } from "./types";
@@ -43,10 +58,17 @@ type AuthedRoom = {
   viewer: Viewer;
 };
 
+/** Doc swaps one finalize step or one advance tries before it stops. */
+const SWAP_ATTEMPTS = 3;
+
 const roomNotFound = () =>
   new GameError("room_not_found", "That room does not exist.");
 const unauthorized = () =>
   new GameError("unauthorized", "Your session is not valid for this room.");
+const roundClosed = () =>
+  new GameError("round_closed", "This round is closed.");
+const staleState = () =>
+  new GameError("stale_state", "The room has moved on. Refresh and try again.");
 
 /** Lowercases the raw id; an id failing the pattern is `room_not_found` without a store call. */
 function parseRoomId(rawRoomId: string): string {
@@ -197,14 +219,14 @@ async function revealInput(
   return reveal;
 }
 
-export async function getRoomView(
+/** `knownReveal`, when given, is the stored reveal of `room.doc`'s round, so it is not read again. */
+async function buildView(
   deps: GameDeps,
-  roomId: string,
-  auth: AuthInput,
+  room: AuthedRoom,
+  knownReveal: RoundReveal | null = null,
 ): Promise<RoomView> {
-  const room = await authenticate(deps, roomId, auth);
   const answering = await answeringInput(deps, room);
-  const reveal = await revealInput(deps, room);
+  const reveal = knownReveal ?? (await revealInput(deps, room));
   return buildRoomView({
     doc: room.doc,
     players: room.players,
@@ -213,4 +235,189 @@ export async function getRoomView(
     reveal,
     now: deps.now(),
   });
+}
+
+async function loadPrompt(
+  deps: GameDeps,
+  roomId: string,
+  index: number,
+): Promise<Prompt> {
+  const prompt = await deps.store.getPrompt(roomId, index);
+  if (prompt === null) {
+    throw new GameError("internal", `Room ${roomId} has no prompt ${index}.`);
+  }
+  return prompt;
+}
+
+async function roundIsDue(
+  deps: GameDeps,
+  roomId: string,
+  doc: RoomDoc,
+): Promise<boolean> {
+  const round = doc.round;
+  if (doc.phase !== "answering" || round === null) return false;
+  const answeredIds = await deps.store.listAnsweredIds(roomId, round.index);
+  const answeredCount = answeredIds.filter((id) =>
+    round.playerIds.includes(id),
+  ).length;
+  return shouldCloseRound(doc, answeredCount, deps.now());
+}
+
+/** Closes the round so no answer lands after the read, then stores the reveal once. */
+async function storeReveal(
+  deps: GameDeps,
+  roomId: string,
+  doc: RoomDoc,
+): Promise<RoundReveal> {
+  const round = doc.round;
+  if (round === null) throw new Error("storeReveal: the doc has no round");
+  await deps.store.closeRound(roomId, round.index, doc.expiresAt);
+  const answers = await deps.store.listAnswers(roomId, round.index);
+  const prompt = await loadPrompt(deps, roomId, round.index);
+  const players = (await deps.store.listPlayers(roomId)).filter((p) =>
+    round.playerIds.includes(p.playerId),
+  );
+  const reveal = computeReveal({
+    roundIndex: round.index,
+    prompt,
+    players,
+    answers,
+  });
+  // Another request may have stored its reveal first; that one is the round's reveal.
+  return deps.store.putReveal(roomId, reveal, doc.expiresAt);
+}
+
+type Finalized = { doc: RoomDoc; reveal: RoundReveal | null };
+
+/**
+ * Moves a due `answering` round to `revealed`. Every write is idempotent, so concurrent or
+ * interrupted calls converge. After `SWAP_ATTEMPTS` lost swaps it returns the still-`answering` doc
+ * without an error, and a later request closes the round.
+ */
+async function finalizeRound(
+  deps: GameDeps,
+  roomId: string,
+  doc: RoomDoc,
+): Promise<Finalized> {
+  let current = doc;
+  for (let attempt = 0; attempt < SWAP_ATTEMPTS; attempt++) {
+    if (!(await roundIsDue(deps, roomId, current))) {
+      return { doc: current, reveal: null };
+    }
+    const reveal = await storeReveal(deps, roomId, current);
+    const next = { ...markRevealed(current), version: current.version + 1 };
+    if (await deps.store.swapRoom(roomId, current.version, next)) {
+      return { doc: next, reveal };
+    }
+    // A re-read doc no longer answering fails the trigger check and is returned as is.
+    current = await loadRoom(deps, roomId);
+  }
+  return { doc: current, reveal: null };
+}
+
+export async function getRoomView(
+  deps: GameDeps,
+  roomId: string,
+  auth: AuthInput,
+): Promise<RoomView> {
+  const room = await authenticate(deps, roomId, auth);
+  const { doc, reveal } = await finalizeRound(deps, room.roomId, room.doc);
+  return buildView(deps, { ...room, doc }, reveal);
+}
+
+export async function submitAnswer(
+  deps: GameDeps,
+  rawRoomId: string,
+  auth: AuthInput,
+  req: SubmitAnswerRequest,
+): Promise<RoomView> {
+  const room = await authenticate(deps, rawRoomId, auth);
+  const { roomId, doc, viewer } = room;
+  const round = doc.round;
+  if (
+    doc.phase !== "answering" ||
+    round === null ||
+    req.roundIndex !== round.index
+  ) {
+    throw roundClosed();
+  }
+  if (viewer.role !== "player" || !round.playerIds.includes(viewer.playerId)) {
+    throw new GameError("not_in_round", "You are not playing this round.");
+  }
+  if (deps.now() >= round.deadline + ROUND_GRACE_MS) {
+    await finalizeRound(deps, roomId, doc);
+    throw roundClosed();
+  }
+  if (normalizeAnswer(req.text) === "") {
+    throw new GameError("answer_empty", "That answer has no letters or digits.");
+  }
+  const displayText = req.text.trim().replace(/\s+/g, " ");
+  const result = await deps.store.submitAnswer(
+    roomId,
+    round.index,
+    viewer.playerId,
+    displayText,
+    doc.expiresAt,
+  );
+  if (result === "already_answered") {
+    throw new GameError("already_answered", "You already answered this round.");
+  }
+  if (result === "round_closed") {
+    await finalizeRound(deps, roomId, doc);
+    throw roundClosed();
+  }
+  const finalized = await finalizeRound(deps, roomId, doc);
+  return buildView(deps, { ...room, doc: finalized.doc }, finalized.reveal);
+}
+
+function matchesFrom(from: AdvanceRequest["from"], doc: RoomDoc): boolean {
+  return (
+    from.phase === doc.phase && from.roundIndex === (doc.round?.index ?? null)
+  );
+}
+
+/** The doc after the host's advance from `doc`, which is in `lobby` or `revealed`. */
+async function advancedDoc(
+  deps: GameDeps,
+  roomId: string,
+  doc: RoomDoc,
+  players: PlayerRecord[],
+): Promise<RoomDoc> {
+  if (doc.phase === "revealed" && doc.round?.index === doc.promptCount - 1) {
+    return endGame(doc);
+  }
+  if (doc.phase === "lobby" && players.length < MIN_PLAYERS_TO_START) {
+    throw new GameError(
+      "not_enough_players",
+      `At least ${MIN_PLAYERS_TO_START} players are needed to start.`,
+    );
+  }
+  const index = doc.round === null ? 0 : doc.round.index + 1;
+  const prompt = await loadPrompt(deps, roomId, index);
+  return startRound(doc, players, prompt, index, deps.now());
+}
+
+export async function advanceRoom(
+  deps: GameDeps,
+  rawRoomId: string,
+  auth: AuthInput,
+  req: AdvanceRequest,
+): Promise<RoomView> {
+  const room = await authenticate(deps, rawRoomId, auth);
+  if (room.viewer.role !== "host") {
+    throw new GameError("not_host", "Only the host can advance the game.");
+  }
+  const { roomId } = room;
+  let doc = (await finalizeRound(deps, roomId, room.doc)).doc;
+  for (let attempt = 0; attempt < SWAP_ATTEMPTS; attempt++) {
+    if (!matchesFrom(req.from, doc)) throw staleState();
+    const players = await deps.store.listPlayers(roomId);
+    const next = await advancedDoc(deps, roomId, doc, players);
+    const swapped = { ...next, version: doc.version + 1 };
+    if (await deps.store.swapRoom(roomId, doc.version, swapped)) {
+      return buildView(deps, { ...room, doc: swapped, players });
+    }
+    doc = await loadRoom(deps, roomId);
+  }
+  throw staleState();
 }

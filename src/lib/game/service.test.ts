@@ -5,7 +5,9 @@ import type { RoomStore } from "@/lib/store/types";
 import { hashToken, verifyPassword } from "./auth";
 import { GameError, type ErrorCode } from "./errors";
 import {
+  HOST_AUTH_ID,
   MAX_PLAYERS,
+  MIN_PLAYERS_TO_START,
   NAME_MAX_LEN,
   PLAYER_ID_PATTERN,
   ROOM_ID_ATTEMPTS,
@@ -13,16 +15,19 @@ import {
   ROOM_TTL_SECONDS,
   ROUND_GRACE_MS,
 } from "./limits";
+import { computeReveal } from "./match";
 import { endGame, markRevealed, startRound } from "./rules";
-import type { CreateRoomRequest } from "./schemas";
+import type { AdvanceRequest, CreateRoomRequest, SubmitAnswerRequest } from "./schemas";
 import {
+  advanceRoom,
   createRoom,
   getRoomView,
   joinRoom,
+  submitAnswer,
   type AuthInput,
   type GameDeps,
 } from "./service";
-import type { Prompt, RoomDoc, RoundReveal, Session } from "./types";
+import type { GamePhase, Prompt, RoomDoc, RoomView, RoundReveal, Session } from "./types";
 
 const T0 = 1_800_000_000_000;
 
@@ -476,17 +481,31 @@ describe("getRoomView while answering", () => {
     }
   });
 
-  it("is read-only, and leaves a round past its deadline in answering", async () => {
-    const r = await answeringRoom();
-    const before = await storedDoc(r.env, r.roomId);
-    const answersBefore = await r.env.inner.listAnswers(r.roomId, 0);
-    r.env.clock.now = (before.round?.deadline ?? 0) + ROUND_GRACE_MS + 1;
+  it.each<[string, (r: Awaited<ReturnType<typeof answeringRoom>>) => Session]>([
+    ["the host", (r) => r.host],
+    ["the unanswered player", (r) => r.bob],
+  ])(
+    "is read-only before the deadline plus grace, and %s's view closes the round at it",
+    async (_name, viewer) => {
+      const r = await answeringRoom();
+      const before = await storedDoc(r.env, r.roomId);
+      const answersBefore = await r.env.inner.listAnswers(r.roomId, 0);
+      r.env.clock.now = (before.round?.deadline ?? 0) + ROUND_GRACE_MS - 1;
 
-    for (const auth of [r.host, r.ann, r.host]) await getRoomView(r.env.deps, r.roomId, auth);
+      for (const auth of [r.host, r.ann, r.bob]) await getRoomView(r.env.deps, r.roomId, auth);
 
-    expect(await storedDoc(r.env, r.roomId)).toEqual(before);
-    expect(await r.env.inner.listAnswers(r.roomId, 0)).toEqual(answersBefore);
-  });
+      expect(await storedDoc(r.env, r.roomId)).toEqual(before);
+      expect(await r.env.inner.listAnswers(r.roomId, 0)).toEqual(answersBefore);
+
+      r.env.clock.now += 1;
+      const view = await getRoomView(r.env.deps, r.roomId, viewer(r));
+
+      expect(view.phase).toBe("revealed");
+      expect(await storedDoc(r.env, r.roomId)).toEqual({ ...before, phase: "revealed", version: before.version + 1 });
+      const bobEntry = view.reveal?.entries.find((e) => e.playerId === playerId(r.bob));
+      expect(bobEntry).toMatchObject({ answer: null, group: null, schooled: false });
+    },
+  );
 });
 
 async function revealPhaseRoom(phase: "revealed" | "ended", stored: boolean) {
@@ -544,4 +563,783 @@ describe("getRoomView after a reveal", () => {
       await expectGameError(getRoomView(r.env.deps, r.roomId, r.host), "internal");
     },
   );
+});
+
+const fromLobby: AdvanceRequest = { from: { phase: "lobby", roundIndex: null } };
+const fromRevealed = (roundIndex: number): AdvanceRequest => ({ from: { phase: "revealed", roundIndex } });
+const wrongHost: Session = { role: "host", token: "not-the-host-token" };
+
+async function lobbyRoom(playerCount: number, env: Env = setup()) {
+  const { roomId, host } = await newRoom(env);
+  const players: Session[] = [];
+  for (let i = 0; i < playerCount; i++) {
+    env.clock.now = T0 + i * 10;
+    players.push(await join(env, roomId, `P${i}`));
+  }
+  return { env, roomId, host, players };
+}
+
+/** Ann, Bob, then `extraNames` join; the host starts round 0; Late joins after the start. */
+async function roundRoom(env: Env = setup(), extraNames: string[] = []) {
+  const { roomId, host } = await newRoom(env);
+  const ann = await join(env, roomId, "Ann");
+  env.clock.now = T0 + 10;
+  const bob = await join(env, roomId, "Bob");
+  const extra: Session[] = [];
+  for (const name of extraNames) {
+    env.clock.now += 10;
+    extra.push(await join(env, roomId, name));
+  }
+  env.clock.now += 10;
+  await advanceRoom(env.deps, roomId, host, fromLobby);
+  const late = await join(env, roomId, "Late");
+  const doc = await storedDoc(env, roomId);
+  expect(doc.phase).toBe("answering");
+  expect(doc.round?.playerIds).not.toContain(playerId(late));
+  return { env, roomId, host, ann, bob, extra, late, deadline: doc.round?.deadline ?? Number.NaN };
+}
+type RoundRoom = Awaited<ReturnType<typeof roundRoom>>;
+
+const answer = (r: RoundRoom, auth: AuthInput, text: string, roundIndex = 0) =>
+  submitAnswer(r.env.deps, r.roomId, auth, { roundIndex, text });
+const view = (r: RoundRoom, auth: AuthInput) => getRoomView(r.env.deps, r.roomId, auth);
+const advance = (r: RoundRoom, req: AdvanceRequest) => advanceRoom(r.env.deps, r.roomId, r.host, req);
+const storeAnswer = (r: RoundRoom, id: string, text: string, roundIndex = 0) =>
+  r.env.inner.submitAnswer(r.roomId, roundIndex, id, text, 0);
+const pastGrace = (r: RoundRoom) => {
+  r.env.clock.now = r.deadline + ROUND_GRACE_MS;
+};
+
+/** What computeReveal gives for the current round's stored answers, round players, and prompt. */
+async function expectedReveal(r: RoundRoom): Promise<RoundReveal> {
+  const round = (await storedDoc(r.env, r.roomId)).round;
+  if (round === null) throw new Error("the room has no round");
+  const players = (await r.env.inner.listPlayers(r.roomId)).filter((p) => round.playerIds.includes(p.playerId));
+  const roundPrompt = await r.env.inner.getPrompt(r.roomId, round.index);
+  if (roundPrompt === null) throw new Error(`no prompt ${round.index}`);
+  const answers = await r.env.inner.listAnswers(r.roomId, round.index);
+  return computeReveal({ roundIndex: round.index, prompt: roundPrompt, players, answers });
+}
+
+async function snapshot(r: RoundRoom) {
+  const doc = await storedDoc(r.env, r.roomId);
+  return { doc, reveal: await r.env.inner.getReveal(r.roomId, doc.round?.index ?? 0) };
+}
+
+function settledCodes(results: PromiseSettledResult<unknown>[]) {
+  return results.map((x) => (x.status === "fulfilled" ? "ok" : (x.reason as GameError).code)).sort();
+}
+
+describe("submitAnswer ordering", () => {
+  it.each<[string, ErrorCode, (r: RoundRoom) => [string, AuthInput, SubmitAnswerRequest], GamePhase]>([
+    ["no session with a wrong round index", "unauthorized", (r) => [r.roomId, null, { roundIndex: 5, text: "x" }], "answering"],
+    [
+      "a wrong token with a wrong round index",
+      "unauthorized",
+      (r) => [r.roomId, { role: "player", playerId: playerId(r.ann), token: r.host.token }, { roundIndex: 5, text: "x" }],
+      "answering",
+    ],
+    ["an unknown room with no session", "room_not_found", () => ["abcdefghjk", null, { roundIndex: 5, text: "x" }], "answering"],
+    [
+      "the host session past the deadline with an empty text",
+      "not_in_round",
+      (r) => {
+        pastGrace(r);
+        return [r.roomId, r.host, { roundIndex: 0, text: "?!" }];
+      },
+      "answering",
+    ],
+    [
+      "a mid-round joiner past the deadline with an empty text",
+      "not_in_round",
+      (r) => {
+        pastGrace(r);
+        return [r.roomId, r.late, { roundIndex: 0, text: "?!" }];
+      },
+      "answering",
+    ],
+    ["a mid-round joiner with another round index", "round_closed", (r) => [r.roomId, r.late, { roundIndex: 1, text: "x" }], "answering"],
+    [
+      "an empty text past the deadline",
+      "round_closed",
+      (r) => {
+        pastGrace(r);
+        return [r.roomId, r.ann, { roundIndex: 0, text: "?!" }];
+      },
+      "revealed",
+    ],
+  ])("%s gives %s", async (_name, code, pick, phaseAfter) => {
+    const r = await roundRoom();
+    const [roomId, auth, req] = pick(r);
+    await expectGameError(submitAnswer(r.env.deps, roomId, auth, req), code);
+    expect((await storedDoc(r.env, r.roomId)).phase).toBe(phaseAfter);
+  });
+
+  it.each<[GamePhase, () => Promise<[GameDeps, string, Session, number]>]>([
+    [
+      "lobby",
+      async () => {
+        const l = await lobbyRoom(2);
+        return [l.env.deps, l.roomId, l.players[0], 0];
+      },
+    ],
+    [
+      "revealed",
+      async () => {
+        const r = await roundRoom();
+        await answer(r, r.ann, "a0");
+        await answer(r, r.bob, "b0");
+        return [r.env.deps, r.roomId, r.ann, 0];
+      },
+    ],
+    [
+      "ended",
+      async () => {
+        const r = await roundRoom();
+        await answer(r, r.ann, "a0");
+        await answer(r, r.bob, "b0");
+        await advance(r, fromRevealed(0));
+        for (const s of [r.ann, r.bob, r.late]) await answer(r, s, `${playerId(s)} 1`, 1);
+        await advance(r, fromRevealed(1));
+        return [r.env.deps, r.roomId, r.ann, 1];
+      },
+    ],
+  ])("gives round_closed in %s for the current round index", async (phase, prepare) => {
+    const [deps, roomId, auth, roundIndex] = await prepare();
+    expect((await deps.store.getRoom(roomId))?.phase).toBe(phase);
+    await expectGameError(submitAnswer(deps, roomId, auth, { roundIndex, text: "?!" }), "round_closed");
+  });
+
+  it("gives answer_empty for a text with no letters or digits, stores nothing, and still takes an answer", async () => {
+    const r = await roundRoom();
+    await expectGameError(answer(r, r.ann, "?!"), "answer_empty");
+    expect(await r.env.inner.listAnswers(r.roomId, 0)).toEqual({});
+
+    expect((await answer(r, r.ann, "Utah")).round?.myAnswer).toBe("Utah");
+  });
+
+  it("gives already_answered to a second submit and keeps the first text", async () => {
+    const r = await roundRoom();
+    await answer(r, r.ann, "Utah");
+    await expectGameError(answer(r, r.ann, "Ohio"), "already_answered");
+    expect(await r.env.inner.listAnswers(r.roomId, 0)).toEqual({ [playerId(r.ann)]: "Utah" });
+  });
+
+  it.each<[number, ErrorCode | null, GamePhase]>([
+    [-1, null, "answering"],
+    [0, "round_closed", "revealed"],
+  ])("a submit %i ms from deadline + grace gives %s and leaves the room %s", async (offset, code, phase) => {
+    const r = await roundRoom();
+    r.env.clock.now = r.deadline + ROUND_GRACE_MS + offset;
+    const attempt = answer(r, r.ann, "Utah");
+    if (code === null) expect((await attempt).round?.myAnswer).toBe("Utah");
+    else await expectGameError(attempt, code);
+    expect((await storedDoc(r.env, r.roomId)).phase).toBe(phase);
+  });
+});
+
+describe("submitAnswer results", () => {
+  it("stores and reveals the text trimmed with inner whitespace collapsed", async () => {
+    const r = await roundRoom();
+    const annId = playerId(r.ann);
+
+    const own = await answer(r, r.ann, "  Deep \t  Dish  ");
+
+    expect(await r.env.inner.listAnswers(r.roomId, 0)).toEqual({ [annId]: "Deep Dish" });
+    expect(own.round?.myAnswer).toBe("Deep Dish");
+    expect(own.round?.answeredPlayerIds).toEqual([annId]);
+    const closed = await answer(r, r.bob, "Ohio");
+    expect(closed.reveal?.entries.find((e) => e.playerId === annId)?.answer).toBe("Deep Dish");
+  });
+
+  it("gives one of two concurrent submits by one player success and the other already_answered", async () => {
+    const r = await roundRoom();
+    const results = await Promise.allSettled([answer(r, r.ann, "Utah"), answer(r, r.ann, "Ohio")]);
+    expect(settledCodes(results)).toEqual(["already_answered", "ok"]);
+  });
+});
+
+describe("closing a round", () => {
+  it("closes on the last round player's submit without waiting for the host or a mid-round joiner", async () => {
+    const r = await roundRoom();
+    expect((await answer(r, r.ann, "Utah")).phase).toBe("answering");
+
+    const last = await answer(r, r.bob, "Ohio");
+
+    expect(last.phase).toBe("revealed");
+    expect(last.reveal?.entries.map((e) => e.playerId)).toEqual([playerId(r.ann), playerId(r.bob)]);
+  });
+
+  it.each<[string, (r: RoundRoom) => string]>([
+    ["the host", () => HOST_AUTH_ID],
+    ["a mid-round joiner", (r) => playerId(r.late)],
+  ])("does not count a stray answer stored for %s", async (_name, strayId) => {
+    const r = await roundRoom();
+    await answer(r, r.ann, "Utah");
+    expect(await storeAnswer(r, strayId(r), "stray")).toBe("ok");
+    r.env.clock.now = r.deadline + ROUND_GRACE_MS - 1;
+
+    expect((await view(r, r.host)).phase).toBe("answering");
+
+    const closed = await answer(r, r.bob, "Ohio");
+    expect(closed.phase).toBe("revealed");
+    expect(closed.reveal?.entries.map((e) => e.playerId)).not.toContain(strayId(r));
+  });
+});
+
+describe("reveal content", () => {
+  it("groups answers with computeReveal and its normalization, over round players only", async () => {
+    const r = await roundRoom(setup(), ["Cy"]);
+    const [cy] = r.extra;
+    const rounds: [number, Session[], string[]][] = [
+      [0, [r.ann, r.bob, cy], ["New York", "new york", "Texas"]],
+      [1, [r.ann, r.bob, r.late, cy], ["The Beatles", "beatles", "Queen", "Glasses"]],
+    ];
+
+    for (const [index, sessions, texts] of rounds) {
+      if (index > 0) await advance(r, fromRevealed(index - 1));
+      for (const [i, s] of sessions.entries()) await answer(r, s, texts[i], index);
+
+      const { doc, reveal } = await snapshot(r);
+      expect(doc.phase).toBe("revealed");
+      expect(reveal).toEqual(await expectedReveal(r));
+      expect(reveal?.entries.filter((e) => e.schooled).map((e) => e.playerId)).toEqual([playerId(r.ann), playerId(r.bob)]);
+      expect(reveal?.entries.find((e) => e.playerId === playerId(cy))).toMatchObject({ answer: texts.at(-1), schooled: false });
+    }
+  });
+});
+
+describe("answers after the close", () => {
+  it("closes the round before reading answers, so a write right after the read is rejected", async () => {
+    const late = { armed: false, writerId: "", result: "" };
+    const env = setup((inner) => ({
+      listAnswers: async (roomId, roundIndex) => {
+        const answers = await inner.listAnswers(roomId, roundIndex);
+        if (late.armed) {
+          late.armed = false;
+          late.result = await inner.submitAnswer(roomId, roundIndex, late.writerId, "Ohio", 0);
+        }
+        return answers;
+      },
+    }));
+    const r = await roundRoom(env);
+    await answer(r, r.ann, "Utah");
+    pastGrace(r);
+    Object.assign(late, { armed: true, writerId: playerId(r.bob) });
+
+    expect((await view(r, r.host)).phase).toBe("revealed");
+
+    expect(late.result).toBe("round_closed");
+    await expectGameError(answer(r, r.bob, "Ohio"), "round_closed");
+  });
+
+  it("runs the finalize step when the store reports the round closed during a submit", async () => {
+    let armed = false;
+    let deadline = 0;
+    const env = setup((inner) => ({
+      submitAnswer: async (roomId, roundIndex, id, text, expiresAt) => {
+        if (armed) {
+          armed = false;
+          await inner.closeRound(roomId, roundIndex, expiresAt);
+          env.clock.now = deadline + ROUND_GRACE_MS;
+        }
+        return inner.submitAnswer(roomId, roundIndex, id, text, expiresAt);
+      },
+    }));
+    const r = await roundRoom(env);
+    deadline = r.deadline;
+    await answer(r, r.ann, "Utah");
+    armed = true;
+
+    await expectGameError(answer(r, r.bob, "Ohio"), "round_closed");
+
+    expect((await storedDoc(r.env, r.roomId)).phase).toBe("revealed");
+  });
+});
+
+describe("finalize step idempotence", () => {
+  it("converges concurrent requests on one stored reveal and one swap", async () => {
+    // The views start right after the last answer lands, so each one meets a due round.
+    let startViews: (() => void) | null = null;
+    const views: Promise<RoomView>[] = [];
+    const env = setup((inner) => ({
+      submitAnswer: async (...args) => {
+        const result = await inner.submitAnswer(...args);
+        startViews?.();
+        startViews = null;
+        return result;
+      },
+    }));
+    const r = await roundRoom(env);
+    await answer(r, r.ann, "Utah");
+    const before = await storedDoc(r.env, r.roomId);
+    startViews = () => {
+      for (const auth of [r.host, r.ann, r.bob, r.late]) views.push(view(r, auth));
+    };
+
+    const submitted = await Promise.allSettled([answer(r, r.bob, "Ohio")]);
+    const results = [...submitted, ...(await Promise.allSettled(views))];
+    expect(results).toHaveLength(5);
+
+    const stored = await r.env.inner.getReveal(r.roomId, 0);
+    expect(stored?.roundIndex).toBe(0);
+    for (const result of results) {
+      expect(result.status).toBe("fulfilled");
+      const v = result.status === "fulfilled" ? result.value : null;
+      expect(v?.phase).toBe("revealed");
+      expect(v?.reveal).toEqual(stored);
+    }
+    expect(await storedDoc(r.env, r.roomId)).toEqual({ ...before, phase: "revealed", version: before.version + 1 });
+  });
+
+  it("stops without a second swap when another writer won the swap", async () => {
+    let armed = false;
+    const env = setup((inner) => ({
+      swapRoom: async (roomId, expected, next) => {
+        if (!armed) return inner.swapRoom(roomId, expected, next);
+        armed = false;
+        expect(await inner.swapRoom(roomId, expected, next)).toBe(true);
+        return false;
+      },
+    }));
+    const r = await roundRoom(env);
+    await answer(r, r.ann, "Utah");
+    pastGrace(r);
+    const swapsBefore = env.calls.swapRoom;
+    armed = true;
+
+    const closed = await view(r, r.host);
+
+    expect(env.calls.swapRoom - swapsBefore).toBe(1);
+    expect(closed.phase).toBe("revealed");
+    expect(closed.reveal?.roundIndex).toBe(0);
+  });
+
+  it("changes nothing and reads no answers on views after the close", async () => {
+    const r = await roundRoom();
+    await answer(r, r.ann, "Utah");
+    await answer(r, r.bob, "Ohio");
+    const before = await snapshot(r);
+    expect(before.reveal?.roundIndex).toBe(0);
+    const listAnswersBefore = r.env.calls.listAnswers;
+
+    for (const auth of [r.host, r.ann, r.late]) expect((await view(r, auth)).reveal).toEqual(before.reveal);
+
+    expect(await snapshot(r)).toEqual(before);
+    expect(r.env.calls.listAnswers).toBe(listAnswersBefore);
+  });
+
+  it("returns an answering view after 3 lost swaps, and the next view closes the round", async () => {
+    let losing = false;
+    const env = setup((inner) => ({
+      swapRoom: async (roomId, expected, next) => (losing ? false : inner.swapRoom(roomId, expected, next)),
+    }));
+    const r = await roundRoom(env);
+    await answer(r, r.ann, "Utah");
+    pastGrace(r);
+    const swapsBefore = env.calls.swapRoom;
+    losing = true;
+
+    expect((await view(r, r.host)).phase).toBe("answering");
+    expect(env.calls.swapRoom - swapsBefore).toBe(3);
+
+    losing = false;
+    expect((await view(r, r.host)).phase).toBe("revealed");
+  });
+
+  it("recovers from a crash right after putReveal with the reveal of the stored answers", async () => {
+    let crash = false;
+    const env = setup((inner) => ({
+      putReveal: async (roomId, reveal, expiresAt) => {
+        const stored = await inner.putReveal(roomId, reveal, expiresAt);
+        if (crash) {
+          crash = false;
+          throw new Error("crash after putReveal");
+        }
+        return stored;
+      },
+    }));
+    const r = await roundRoom(env);
+    await answer(r, r.ann, "Utah");
+    pastGrace(r);
+    crash = true;
+
+    await expect(view(r, r.host)).rejects.toThrow("crash after putReveal");
+    expect((await storedDoc(env, r.roomId)).phase).toBe("answering");
+
+    const recovered = await view(r, r.bob);
+    expect(recovered.phase).toBe("revealed");
+    expect(recovered.reveal).toEqual(await expectedReveal(r));
+  });
+
+  it("shows the reveal putReveal returns, not the one it computed", async () => {
+    const otherWriters = (reveal: RoundReveal): RoundReveal => ({
+      ...reveal,
+      entries: reveal.entries.map((e) => ({ ...e, name: `${e.name} by another writer` })),
+    });
+    const env = setup((inner) => ({
+      putReveal: async (roomId, reveal, expiresAt) => {
+        await inner.putReveal(roomId, otherWriters(reveal), expiresAt);
+        return inner.putReveal(roomId, reveal, expiresAt);
+      },
+    }));
+    const r = await roundRoom(env);
+    await answer(r, r.ann, "Utah");
+
+    const closed = await answer(r, r.bob, "Ohio");
+
+    expect(closed.reveal).toEqual(otherWriters(await expectedReveal(r)));
+  });
+});
+
+function setupVanishing() {
+  const state = { armed: false, lost: false };
+  const env = setup((inner) => ({
+    swapRoom: async (roomId, expected, next) => {
+      if (!state.armed) return inner.swapRoom(roomId, expected, next);
+      state.lost = true;
+      return false;
+    },
+    getRoom: async (roomId) => (state.lost ? null : inner.getRoom(roomId)),
+  }));
+  return { env, state };
+}
+
+describe("a room gone after a lost swap", () => {
+  it("gives room_not_found from the finalize step", async () => {
+    const { env, state } = setupVanishing();
+    const r = await roundRoom(env);
+    pastGrace(r);
+    state.armed = true;
+    await expectGameError(view(r, r.host), "room_not_found");
+  });
+
+  it("gives room_not_found from advanceRoom", async () => {
+    const { env, state } = setupVanishing();
+    const l = await lobbyRoom(2, env);
+    state.armed = true;
+    await expectGameError(advanceRoom(l.env.deps, l.roomId, l.host, fromLobby), "room_not_found");
+  });
+});
+
+describe("auth and role checks on a round due to close", () => {
+  it.each<[string, ErrorCode, (r: RoundRoom) => Promise<unknown>]>([
+    ["a player's advance", "not_host", (r) => advanceRoom(r.env.deps, r.roomId, r.ann, fromRevealed(0))],
+    ["a view with no session", "unauthorized", (r) => view(r, null)],
+    ["a view with a wrong token", "unauthorized", (r) => view(r, wrongHost)],
+    ["an advance with no session", "unauthorized", (r) => advanceRoom(r.env.deps, r.roomId, null, fromRevealed(0))],
+    ["an advance with a wrong token", "unauthorized", (r) => advanceRoom(r.env.deps, r.roomId, wrongHost, fromRevealed(0))],
+    ["the host's submit", "not_in_round", (r) => answer(r, r.host, "Utah")],
+  ])("%s gives %s and writes nothing", async (_name, code, call) => {
+    const r = await roundRoom();
+    for (const s of [r.ann, r.bob]) await storeAnswer(r, playerId(s), `${playerId(s)} text`);
+    const before = await snapshot(r);
+    expect(await r.env.inner.listAnsweredIds(r.roomId, 0)).toHaveLength(before.doc.round?.playerIds.length ?? -1);
+    expect(before.reveal).toBeNull();
+
+    await expectGameError(call(r), code);
+
+    expect(await snapshot(r)).toEqual(before);
+  });
+});
+
+describe("answering views from submitAnswer and advanceRoom", () => {
+  it("submitAnswer's view carries answered ids and only the submitter's own text", async () => {
+    const r = await roundRoom(setup(), ["Cy"]);
+    const [cy] = r.extra;
+    await answer(r, cy, "cy-secret-answer");
+
+    const own = await answer(r, r.ann, "ann-own-answer");
+
+    expect(own.phase).toBe("answering");
+    expect(JSON.stringify(own)).not.toContain("cy-secret-answer");
+    expect(own.round?.myAnswer).toBe("ann-own-answer");
+    expect(own.round?.answeredPlayerIds).toEqual([playerId(r.ann), playerId(cy)]);
+  });
+
+  it("advanceRoom's view of a new round lists the ids of answers already stored for it", async () => {
+    const l = await lobbyRoom(2);
+    const [first] = l.players;
+    await l.env.inner.submitAnswer(l.roomId, 0, playerId(first), "early-secret-answer", 0);
+
+    const started = await advanceRoom(l.env.deps, l.roomId, l.host, fromLobby);
+
+    expect(started.round?.answeredPlayerIds).toEqual([playerId(first)]);
+  });
+});
+
+describe("advanceRoom ordering", () => {
+  it.each<[string, ErrorCode, (l: Awaited<ReturnType<typeof lobbyRoom>>) => [string, AuthInput, AdvanceRequest]]>([
+    ["a player session with a stale from", "not_host", (l) => [l.roomId, l.players[0], fromRevealed(3)]],
+    ["a player session from the lobby", "not_host", (l) => [l.roomId, l.players[0], fromLobby]],
+    ["no session with a stale from", "unauthorized", (l) => [l.roomId, null, fromRevealed(3)]],
+    ["an unknown room with no session", "room_not_found", () => ["abcdefghjk", null, fromLobby]],
+    ["a revealed from in the lobby", "stale_state", (l) => [l.roomId, l.host, fromRevealed(0)]],
+  ])("%s gives %s and leaves the lobby", async (_name, code, pick) => {
+    const l = await lobbyRoom(2);
+    const [roomId, auth, req] = pick(l);
+    await expectGameError(advanceRoom(l.env.deps, roomId, auth, req), code);
+    expect(await storedDoc(l.env, l.roomId)).toMatchObject({ phase: "lobby", version: 1 });
+  });
+
+  it.each<[string, (r: RoundRoom) => Promise<AdvanceRequest>]>([
+    ["a repeat of an advance from the lobby", async () => fromLobby],
+    [
+      "a repeat of an advance from a reveal",
+      async (r) => {
+        await answer(r, r.ann, "a0");
+        await answer(r, r.bob, "b0");
+        await advance(r, fromRevealed(0));
+        return fromRevealed(0);
+      },
+    ],
+    [
+      "a revealed from with the wrong round index",
+      async (r) => {
+        await answer(r, r.ann, "a0");
+        await answer(r, r.bob, "b0");
+        return fromRevealed(1);
+      },
+    ],
+    [
+      "any from once the game ended",
+      async (r) => {
+        await answer(r, r.ann, "a0");
+        await answer(r, r.bob, "b0");
+        await advance(r, fromRevealed(0));
+        for (const s of [r.ann, r.bob, r.late]) await answer(r, s, `${playerId(s)} 1`, 1);
+        await advance(r, fromRevealed(1));
+        return fromRevealed(1);
+      },
+    ],
+  ])("%s gives stale_state", async (_name, prepare) => {
+    const r = await roundRoom();
+    const req = await prepare(r);
+    const before = await snapshot(r);
+    await expectGameError(advance(r, req), "stale_state");
+    expect(await snapshot(r)).toEqual(before);
+  });
+
+  it("needs MIN_PLAYERS_TO_START players, not counting the host, then starts round 0", async () => {
+    const l = await lobbyRoom(MIN_PLAYERS_TO_START - 1);
+    await expectGameError(advanceRoom(l.env.deps, l.roomId, l.host, fromLobby), "not_enough_players");
+    expect(await storedDoc(l.env, l.roomId)).toMatchObject({ phase: "lobby", version: 1 });
+    l.env.clock.now = T0 + 500;
+    const last = await join(l.env, l.roomId, "Last");
+    l.env.clock.now = T0 + 1_000;
+
+    const started = await advanceRoom(l.env.deps, l.roomId, l.host, fromLobby);
+
+    const doc = await storedDoc(l.env, l.roomId);
+    expect(doc.round).toEqual({
+      index: 0,
+      prompt: prompt.text,
+      startedAt: T0 + 1_000,
+      deadline: T0 + 1_000 + createReq.timerSeconds * 1000,
+      playerIds: [...l.players, last].map(playerId),
+    });
+    expect(started.round?.prompt).toBe(prompt.text);
+  });
+
+  it("plays each prompt in order, then ends keeping the last round and its reveal", async () => {
+    const r = await roundRoom();
+    await answer(r, r.ann, "a0");
+    await answer(r, r.bob, "b0");
+    const { version } = await storedDoc(r.env, r.roomId);
+    r.env.clock.now += 1_000;
+    const mid = await join(r.env, r.roomId, "Mid");
+
+    const next = await advance(r, fromRevealed(0));
+
+    const doc = await storedDoc(r.env, r.roomId);
+    expect(doc.version).toBe(version + 1);
+    expect(next.round).toMatchObject({ index: 1, prompt: createReq.prompts[1].text });
+    expect(doc.round?.playerIds).toEqual([r.ann, r.bob, r.late, mid].map(playerId));
+    for (const s of [r.ann, r.bob, r.late, mid]) await answer(r, s, `${playerId(s)} 1`, 1);
+    const lastReveal = await r.env.inner.getReveal(r.roomId, 1);
+    expect(lastReveal?.roundIndex).toBe(1);
+
+    const ended = await advance(r, fromRevealed(1));
+
+    expect(ended).toMatchObject({ phase: "ended", round: { index: 1 }, reveal: lastReveal });
+    await expectGameError(joinRoom(r.env.deps, r.roomId, { password: "pizza", name: "After" }), "game_ended");
+  });
+});
+
+describe("advanceRoom on a round due to close", () => {
+  it.each<[string, (r: RoundRoom) => Promise<number>, GamePhase]>([
+    [
+      "every round player answered",
+      async (r) => {
+        for (const s of [r.ann, r.bob]) await storeAnswer(r, playerId(s), `${playerId(s)} 0`);
+        return 0;
+      },
+      "answering",
+    ],
+    [
+      "the deadline plus grace passed in the last round",
+      async (r) => {
+        await answer(r, r.ann, "a0");
+        await answer(r, r.bob, "b0");
+        await advance(r, fromRevealed(0));
+        r.env.clock.now = ((await storedDoc(r.env, r.roomId)).round?.deadline ?? 0) + ROUND_GRACE_MS;
+        return 1;
+      },
+      "ended",
+    ],
+  ])("closes the round first when %s", async (_name, prepare, phaseAfter) => {
+    const r = await roundRoom();
+    const index = await prepare(r);
+    expect((await storedDoc(r.env, r.roomId)).phase).toBe("answering");
+    const expected = await expectedReveal(r);
+
+    const advanced = await advance(r, fromRevealed(index));
+
+    expect(advanced.phase).toBe(phaseAfter);
+    expect(await r.env.inner.getReveal(r.roomId, index)).toEqual(expected);
+  });
+
+  it("lets one of two concurrent advances with the same from win", async () => {
+    const l = await lobbyRoom(2);
+    const results = await Promise.allSettled([
+      advanceRoom(l.env.deps, l.roomId, l.host, fromLobby),
+      advanceRoom(l.env.deps, l.roomId, l.host, fromLobby),
+    ]);
+    expect(settledCodes(results)).toEqual(["ok", "stale_state"]);
+  });
+});
+
+describe("advanceRoom swap retries", () => {
+  function setupLosing(losses: number) {
+    const state = { left: 0 };
+    const env = setup((inner) => ({
+      swapRoom: async (roomId, expected, next) => {
+        if (state.left === 0) return inner.swapRoom(roomId, expected, next);
+        state.left -= 1;
+        return false;
+      },
+    }));
+    return { env, arm: () => (state.left = losses) };
+  }
+
+  it("succeeds on the retry after one lost swap", async () => {
+    const { env, arm } = setupLosing(1);
+    const l = await lobbyRoom(2, env);
+    arm();
+
+    const started = await advanceRoom(env.deps, l.roomId, l.host, fromLobby);
+
+    expect(await storedDoc(env, l.roomId)).toMatchObject({ phase: "answering", version: 2 });
+    expect(started.phase).toBe("answering");
+  });
+
+  it("gives stale_state after 3 lost swaps on a doc that still matches from", async () => {
+    const { env, arm } = setupLosing(Number.POSITIVE_INFINITY);
+    const l = await lobbyRoom(2, env);
+    arm();
+
+    await expectGameError(advanceRoom(env.deps, l.roomId, l.host, fromLobby), "stale_state");
+
+    expect(env.calls.swapRoom).toBe(3);
+  });
+});
+
+describe("prompt secrecy", () => {
+  const promptTexts = createReq.prompts.map((p) => p.text);
+  const acceptedTexts = createReq.prompts.flatMap((p) => p.answers.map((a) => a.text));
+
+  it("shows no prompt but the current one and no accepted answer in any view", async () => {
+    const l = await lobbyRoom(2);
+    const [ann, bob] = l.players;
+    const seen = new Set<GamePhase>();
+    const check = (v: RoomView) => {
+      seen.add(v.phase);
+      const serialized = JSON.stringify(v);
+      for (const text of promptTexts) {
+        if (text !== v.round?.prompt) expect(serialized, v.phase).not.toContain(text);
+      }
+      for (const text of acceptedTexts) expect(serialized, v.phase).not.toContain(text);
+      return v;
+    };
+    const views = async () => {
+      for (const auth of [l.host, ann, bob]) check(await getRoomView(l.env.deps, l.roomId, auth));
+    };
+
+    await views();
+    for (const [index, req] of [fromLobby, fromRevealed(0)].entries()) {
+      expect(check(await advanceRoom(l.env.deps, l.roomId, l.host, req)).round?.prompt).toBe(promptTexts[index]);
+      await views();
+      for (const s of [ann, bob]) check(await submitAnswer(l.env.deps, l.roomId, s, { roundIndex: index, text: `${playerId(s)} ${index}` }));
+      await views();
+    }
+    check(await advanceRoom(l.env.deps, l.roomId, l.host, fromRevealed(1)));
+    await views();
+
+    expect([...seen].sort()).toEqual(["answering", "ended", "lobby", "revealed"]);
+  });
+
+  it.each<[string, (l: Awaited<ReturnType<typeof lobbyRoom>>, arm: () => void) => Promise<unknown>]>([
+    [
+      "the finalize step",
+      async (l, arm) => {
+        await advanceRoom(l.env.deps, l.roomId, l.host, fromLobby);
+        const doc = await storedDoc(l.env, l.roomId);
+        l.env.clock.now = (doc.round?.deadline ?? 0) + ROUND_GRACE_MS;
+        arm();
+        return getRoomView(l.env.deps, l.roomId, l.host);
+      },
+    ],
+    [
+      "advanceRoom",
+      async (l, arm) => {
+        arm();
+        return advanceRoom(l.env.deps, l.roomId, l.host, fromLobby);
+      },
+    ],
+  ])("a missing prompt in %s gives internal", async (_name, run) => {
+    let missing = false;
+    const env = setup((inner) => ({
+      getPrompt: async (roomId, index) => (missing ? null : inner.getPrompt(roomId, index)),
+    }));
+    const l = await lobbyRoom(2, env);
+    await expectGameError(
+      run(l, () => (missing = true)),
+      "internal",
+    );
+  });
+});
+
+describe("store failures", () => {
+  it.each<[string, keyof RoomStore, (r: RoundRoom) => Promise<unknown>, (r: RoundRoom) => Promise<RoomView>, GamePhase]>([
+    ["submitAnswer", "submitAnswer", async () => {}, (r) => answer(r, r.bob, "Ohio"), "revealed"],
+    ["the finalize step", "putReveal", async (r) => pastGrace(r), (r) => view(r, r.host), "revealed"],
+    ["advanceRoom", "swapRoom", (r) => answer(r, r.bob, "Ohio"), (r) => advance(r, fromRevealed(0)), "answering"],
+  ])("a failure in %s surfaces unchanged and the next request repairs it", async (_name, method, prepare, call, phaseAfter) => {
+    const failure = new GameError("store_unavailable", "The store is down.");
+    let failing = false;
+    const env = setup(
+      (inner) =>
+        ({
+          [method]: async (...args: unknown[]) => {
+            if (failing) throw failure;
+            return (inner[method] as (...a: unknown[]) => Promise<unknown>)(...args);
+          },
+        }) as Partial<RoomStore>,
+    );
+    const r = await roundRoom(env);
+    await answer(r, r.ann, "Utah");
+    await prepare(r);
+    const callsBefore = env.calls[method] ?? 0;
+    failing = true;
+
+    const err = await call(r).then(
+      () => null,
+      (e: unknown) => e,
+    );
+
+    expect(err).toBe(failure);
+    expect(env.calls[method] - callsBefore).toBe(1);
+    failing = false;
+    expect((await call(r)).phase).toBe(phaseAfter);
+  });
 });
