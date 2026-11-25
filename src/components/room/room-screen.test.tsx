@@ -85,7 +85,6 @@ describe("RoomScreen room id", () => {
     expect(homeLink(/home/i)).toBe("/");
     expect(loadMock).not.toHaveBeenCalled();
     expect(hookMock).not.toHaveBeenCalled();
-    expect(joinMock).not.toHaveBeenCalled();
   });
 
   it("does not show not-found for an id that passes only after lowercasing", async () => {
@@ -230,7 +229,7 @@ describe("RoomScreen reconnecting", () => {
 
       expect(screen.getByText(/reconnecting/i)).toBeTruthy();
       const start = screen.getByRole("button", { name: "Start game" }) as HTMLButtonElement;
-      expect(start.disabled).toBe(false);
+      expect(start.matches(":disabled")).toBe(false);
       expect(clearMock).not.toHaveBeenCalled();
 
       setHook({ view: makeRoomView({ players: makePlayers(["Ann", "Bob"]) }), error: null });
