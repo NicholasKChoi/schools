@@ -91,6 +91,6 @@ Gate bounced: review (REQUEST CHANGES) at tip 9aeabcc487c867332a1478050bb8c51782
 
 ### Required fixes
 
-- [ ] Run and record: `auth.ts:53` change `return false` to `throw new RangeError(...)`; both verifyPassword rows must reject.
-- [ ] Run and record: `auth.ts:95` the same change; both verifyToken rows must reject. If a break cannot fail the assertion, delete the assertion.
+- [x] Run and record: `auth.ts:53` change `return false` to `throw new RangeError(...)`; both verifyPassword rows must reject.
+- [x] Run and record: `auth.ts:95` the same change; both verifyToken rows must reject. If a break cannot fail the assertion, delete the assertion.
 

@@ -79,5 +79,5 @@ Gate bounced: review (REQUEST CHANGES) at tip 50ec6bc27d79cd2cd4e8d6edeb4a0e81fd
 
 ### Required fixes
 
-- [ ] (text) In `src/lib/game/server-only-boundary.test.ts:7`, replace the line with exactly: `// Vitest aliases "server-only" to a stub, so no other test notices a dropped marker or a client import; \`next build\` catches a client import only when a route's module graph reaches it.`
+- [x] (text) In `src/lib/game/server-only-boundary.test.ts:7`, replace the line with exactly: `// Vitest aliases "server-only" to a stub, so no other test notices a dropped marker or a client import; \`next build\` catches a client import only when a route's module graph reaches it.`
 

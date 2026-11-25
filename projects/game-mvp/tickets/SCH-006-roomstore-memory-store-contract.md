@@ -68,6 +68,6 @@ Gate bounced: review (REQUEST CHANGES) at tip e1820d94b025d7536b76e23a4eb81b60aa
 
 ### Required fixes
 
-- [ ] In `expectRoomEmptyOnRecreate`, keep the doc in a local `const doc = makeDoc(expiresAt)`, pass it to `createRoom`, and add `expect(await store.getRoom(roomId)).toEqual(doc)` right after the `"ok"` check.
-- [ ] Run and record this break failing on the new assertion: at `memory.ts:67`, put `const stale = rooms.get(doc.roomId); if (stale && now() > stale.expiresAt) return "ok";` before the `live` check.
+- [x] In `expectRoomEmptyOnRecreate`, keep the doc in a local `const doc = makeDoc(expiresAt)`, pass it to `createRoom`, and add `expect(await store.getRoom(roomId)).toEqual(doc)` right after the `"ok"` check.
+- [x] Run and record this break failing on the new assertion: at `memory.ts:67`, put `const stale = rooms.get(doc.roomId); if (stale && now() > stale.expiresAt) return "ok";` before the `live` check.
 
