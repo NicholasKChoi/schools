@@ -1,0 +1,57 @@
+"use client";
+
+import type { RoomStateHook } from "@/lib/client/use-room-state";
+import type { RevealEntry, RoomView, Session } from "@/lib/game/types";
+import { HostControls } from "./host-controls";
+
+type RevealViewProps = Pick<RoomStateHook, "applyView" | "refresh"> & {
+  view: RoomView;
+  roomId: string;
+  session: Session;
+};
+
+/** Splits entries into runs of neighbours that share a server-assigned group, keeping the server's order. */
+function groupRuns(entries: RevealEntry[]): RevealEntry[][] {
+  const runs: RevealEntry[][] = [];
+  for (const entry of entries) {
+    const last = runs.at(-1);
+    if (last && entry.group !== null && last[0].group === entry.group) last.push(entry);
+    else runs.push([entry]);
+  }
+  return runs;
+}
+
+export function RevealView(props: RevealViewProps) {
+  const { view } = props;
+  if (view.reveal === null) return null;
+
+  return (
+    <section className="flex flex-col gap-4">
+      <h2 className="text-2xl font-semibold">{view.round?.prompt}</h2>
+      <ol className="flex flex-col gap-2">
+        {groupRuns(view.reveal.entries).map((run) => (
+          <li
+            key={run[0].playerId}
+            className="rounded-lg border border-zinc-300 p-2 dark:border-zinc-700"
+          >
+            <ul className="flex flex-col gap-1">
+              {run.map((entry) => (
+                <li key={entry.playerId} className="flex flex-wrap gap-2">
+                  <span className="font-medium">{entry.name}</span>
+                  <span>{entry.answer ?? "no answer"}</span>
+                  {entry.schooled && <strong>Schooled!</strong>}
+                </li>
+              ))}
+            </ul>
+          </li>
+        ))}
+      </ol>
+      {view.phase === "revealed" &&
+        (view.viewer.role === "host" ? (
+          <HostControls {...props} />
+        ) : (
+          <p>Waiting for the host</p>
+        ))}
+    </section>
+  );
+}

@@ -1,0 +1,367 @@
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { submitAnswer, type ApiResult } from "@/lib/client/api";
+import { ANSWER_MAX_LEN } from "@/lib/game/limits";
+import type { RoomView, Session } from "@/lib/game/types";
+import { RoundView } from "./round-view";
+
+vi.mock("@/lib/client/api", () => ({ submitAnswer: vi.fn() }));
+
+const submitMock = vi.mocked(submitAnswer);
+
+const NOW = 1_700_000_000_000;
+const ROOM_ID = "k3m7pq2xya";
+const ANN = "aaaaaaaaaaaa";
+const BEN = "bbbbbbbbbbbb";
+const CAT = "cccccccccccc";
+const DAN = "dddddddddddd";
+
+const hostSession: Session = { role: "host", token: "host-token" };
+const annSession: Session = { role: "player", playerId: ANN, token: "ann-token" };
+
+type Viewer = RoomView["viewer"];
+const hostViewer: Viewer = { role: "host" };
+const annViewer: Viewer = { role: "player", playerId: ANN, name: "Annika" };
+const danViewer: Viewer = { role: "player", playerId: DAN, name: "Dashiell" };
+
+function makeView(
+  overrides: { viewer?: Viewer; index?: number; deadline?: number } & Partial<
+    NonNullable<RoomView["round"]>
+  > = {},
+): RoomView {
+  const { viewer = annViewer, index = 2, deadline = NOW + 60_000, ...round } = overrides;
+  return {
+    roomId: ROOM_ID,
+    serverNow: NOW,
+    viewer,
+    players: [
+      { playerId: ANN, name: "Annika" },
+      { playerId: BEN, name: "Benedikt" },
+      { playerId: CAT, name: "Cosima" },
+      { playerId: DAN, name: "Dashiell" },
+    ],
+    promptCount: 5,
+    timerSeconds: 60,
+    phase: "answering",
+    round: {
+      index,
+      prompt: `Prompt text number ${index}`,
+      deadline,
+      playerIds: [ANN, BEN, CAT],
+      answeredPlayerIds: [],
+      myAnswer: null,
+      ...round,
+    },
+    reveal: null,
+  };
+}
+
+const applyView = vi.fn();
+const refresh = vi.fn();
+
+function renderRound(view: RoomView, session: Session = annSession) {
+  const props = { roomId: ROOM_ID, session, clockOffsetMs: 0, applyView, refresh };
+  const r = render(<RoundView {...props} view={view} />);
+  return {
+    rerender: (next: RoomView) => r.rerender(<RoundView {...props} view={next} />),
+    unmount: r.unmount,
+  };
+}
+
+function pending() {
+  let settle!: (r: ApiResult<RoomView>) => Promise<void>;
+  submitMock.mockReturnValueOnce(
+    new Promise((resolve) => {
+      settle = (r) => act(async () => resolve(r));
+    }),
+  );
+  return { settle: (r: ApiResult<RoomView>) => settle(r) };
+}
+
+const STATUS = { already_answered: 409, answer_empty: 400, round_closed: 409, store_unavailable: 503 };
+
+function failure(code: keyof typeof STATUS) {
+  return { ok: false as const, status: STATUS[code], error: { code, message: `Message for ${code}` } };
+}
+
+const input = () => screen.queryByRole("textbox") as HTMLInputElement | null;
+const submitButton = () =>
+  screen.queryByRole("button", { name: "Submit" }) as HTMLButtonElement | null;
+const answerForm = () => screen.getByRole("form", { name: "Answer" });
+const alertText = () => screen.queryByRole("alert")?.textContent ?? null;
+const timesUp = () => screen.queryByText("Time's up");
+const formState = () => ({
+  disabled: input()!.disabled,
+  value: input()!.value,
+  error: alertText(),
+  timesUp: timesUp() !== null,
+});
+
+function type(value: string) {
+  fireEvent.change(input()!, { target: { value } });
+}
+
+function startSubmit(view = makeView(), text = "Pizza") {
+  const call = pending();
+  const { rerender, unmount } = renderRound(view);
+  type(text);
+  fireEvent.submit(answerForm());
+  return { call, rerender, unmount };
+}
+
+function advance(ms: number) {
+  act(() => {
+    vi.advanceTimersByTime(ms);
+  });
+}
+
+function progressRows(): [string, string][] {
+  const list = screen.getByRole("list", { name: "Answers in" });
+  return Array.from(list.querySelectorAll("li"), (li) => [
+    li.children[0].textContent ?? "",
+    li.children[1].textContent ?? "",
+  ]);
+}
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.setSystemTime(NOW);
+});
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.clearAllMocks();
+});
+
+describe("RoundView host viewer", () => {
+  it("has no answer form, shows progress and countdown, then Time's up at 0", () => {
+    renderRound(makeView({ viewer: hostViewer, answeredPlayerIds: [BEN] }), hostSession);
+
+    expect(input()).toBeNull();
+    expect(screen.getByText("Prompt 3 of 5")).toBeTruthy();
+    expect(screen.getByRole("timer").textContent).toBe("60");
+    expect(progressRows()).toEqual([
+      ["Annika", "waiting"],
+      ["Benedikt", "answered"],
+      ["Cosima", "waiting"],
+    ]);
+    expect(timesUp()).toBeNull();
+
+    advance(60_000);
+    expect(screen.getByRole("timer").textContent).toBe("0");
+    expect(timesUp()).not.toBeNull();
+  });
+});
+
+describe("RoundView progress", () => {
+  const myAnswer = "Zanzibar-quokka-77";
+
+  it.each<[string, Viewer, Session]>([
+    ["host", hostViewer, hostSession],
+    ["player in the round", annViewer, annSession],
+  ])("%s: one status row per round player and no answer text", (_name, viewer, session) => {
+    renderRound(makeView({ viewer, answeredPlayerIds: [ANN, CAT], myAnswer }), session);
+
+    const list = screen.getByRole("list", { name: "Answers in" });
+    expect(progressRows()).toEqual([
+      ["Annika", "answered"],
+      ["Benedikt", "waiting"],
+      ["Cosima", "answered"],
+    ]);
+    expect(list.textContent).not.toContain(myAnswer);
+    const page = document.body.textContent ?? "";
+    if (viewer.role === "host") {
+      expect(page).not.toContain(myAnswer);
+    } else {
+      expect(page.split(myAnswer)).toHaveLength(2);
+      expect(screen.getByText(`Your answer: ${myAnswer}`)).toBeTruthy();
+    }
+  });
+});
+
+describe("RoundView answering", () => {
+  it.each<[string, () => void]>([
+    ["Submit click", () => fireEvent.click(submitButton()!)],
+    ["Enter (form submit)", () => fireEvent.submit(answerForm())],
+  ])("%s sends the answer once for the rendered round, then applies the view", async (_name, send) => {
+    const call = pending();
+    const { rerender } = renderRound(makeView({ index: 3 }));
+
+    expect(input()!.maxLength).toBe(ANSWER_MAX_LEN);
+    expect(submitButton()!.disabled).toBe(true);
+    type("   ");
+    expect(submitButton()!.disabled).toBe(true);
+    type(" Pizza ");
+    expect(submitButton()!.disabled).toBe(false);
+
+    act(send);
+    expect(submitMock).toHaveBeenCalledTimes(1);
+    expect(submitMock).toHaveBeenCalledWith(ROOM_ID, annSession, { roundIndex: 3, text: " Pizza " });
+    expect(submitButton()!.disabled).toBe(true);
+
+    const returned = makeView({ index: 3, answeredPlayerIds: [ANN], myAnswer: "Pizza" });
+    await call.settle({ ok: true, data: returned });
+    expect(applyView.mock.calls).toEqual([[returned]]);
+    expect(refresh).not.toHaveBeenCalled();
+
+    rerender(returned);
+    expect(input()).toBeNull();
+    expect(screen.getByText("Your answer: Pizza")).toBeTruthy();
+  });
+
+  it.each<[string, () => void]>([
+    [
+      "a call is pending",
+      () => {
+        pending();
+        type("Pizza");
+        fireEvent.submit(answerForm());
+        expect(submitMock).toHaveBeenCalledTimes(1);
+      },
+    ],
+    ["the value is whitespace only", () => type("  \t ")],
+    [
+      "time is up",
+      () => {
+        type("Pizza");
+        advance(60_000);
+        expect(input()!.disabled).toBe(true);
+      },
+    ],
+  ])("Enter sends nothing more while %s", (_name, setup) => {
+    renderRound(makeView());
+    setup();
+    const before = submitMock.mock.calls.length;
+
+    fireEvent.submit(answerForm());
+    expect(submitMock).toHaveBeenCalledTimes(before);
+  });
+
+  it.each<[string, ReturnType<typeof failure>, { refresh: boolean; error: boolean; keepsText: boolean }]>([
+    ["already_answered", failure("already_answered"), { refresh: true, error: false, keepsText: false }],
+    ["answer_empty", failure("answer_empty"), { refresh: false, error: true, keepsText: true }],
+    ["round_closed", failure("round_closed"), { refresh: true, error: true, keepsText: false }],
+    ["store_unavailable", failure("store_unavailable"), { refresh: false, error: true, keepsText: true }],
+  ])("%s result", async (_name, result, expected) => {
+    const { call } = startSubmit(makeView(), "?!");
+
+    await call.settle(result);
+
+    expect(refresh).toHaveBeenCalledTimes(expected.refresh ? 1 : 0);
+    expect(alertText()).toBe(expected.error ? result.error.message : null);
+    if (expected.keepsText) expect(input()!.value).toBe("?!");
+    expect(applyView).not.toHaveBeenCalled();
+  });
+});
+
+describe("RoundView focus", () => {
+  it("focuses the input on a new round only, not on a re-render of the same round", () => {
+    const outside = document.createElement("button");
+    document.body.append(outside);
+    const { rerender } = renderRound(makeView({ index: 2 }));
+    expect(document.activeElement).toBe(input());
+
+    outside.focus();
+    rerender(makeView({ index: 2, answeredPlayerIds: [BEN] }));
+    expect(document.activeElement).toBe(outside);
+
+    rerender(makeView({ index: 3, deadline: NOW + 120_000 }));
+    expect(document.activeElement).toBe(input());
+    outside.remove();
+  });
+});
+
+describe("RoundView mid-round joiner", () => {
+  it("shows prompt and progress with a next-round note and no form", () => {
+    renderRound(makeView({ viewer: danViewer }), { role: "player", playerId: DAN, token: "dan" });
+
+    expect(screen.getByText("Prompt text number 2")).toBeTruthy();
+    expect(progressRows()).toHaveLength(3);
+    expect(input()).toBeNull();
+    expect(screen.getByText(/play from the next round/)).toBeTruthy();
+  });
+});
+
+describe("RoundView time's up", () => {
+  it("disables the form at 0", () => {
+    renderRound(makeView());
+    type("Pizza");
+    expect(input()!.disabled).toBe(false);
+    expect(submitButton()!.disabled).toBe(false);
+    expect(timesUp()).toBeNull();
+
+    advance(60_000);
+    expect(input()!.disabled).toBe(true);
+    expect(submitButton()!.disabled).toBe(true);
+    expect(timesUp()).not.toBeNull();
+  });
+
+  it("disables the form when mounted past the deadline", () => {
+    renderRound(makeView({ deadline: NOW - 500 }));
+    type("Pizza");
+    expect(input()!.disabled).toBe(true);
+    expect(submitButton()!.disabled).toBe(true);
+    expect(timesUp()).not.toBeNull();
+  });
+
+  it("clears the lock, typed text, and error on the next round", async () => {
+    const { call, rerender } = startSubmit(makeView({ index: 2 }));
+    await call.settle(failure("store_unavailable"));
+    advance(60_000);
+    expect(alertText()).not.toBeNull();
+    expect(timesUp()).not.toBeNull();
+    expect(input()!.value).toBe("Pizza");
+
+    rerender(makeView({ index: 3, deadline: NOW + 120_000 }));
+    expect(formState()).toEqual({ disabled: false, value: "", error: null, timesUp: false });
+  });
+});
+
+describe("RoundView late results", () => {
+  it("drops a failure that settles after the round changed", async () => {
+    const { call, rerender } = startSubmit(makeView({ index: 2 }));
+    advance(60_000);
+    expect(timesUp()).not.toBeNull();
+
+    rerender(makeView({ index: 3, deadline: NOW + 120_000 }));
+    type("Taco");
+    await call.settle(failure("store_unavailable"));
+
+    expect(formState()).toEqual({ disabled: false, value: "Taco", error: null, timesUp: false });
+    expect(applyView).not.toHaveBeenCalled();
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it("refreshes instead of applying an ok that settles after the round changed", async () => {
+    const { call, rerender } = startSubmit(makeView({ index: 2 }));
+
+    rerender(makeView({ index: 3, deadline: NOW + 120_000 }));
+    await call.settle({ ok: true, data: makeView({ index: 2, myAnswer: "Pizza" }) });
+
+    expect(applyView).not.toHaveBeenCalled();
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not apply an ok that settles after unmount", async () => {
+    const { call, unmount } = startSubmit();
+
+    unmount();
+    await call.settle({ ok: true, data: makeView({ myAnswer: "Pizza" }) });
+
+    expect(applyView).not.toHaveBeenCalled();
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("RoundView imports", () => {
+  it("loads when server-only throws on import", async () => {
+    vi.resetModules();
+    vi.doMock("server-only", () => {
+      throw new Error("server-only imported from a client module");
+    });
+    const mod = await import("./round-view");
+    expect(mod.RoundView).toBeTypeOf("function");
+    vi.doUnmock("server-only");
+  });
+});
