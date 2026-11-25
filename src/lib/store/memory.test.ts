@@ -51,7 +51,9 @@ function fakeClockStore() {
 }
 
 async function expectRoomEmptyOnRecreate(store: RoomStore, expiresAt: number) {
-  expect(await store.createRoom(makeDoc(expiresAt), prompts)).toBe("ok");
+  const doc = makeDoc(expiresAt);
+  expect(await store.createRoom(doc, prompts)).toBe("ok");
+  expect(await store.getRoom(roomId)).toEqual(doc);
   expect(await store.listPlayers(roomId)).toEqual([]);
   expect(await store.listAnswers(roomId, 0)).toEqual({});
   expect(await store.getReveal(roomId, 0)).toBeNull();
