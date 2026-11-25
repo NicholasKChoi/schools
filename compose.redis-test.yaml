@@ -1,0 +1,30 @@
+# Local Redis behind the Upstash REST proxy, for the Redis room store tests.
+# Start: npm run redis-test:up    Stop: npm run redis-test:down
+# Then run the tests with REDIS_TEST_URL=http://localhost:8079 REDIS_TEST_TOKEN=local-test-token
+name: schools-redis-test
+
+services:
+  redis:
+    image: redis:7.4.2-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 1s
+      timeout: 3s
+      retries: 30
+
+  redis-http:
+    image: hiett/serverless-redis-http:0.0.10
+    ports:
+      - "8079:80"
+    environment:
+      SRH_MODE: env
+      SRH_TOKEN: local-test-token
+      SRH_CONNECTION_STRING: redis://redis:6379
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:80/"]
+      interval: 1s
+      timeout: 3s
+      retries: 30

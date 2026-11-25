@@ -16,6 +16,28 @@ jobs:
   ci:
     name: ci
     runs-on: ubuntu-latest
+    # Same images as compose.redis-test.yaml; the job waits for both health checks before its steps.
+    services:
+      redis:
+        image: redis:7.4.2-alpine
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 30
+      redis-http:
+        image: hiett/serverless-redis-http:0.0.10
+        ports:
+          - 8079:80
+        env:
+          SRH_MODE: env
+          SRH_TOKEN: local-test-token
+          SRH_CONNECTION_STRING: redis://redis:6379
+        options: >-
+          --health-cmd "wget -q -O /dev/null http://127.0.0.1:80/"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 30
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -27,3 +49,6 @@ jobs:
       - run: npx next typegen && npx tsc --noEmit
       - run: npm run build
       - run: npm run test --if-present
+        env:
+          REDIS_TEST_URL: http://localhost:8079
+          REDIS_TEST_TOKEN: local-test-token

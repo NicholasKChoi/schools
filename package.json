@@ -8,9 +8,12 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "redis-test:up": "docker compose -f compose.redis-test.yaml up -d --wait",
+    "redis-test:down": "docker compose -f compose.redis-test.yaml down"
   },
   "dependencies": {
+    "@upstash/redis": "^1.41.1",
     "next": "16.4.6",
     "react": "19.3.0",
     "react-dom": "19.3.0",
