@@ -604,6 +604,20 @@ const answer = (r: RoundRoom, auth: AuthInput, text: string, roundIndex = 0) =>
   submitAnswer(r.env.deps, r.roomId, auth, { roundIndex, text });
 const view = (r: RoundRoom, auth: AuthInput) => getRoomView(r.env.deps, r.roomId, auth);
 const advance = (r: RoundRoom, req: AdvanceRequest) => advanceRoom(r.env.deps, r.roomId, r.host, req);
+
+/** Ann and Bob answer round 0, which closes it. */
+async function revealFirstRound(r: RoundRoom) {
+  await answer(r, r.ann, "a0");
+  await answer(r, r.bob, "b0");
+}
+
+/** Closes round 0, plays round 1 with Ann, Bob, and Late, and ends the game. */
+async function playToEnd(r: RoundRoom) {
+  await revealFirstRound(r);
+  await advance(r, fromRevealed(0));
+  for (const s of [r.ann, r.bob, r.late]) await answer(r, s, `${playerId(s)} 1`, 1);
+  await advance(r, fromRevealed(1));
+}
 const storeAnswer = (r: RoundRoom, id: string, text: string, roundIndex = 0) =>
   r.env.inner.submitAnswer(r.roomId, roundIndex, id, text, 0);
 const pastGrace = (r: RoundRoom) => {
@@ -687,8 +701,7 @@ describe("submitAnswer ordering", () => {
       "revealed",
       async () => {
         const r = await roundRoom();
-        await answer(r, r.ann, "a0");
-        await answer(r, r.bob, "b0");
+        await revealFirstRound(r);
         return [r.env.deps, r.roomId, r.ann, 0];
       },
     ],
@@ -696,11 +709,7 @@ describe("submitAnswer ordering", () => {
       "ended",
       async () => {
         const r = await roundRoom();
-        await answer(r, r.ann, "a0");
-        await answer(r, r.bob, "b0");
-        await advance(r, fromRevealed(0));
-        for (const s of [r.ann, r.bob, r.late]) await answer(r, s, `${playerId(s)} 1`, 1);
-        await advance(r, fromRevealed(1));
+        await playToEnd(r);
         return [r.env.deps, r.roomId, r.ann, 1];
       },
     ],
@@ -1030,7 +1039,7 @@ describe("auth and role checks on a round due to close", () => {
     ["an advance with no session", "unauthorized", (r) => advanceRoom(r.env.deps, r.roomId, null, fromRevealed(0))],
     ["an advance with a wrong token", "unauthorized", (r) => advanceRoom(r.env.deps, r.roomId, wrongHost, fromRevealed(0))],
     ["the host's submit", "not_in_round", (r) => answer(r, r.host, "Utah")],
-  ])("%s gives %s and writes nothing", async (_name, code, call) => {
+  ])("%s gives %s and leaves the doc and the reveal unchanged", async (_name, code, call) => {
     const r = await roundRoom();
     for (const s of [r.ann, r.bob]) await storeAnswer(r, playerId(s), `${playerId(s)} text`);
     const before = await snapshot(r);
@@ -1087,8 +1096,7 @@ describe("advanceRoom ordering", () => {
     [
       "a repeat of an advance from a reveal",
       async (r) => {
-        await answer(r, r.ann, "a0");
-        await answer(r, r.bob, "b0");
+        await revealFirstRound(r);
         await advance(r, fromRevealed(0));
         return fromRevealed(0);
       },
@@ -1096,19 +1104,14 @@ describe("advanceRoom ordering", () => {
     [
       "a revealed from with the wrong round index",
       async (r) => {
-        await answer(r, r.ann, "a0");
-        await answer(r, r.bob, "b0");
+        await revealFirstRound(r);
         return fromRevealed(1);
       },
     ],
     [
       "any from once the game ended",
       async (r) => {
-        await answer(r, r.ann, "a0");
-        await answer(r, r.bob, "b0");
-        await advance(r, fromRevealed(0));
-        for (const s of [r.ann, r.bob, r.late]) await answer(r, s, `${playerId(s)} 1`, 1);
-        await advance(r, fromRevealed(1));
+        await playToEnd(r);
         return fromRevealed(1);
       },
     ],
@@ -1143,8 +1146,7 @@ describe("advanceRoom ordering", () => {
 
   it("plays each prompt in order, then ends keeping the last round and its reveal", async () => {
     const r = await roundRoom();
-    await answer(r, r.ann, "a0");
-    await answer(r, r.bob, "b0");
+    await revealFirstRound(r);
     const { version } = await storedDoc(r.env, r.roomId);
     r.env.clock.now += 1_000;
     const mid = await join(r.env, r.roomId, "Mid");
@@ -1179,8 +1181,7 @@ describe("advanceRoom on a round due to close", () => {
     [
       "the deadline plus grace passed in the last round",
       async (r) => {
-        await answer(r, r.ann, "a0");
-        await answer(r, r.bob, "b0");
+        await revealFirstRound(r);
         await advance(r, fromRevealed(0));
         r.env.clock.now = ((await storedDoc(r.env, r.roomId)).round?.deadline ?? 0) + ROUND_GRACE_MS;
         return 1;
