@@ -35,7 +35,6 @@ export function createMemoryRoomStore(
 ): RoomStore {
   const rooms = new Map<string, RoomEntry>();
   const players = new Map<string, Map<string, PlayerRecord>>();
-  // Null-prototype records, so a playerId such as "__proto__" is an ordinary key.
   const answers = new Map<string, Map<number, Answers>>();
   const closed = new Map<string, Set<number>>();
   const reveals = new Map<string, Map<number, RoundReveal>>();
@@ -118,6 +117,7 @@ export function createMemoryRoomStore(
       if (!live(roomId)) return "ok";
       if (closed.get(roomId)?.has(roundIndex)) return "round_closed";
       const rounds = getOrCreate(answers, roomId, () => new Map());
+      // Null-prototype record, so a playerId such as "__proto__" is an ordinary key.
       const round = getOrCreate(rounds, roundIndex, (): Answers =>
         Object.create(null),
       );
