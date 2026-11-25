@@ -18,6 +18,10 @@ const ROOM = "k3m7pq2xya";
 const OTHER_ROOM = "n4p8qr3zyb";
 const HOST: Session = { role: "host", token: "host-token" };
 const PLAYER: Session = { role: "player", playerId: "abcdefghjkmn", token: "player-token" };
+const TERMINAL_FAILURES: [ClientErrorCode, number][] = [
+  ["unauthorized", 401],
+  ["room_not_found", 404],
+];
 const DEADLINE_LAG_MS = ROUND_GRACE_MS + 250;
 
 type Call = {
@@ -252,10 +256,7 @@ describe("ordering: a poll pending, then applyView, then the poll settling", () 
     expect(calls).toHaveLength(3);
   });
 
-  it.each<[ClientErrorCode, number]>([
-    ["unauthorized", 401],
-    ["room_not_found", 404],
-  ])("drops %s without stopping", async (code, status) => {
+  it.each(TERMINAL_FAILURES)("drops %s without stopping", async (code, status) => {
     const { result, applied } = await applyDuringPoll();
     await settle(0, fail(code, status));
     expect(result.current.error).toBeNull();
@@ -377,10 +378,7 @@ describe("deadline call", () => {
 });
 
 describe("failures", () => {
-  it.each<[ClientErrorCode, number]>([
-    ["unauthorized", 401],
-    ["room_not_found", 404],
-  ])("%s stops every source of calls and keeps the view", async (code, status) => {
+  it.each(TERMINAL_FAILURES)("%s stops every source of calls and keeps the view", async (code, status) => {
     const { result } = setup();
     const shown = answeringView(T0 + 1500, 7000);
     await settle(0, ok(shown));
@@ -400,10 +398,7 @@ describe("failures", () => {
     expect(clearSession).not.toHaveBeenCalled();
   });
 
-  it.each<[ClientErrorCode, number]>([
-    ["unauthorized", 401],
-    ["room_not_found", 404],
-  ])("%s discards a follow-up marked during its flight", async (code, status) => {
+  it.each(TERMINAL_FAILURES)("%s discards a follow-up marked during its flight", async (code, status) => {
     const { result } = setup();
     act(() => result.current.refresh());
     await settle(0, fail(code, status));
