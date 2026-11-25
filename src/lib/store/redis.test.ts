@@ -231,6 +231,13 @@ describe.skipIf(!testUrl || !testToken)("createRedisRoomStore on Redis", () => {
   const expireTime = (key: string) =>
     redis.eval<[], number>("return redis.call('PEXPIRETIME', KEYS[1])", [key], []);
 
+  async function createdRoom(overrides: Partial<RoomDoc> = {}) {
+    const store = newStore();
+    const doc = makeDoc(newRoomId(), overrides);
+    expect(await store.createRoom(doc, prompts)).toBe("ok");
+    return { store, roomId: doc.roomId, doc };
+  }
+
   beforeAll(() => {
     redis = new Redis({ url: testUrl!, token: testToken! });
   });
@@ -258,10 +265,8 @@ describe.skipIf(!testUrl || !testToken)("createRedisRoomStore on Redis", () => {
   });
 
   it("gives every key of a room an expiry", async () => {
-    const store = newStore();
-    const roomId = newRoomId();
     const expiresAt = liveExpiresAt();
-    expect(await store.createRoom(makeDoc(roomId, { expiresAt }), prompts)).toBe("ok");
+    const { store, roomId } = await createdRoom({ expiresAt });
     expect(await store.addPlayer(roomId, player, 50, expiresAt)).toBe("ok");
     expect(await store.submitAnswer(roomId, 0, player.playerId, "pear", expiresAt)).toBe("ok");
     await store.closeRound(roomId, 0, expiresAt);
@@ -277,10 +282,7 @@ describe.skipIf(!testUrl || !testToken)("createRedisRoomStore on Redis", () => {
   });
 
   it("keeps the room key's expiry through a swap", async () => {
-    const store = newStore();
-    const roomId = newRoomId();
-    const doc = makeDoc(roomId);
-    expect(await store.createRoom(doc, prompts)).toBe("ok");
+    const { store, roomId, doc } = await createdRoom();
     const next = { ...doc, version: 2, expiresAt: doc.expiresAt + 60_000 };
     expect(await store.swapRoom(roomId, 1, next)).toBe(true);
     expect(await store.getRoom(roomId)).toEqual(next);
@@ -290,9 +292,7 @@ describe.skipIf(!testUrl || !testToken)("createRedisRoomStore on Redis", () => {
   it.each(["123", "true", "null", '["a"]', '{"a":1}', "s"])(
     "returns the answer %s as the exact text stored",
     async (text) => {
-      const store = newStore();
-      const roomId = newRoomId();
-      expect(await store.createRoom(makeDoc(roomId), prompts)).toBe("ok");
+      const { store, roomId } = await createdRoom();
       expect(await store.submitAnswer(roomId, 0, "42", text, liveExpiresAt())).toBe("ok");
       expect(await store.listAnswers(roomId, 0)).toEqual({ "42": text });
       expect(await store.listAnsweredIds(roomId, 0)).toEqual(["42"]);
