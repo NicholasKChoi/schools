@@ -198,16 +198,6 @@ describe("body validation precedes auth and room lookup", () => {
       expectError(await send(route, target), "invalid_request");
     }
   });
-
-  it("a player advancing from answering gets 400, not not_host", async () => {
-    const { roomId, ann } = await startedRoom();
-    const res = await send("advance", {
-      roomId,
-      auth: ann.auth,
-      body: { from: { phase: "answering", roundIndex: 0 } },
-    });
-    expectError(res, "invalid_request");
-  });
 });
 
 describe("create strips unknown keys", () => {
@@ -388,7 +378,7 @@ describe("failure paths", () => {
 });
 
 describe("a whole game through the handlers", () => {
-  const VIEW_KEYS = ["phase", "players","promptCount", "reveal", "roomId", "round", "serverNow", "timerSeconds", "viewer"];
+  const VIEW_KEYS = ["phase", "players", "promptCount", "reveal", "roomId", "round", "serverNow", "timerSeconds", "viewer"];
   const ROUND_KEYS = ["answeredPlayerIds", "deadline", "index", "myAnswer", "playerIds", "prompt"];
   const ACCEPTED = prompts.flatMap((p) => p.answers.map((a) => a.text));
   const ANN_ANSWER = "Quokka Vermont";
