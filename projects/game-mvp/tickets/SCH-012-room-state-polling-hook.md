@@ -97,3 +97,12 @@ none
 - Underspecified (spec-gate report 6): the Ordering criterion asked for two hook calls with the second response arriving first, which the one-in-flight rule makes impossible to build; it also left out a dropped terminal code, so a stop-before-compare implementation passed it.
 - Changed: the Ordering criterion now builds every case as poll pending, then `applyView`, then the poll settling, for a success, a transient failure, and `unauthorized` and `room_not_found` that must not set `error` or stop polling; Scope says `applyView` is the only overtaking path and that the sequence comparison comes before the stop rule; the diagram label follows.
 - Branch work: none yet (the ticket has not been implemented).
+
+## Rework 1 - 2026-11-24 (review)
+
+Findings (reports/SCH-012-review-10.md; tip 127ccd3):
+- `src/lib/client/use-room-state.ts:171-172,193` (contract): the state is stored as `{ key, snapshot }` and line 193 only hides a snapshot of another key; a key change never replaces it. Going A to B to A while B's first call is pending shows A's old view, error and clockOffsetMs (reproduced); same for credential X to Y to X. Scope's reset rule requires view null, error null, clockOffsetMs 0 exactly as a fresh mount. (rework 1)
+
+### Required fixes
+- [x] Replace the stored state on every key change (e.g. `if (state.key !== key) setState({ key, snapshot: INITIAL })` in render) or tag snapshots with a per-poller generation, so a key change resets exactly as a fresh mount.
+- [x] Add a Lifecycle row: settle A with offset 7000, switch to OTHER_ROOM, switch back to ROOM while B is pending, expect null / null / 0. Record a break showing it fails against the old logic.

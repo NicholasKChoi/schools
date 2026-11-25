@@ -65,3 +65,11 @@ none
 - Underspecified: Risk was `standard` although the result depends on order of operations (validate before request, `saveSession` before push, one request in flight), a strongModelTriggers item; the client-safe import criterion rested on a reviewer reading the diff.
 - Changed: Risk raised to high with the ordering rationale in Scope; the import criterion now rests on `npm run build` and the node-environment test with no `server-only` stub; Scope notes the `next/font/google` mock for a test that imports the layout; Depends on names SCH-004 alongside SCH-008.
 - No branch work exists yet; nothing to keep or discard.
+
+## Rework 1 - 2026-11-24 (review)
+
+Findings (reports/SCH-011-review-6.md; tip 912e943; code correct):
+- `src/components/create-room-form.test.tsx:78`: `expect(createRoomMock).toHaveBeenCalledTimes(1)` has no failing break in the implementer's mutation record.
+
+### Required fixes
+- [x] Keep the assertion. Run one break: add `void createRoom(parsed.data);` before the awaited call at `create-room-form.tsx:173`; the test must fail at line 78. Record it in the implementer report. No production change.

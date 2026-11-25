@@ -96,3 +96,13 @@ none
 - Underspecified: the real-Upstash-database requirement (board Q17) needed owner credentials and a shared hosted database; the owner replaced it (board Q20).
 - Changed: the Redis contract run and script mutations use a local `redis` behind `hiett/serverless-redis-http`, gated by test-only `REDIS_TEST_URL` / `REDIS_TEST_TOKEN`; a committed compose file starts both locally and the CI workflow runs them as service containers so the run executes in CI; the CI-workflow exclusion is lifted for that; the env-pull Human action is gone and Unverified assumptions name the proxy and the standalone-Redis limits.
 - Branch work: none exists yet (status `needs_spec`, no branch).
+
+## Rework 1 - 2026-11-24 (review)
+
+Findings (reports/SCH-009-review-11.md; review saw tip 3f7785a; no code defect):
+- `src/lib/store/redis.test.ts:173`: the `store_unavailable` code assertion in the timeout test has no failing break in the mutation record (S5a/S5b fail earlier at 172).
+- `src/lib/store/redis.test.ts:261-264, 280-283, 293-295`: three Redis-gated blocks repeat the same setup (new store, new room id, createRoom returns "ok").
+
+### Required fixes
+- [x] Record a break where the timer at `redis.ts:141` rejects with `new GameError("internal", "timed out")`; the test must fail at line 173 (or rerun S3b against this test). No code change.
+- [x] Add a `createdRoom(overrides)` helper returning `{ store, roomId, doc }` shaped like `room-store.contract.ts:74-79`, use it at the three blocks, and re-record the breaks for the rows it changes.

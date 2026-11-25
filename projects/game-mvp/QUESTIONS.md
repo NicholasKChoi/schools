@@ -66,4 +66,17 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q21
+next: Q22
+
+## Q21: Drop the weak room-list test follow-up (SCH-009)?
+kind: confirmation
+blocks: backlog
+options: A) Drop it: no further work, nothing breaks | B) Keep it: one small test-fix PR to review later
+recommendation: A: another test already catches the bug, so this only tidies a redundant check
+research: reports/triage-SCH-009-research-1.md
+priority: low
+thread: 1574950602939703347
+
+One test of the room store claims to check that players are listed in join-time order, but it would still pass if the live (Redis) store skipped sorting. A second test with players who joined at the same time does catch that mistake. No wrong behavior exists today. Recommendation: drop.
+
+### Answer

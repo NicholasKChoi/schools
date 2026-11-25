@@ -77,3 +77,13 @@ none
 - Underspecified: a criterion asked review to confirm by reading the diff that `service.ts` imports neither `normalize.ts` nor `match.ts`, a search over code no test can fail.
 - Changed: that clause is replaced by a behavior criterion (`myAnswer` passes the stored text through unchanged, pinned by a test); Scope now says the `createRoom` retry rebuilds the doc with the new id, states the Version-on-a-swap rule for test setup, and gives the existing-tests rule in rule form.
 - No branch work exists yet; nothing to keep or discard.
+
+## Rework 1 - 2026-11-24 (review)
+
+Findings (reports/SCH-010-review-6.md; tip 6909c1c; code correct):
+- `src/lib/game/service.test.ts:202`: the `room_not_found` check for a join with a pattern-failing room id has no failing break (break 2 fails only the no-store-call check at L203).
+- Commit 6909c1c message sentence "createRoom, joinRoom, and getRoomView run their checks in a fixed order..." is wrong for createRoom (contract).
+
+### Required fixes
+- [x] In a scratch mutation, change `service.ts:54` to throw `GameError("invalid_request", ...)`; record that the test fails at L72. If it does not fail, delete the L202 assertion.
+- [x] Amend the commit message sentence to start "joinRoom and getRoomView run their checks in a fixed order: ..."; the rest is unchanged.
