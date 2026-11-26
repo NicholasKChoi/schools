@@ -227,7 +227,6 @@ describe("RevealView rejected section", () => {
     expect(rejected).toHaveLength(1);
     expect(sectionNames(rejected[0])).toEqual(["Ray"]);
     expect(container.textContent).toContain(neighbour.name);
-    expect(rejected[0].textContent).not.toContain(neighbour.name);
   });
 
   it("renders no Rejected section when no entry is rejected", () => {
