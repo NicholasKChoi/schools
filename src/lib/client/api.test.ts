@@ -4,10 +4,12 @@ import type { Session } from "@/lib/game/types";
 import {
   advanceRoom,
   createRoom,
+  endGame,
   fetchRoomState,
   joinRoom,
   removePlayer,
   reviewRound,
+  skipPrompt,
   submitAnswer,
   type ApiResult,
 } from "./api";
@@ -34,6 +36,8 @@ const reviewReq = {
   roundIndex: 2,
   op: { type: "merge" as const, groups: [0, 3] },
 };
+const skipReq = { roundIndex: 3 };
+const endReq = { from: { phase: "revealed" as const, roundIndex: 2 } };
 
 const fetchMock = vi.fn();
 
@@ -154,6 +158,22 @@ const calls: Call[] = [
     session: host,
   },
   {
+    name: "skipPrompt (host)",
+    run: () => skipPrompt("room1", host, skipReq),
+    method: "POST",
+    path: "/api/rooms/room1/skip",
+    body: skipReq,
+    session: host,
+  },
+  {
+    name: "endGame (host)",
+    run: () => endGame("room1", host, endReq),
+    method: "POST",
+    path: "/api/rooms/room1/end",
+    body: endReq,
+    session: host,
+  },
+  {
     name: "joinRoom with a reserved character in the room id",
     run: () => joinRoom("a/b c", joinReq),
     method: "POST",
@@ -267,6 +287,17 @@ describe("network_error", () => {
     expect(result.status).toBe(0);
     expect(result.error.code).toBe("network_error");
     expect(result.error.message).not.toBe("");
+  });
+});
+
+describe("skipPrompt and endGame errors", () => {
+  it.each<[string, () => Promise<ApiResult<unknown>>]>([
+    ["skipPrompt", () => skipPrompt("room1", host, skipReq)],
+    ["endGame", () => endGame("room1", host, endReq)],
+  ])("%s maps an error body to its code", async (_name, run) => {
+    const error = { code: "stale_state", message: "Moved on." };
+    fetchMock.mockResolvedValue(jsonResponse({ error }, 409));
+    expect(await run()).toEqual({ ok: false, status: 409, error });
   });
 });
 

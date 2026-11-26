@@ -10,9 +10,11 @@ import { createMemoryRoomStore } from "@/lib/store/memory";
 import type { RoomStore } from "@/lib/store/types";
 import { POST as answerPOST } from "./[roomId]/answer/route";
 import { POST as advancePOST } from "./[roomId]/advance/route";
+import { POST as endPOST } from "./[roomId]/end/route";
 import { POST as joinPOST } from "./[roomId]/join/route";
 import { POST as removePOST } from "./[roomId]/remove/route";
 import { POST as reviewPOST } from "./[roomId]/review/route";
+import { POST as skipPOST } from "./[roomId]/skip/route";
 import { GET as stateGET } from "./[roomId]/state/route";
 import { POST as createPOST } from "./route";
 
@@ -49,7 +51,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-type Route = "create" | "join" | "state" | "answer" | "advance" | "remove" | "review";
+type Route = "create" | "join" | "state" | "answer" | "advance" | "remove" | "review" | "skip" | "end";
 type SendOptions = { roomId?: string; body?: unknown; rawBody?: string; auth?: string };
 type Sent = { status: number; text: string; body: unknown };
 
@@ -60,8 +62,12 @@ const roomHandlers = {
   advance: advancePOST,
   remove: removePOST,
   review: reviewPOST,
+  skip: skipPOST,
+  end: endPOST,
 };
 const REVIEW_BODY = { roundIndex: 0, op: { type: "reject", playerId: UNKNOWN_PLAYER_ID } };
+const SKIP_BODY = { roundIndex: 0 };
+const END_BODY = { from: { phase: "answering", roundIndex: 0 } };
 
 async function send(route: Route, opts: SendOptions = {}): Promise<Sent> {
   const { roomId = UNKNOWN_ROOM_ID, body, rawBody, auth } = opts;
@@ -196,6 +202,13 @@ describe("body validation precedes auth and room lookup", () => {
     ["review, not JSON", "review", { rawBody: NOT_JSON }],
     ["review, empty", "review", { rawBody: "" }],
     ["review, a merge of one group", "review", { body: { roundIndex: 0, op: { type: "merge", groups: [0] } } }],
+    ["skip, not JSON", "skip", { rawBody: NOT_JSON }],
+    ["skip, empty", "skip", { rawBody: "" }],
+    ["skip, a negative round index", "skip", { body: { roundIndex: -1 } }],
+    ["end, not JSON", "end", { rawBody: NOT_JSON }],
+    ["end, empty", "end", { rawBody: "" }],
+    ["end, from the lobby", "end", { body: { from: { phase: "lobby", roundIndex: null } } }],
+    ["end, from ended", "end", { body: { from: { phase: "ended", roundIndex: 0 } } }],
   ];
 
   it.each(rows)("%s gives 400 for an unknown room, an existing room, and no header", async (_name, route, bad) => {
@@ -271,8 +284,10 @@ describe("room id handling stays in the service", () => {
     advance: { from: { phase: "lobby", roundIndex: null } },
     remove: { playerId: UNKNOWN_PLAYER_ID },
     review: REVIEW_BODY,
+    skip: SKIP_BODY,
+    end: END_BODY,
   };
-  const rows = (["join", "state", "answer", "advance", "remove", "review"] as const).flatMap((route) =>
+  const rows = (["join", "state", "answer", "advance", "remove", "review", "skip", "end"] as const).flatMap((route) =>
     [
       ["an id that fails the pattern", "bad-id!"],
       ["a well-formed id with no room", UNKNOWN_ROOM_ID],
@@ -352,6 +367,8 @@ describe("failure paths", () => {
     ["advance", { from: { phase: "lobby", roundIndex: null } }, { from: { phase: "ended" } }],
     ["remove", { playerId: UNKNOWN_PLAYER_ID }, { playerId: 42 }],
     ["review", REVIEW_BODY, { roundIndex: 0, op: { type: "undo" } }],
+    ["skip", SKIP_BODY, { roundIndex: "0" }],
+    ["end", END_BODY, { from: { phase: "lobby", roundIndex: null } }],
   ];
   const host = bearer({ role: "host", token: "tok" });
 
@@ -500,6 +517,54 @@ describe("the review endpoint", () => {
   ])("%s gives %s", async (_name, code, run) => {
     const r = await revealedRoom();
     expectError(await run(r), code);
+  });
+});
+
+describe("the skip and end endpoints", () => {
+  type Started = Awaited<ReturnType<typeof startedRoom>>;
+
+  it.each<[string, Route, unknown, GamePhase, number]>([
+    ["skip starts the next round", "skip", SKIP_BODY, "answering", 1],
+    ["end from answering ends the game", "end", END_BODY, "ended", 0],
+  ])("%s and returns 200 with the host's view", async (_name, route, body, phase, index) => {
+    const r = await startedRoom();
+    const v = view(await send(route, { roomId: r.roomId, auth: r.host, body }));
+    expect(v.viewer).toEqual({ role: "host" });
+    expect(v.phase).toBe(phase);
+    expect(v.round?.index).toBe(index);
+    expect((await store.getRoom(r.roomId))?.phase).toBe(phase);
+  });
+
+  const cases: [string, ErrorCode, (r: Started) => Promise<string>][] = [
+    ["a player's token", "not_host", async (r) => r.ann.auth],
+    ["a wrong host token", "unauthorized", async (r) => bearer({ role: "host", token: r.ann.token })],
+    ["no header", "unauthorized", async () => ""],
+    [
+      "a removed player's token",
+      "player_removed",
+      async (r) => {
+        expect((await send("remove", { roomId: r.roomId, auth: r.host, body: { playerId: r.ann.playerId } })).status).toBe(200);
+        return r.ann.auth;
+      },
+    ],
+    [
+      "a room that has moved on",
+      "stale_state",
+      async (r) => {
+        expect((await send("skip", { roomId: r.roomId, auth: r.host, body: SKIP_BODY })).status).toBe(200);
+        return r.host;
+      },
+    ],
+  ];
+  const rows = (["skip", "end"] as const).flatMap((route) =>
+    cases.map(([name, code, prepare]) => [route, name, code, prepare] as const),
+  );
+
+  it.each(rows)("%s with %s gives %s", async (route, _name, code, prepare) => {
+    const r = await startedRoom();
+    const auth = await prepare(r);
+    const body = route === "skip" ? SKIP_BODY : END_BODY;
+    expectError(await send(route, { roomId: r.roomId, auth: auth || undefined, body }), code);
   });
 });
 

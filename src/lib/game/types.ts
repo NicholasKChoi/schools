@@ -14,6 +14,8 @@ export type RoundState = {
   deadline: number;
   /** Players at round start, join order, minus any removed during answering; never the host. */
   playerIds: string[];
+  /** True only when the game ended during this round's answering phase, so it was never revealed. Absent otherwise. */
+  discarded?: true;
 };
 
 /** Mutable room document, written with compare-and-swap on `version`. */
@@ -74,9 +76,9 @@ export type RoundView = {
   prompt: string;
   deadline: number;
   playerIds: string[];
-  /** Ids only, never answer text. */
+  /** Ids only, never answer text; empty for a discarded round. */
   answeredPlayerIds: string[];
-  /** The viewing player's own answer; always null for the host. */
+  /** The viewing player's own answer; always null for the host and for a discarded round. */
   myAnswer: string | null;
 };
 
@@ -133,7 +135,7 @@ export type RoundReview = {
   rejected: string[];
 };
 
-/** Body of every state, answer, advance, review, and remove success. */
+/** Body of every state, answer, advance, review, remove, skip, and end success. */
 export type RoomView = {
   roomId: string;
   /** Epoch ms when the view was built. */
@@ -144,9 +146,12 @@ export type RoomView = {
   promptCount: number;
   timerSeconds: number;
   phase: GamePhase;
-  /** Null iff phase === "lobby"; in "ended" the last round. */
+  /** Null iff phase === "lobby"; in "ended" the last round played, which may be a discarded one. */
   round: RoundView | null;
-  /** Non-null iff phase is "revealed" or "ended"; for round.index, with the host's review applied. */
+  /**
+   * Non-null iff phase is revealed, or phase is ended and the round was not discarded; for
+   * round.index, with the host's review applied.
+   */
   reveal: RoundReveal | null;
 };
 

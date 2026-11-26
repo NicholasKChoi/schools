@@ -13,9 +13,11 @@ import {
 import {
   AdvanceRequestSchema,
   CreateRoomRequestSchema,
+  EndRequestSchema,
   JoinRoomRequestSchema,
   RemovePlayerRequestSchema,
   ReviewRequestSchema,
+  SkipRequestSchema,
   SubmitAnswerRequestSchema,
   normalizeName,
 } from "./schemas";
@@ -173,6 +175,34 @@ describe("ReviewRequestSchema", () => {
     ["an unreject player id outside the pattern", req({ type: "unreject", playerId: "abc" }), false],
   ])("%s", (_name, input, accepted) => {
     expect(ReviewRequestSchema.safeParse(input).success).toBe(accepted);
+  });
+});
+
+describe("SkipRequestSchema", () => {
+  it.each<[string, unknown, boolean]>([
+    ["round 0", { roundIndex: 0 }, true],
+    ["no round index", {}, false],
+    ["a negative round index", { roundIndex: -1 }, false],
+    ["a fractional round index", { roundIndex: 0.5 }, false],
+    ["a null round index", { roundIndex: null }, false],
+  ])("%s", (_name, input, accepted) => {
+    expect(SkipRequestSchema.safeParse(input).success).toBe(accepted);
+  });
+});
+
+describe("EndRequestSchema", () => {
+  it.each<[string, unknown, boolean]>([
+    ["answering with 0", { from: { phase: "answering", roundIndex: 0 } }, true],
+    ["revealed with 3", { from: { phase: "revealed", roundIndex: 3 } }, true],
+    ["lobby", { from: { phase: "lobby", roundIndex: null } }, false],
+    ["lobby with a number", { from: { phase: "lobby", roundIndex: 0 } }, false],
+    ["ended", { from: { phase: "ended", roundIndex: 1 } }, false],
+    ["answering with null", { from: { phase: "answering", roundIndex: null } }, false],
+    ["revealed with a negative", { from: { phase: "revealed", roundIndex: -1 } }, false],
+    ["answering with a fraction", { from: { phase: "answering", roundIndex: 0.5 } }, false],
+    ["no from", { roundIndex: 0 }, false],
+  ])("%s", (_name, input, accepted) => {
+    expect(EndRequestSchema.safeParse(input).success).toBe(accepted);
   });
 });
 
