@@ -1552,7 +1552,7 @@ describe("removePlayer while answering", () => {
 });
 
 describe("removePlayer guards", () => {
-  it("returns the host's view without a swap for a repeat removal", async () => {
+  it("returns without a swap for a repeat removal", async () => {
     const r = await roundRoom();
     await remove(r, playerId(r.bob));
     const before = await snapshot(r);
@@ -1650,7 +1650,7 @@ describe("removePlayer swap retries", () => {
     expect((await storedDoc(r.env, r.roomId)).removedPlayerIds).toEqual(ids([r.ann, r.bob]));
   });
 
-  it("gives stale_state after as many lost swaps as advance, writing nothing", async () => {
+  it("gives stale_state after as many lost swaps as advance", async () => {
     let losing = false;
     const env = setup((inner) => ({
       swapRoom: async (roomId, expected, next) => (losing ? false : inner.swapRoom(roomId, expected, next)),

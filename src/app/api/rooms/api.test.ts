@@ -401,7 +401,7 @@ describe("the remove endpoint", () => {
     return r;
   }
 
-  it("returns 200 with the host's view, without the removed player", async () => {
+  it("returns 200 with a view without the removed player", async () => {
     const r = await startedRoom();
     const v = view(await removeAs(r, r.host, r.ann.playerId));
     expect(v.players.map((p) => p.playerId)).toEqual([r.ben.playerId]);
