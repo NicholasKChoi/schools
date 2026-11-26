@@ -2681,3 +2681,72 @@ describe("skip and end on a doc stored without review, drinks, and the removed l
     expect(await storedDoc(r.env, r.roomId)).toMatchObject(expected(r));
   });
 });
+
+describe("a fresh request with the same session", () => {
+  type Stage = "answering" | "revealed" | "ended";
+
+  /** Ann and Bob say pizza and Cy tacos in round 0; round 1 has Ann and Late saying mango, Bob kiwi, Cy fig. */
+  async function roomAt(stage: Stage) {
+    const r = await roundRoom(setup(), ["Cy"]);
+    const [cy] = r.extra;
+    await answer(r, r.ann, "Pizza");
+    await answer(r, r.bob, "pizza");
+    await answer(r, cy, "Tacos");
+    await advance(r, fromRevealed(0));
+    if (stage !== "answering") {
+      await answer(r, r.ann, "Mango", 1);
+      await answer(r, r.late, "mango", 1);
+      await answer(r, r.bob, "Kiwi", 1);
+      await answer(r, cy, "Fig", 1);
+    }
+    if (stage === "ended") await advance(r, fromRevealed(1));
+    const sessions = [r.host, r.ann, r.bob, cy, r.late];
+    const drinks = (ann: number, bob: number, cyDrinks: number, late: number) => ({
+      [playerId(r.ann)]: ann,
+      [playerId(r.bob)]: bob,
+      [playerId(cy)]: cyDrinks,
+      [playerId(r.late)]: late,
+    });
+    return { r, sessions, drinks };
+  }
+
+  const freshDeps = (r: RoundRoom): GameDeps => ({ store: r.env.inner, now: r.env.deps.now });
+  const shown = (v: RoomView) => ({ viewer: v.viewer, players: v.players, phase: v.phase, round: v.round, reveal: v.reveal });
+
+  it.each<[Stage, [number, number, number, number]]>([
+    ["answering", [1, 1, 0, 0]],
+    ["revealed", [2, 1, 0, 1]],
+    ["ended", [2, 1, 0, 1]],
+  ])("returns the same view and drinks to the host and every player in %s", async (stage, tally) => {
+    const { r, sessions, drinks } = await roomAt(stage);
+    expect(Object.values(drinks(...tally)).some((n) => n > 0)).toBe(true);
+    expect(new Set(Object.values(drinks(...tally))).size).toBeGreaterThan(1);
+
+    for (const s of sessions) {
+      const first = await view(r, s);
+      const again = await getRoomView(freshDeps(r), r.roomId, s);
+
+      expect(first.phase).toBe(stage);
+      expect(drinksOf(first)).toEqual(drinks(...tally));
+      expect(shown(again)).toEqual(shown(first));
+    }
+  });
+
+  it.each<[Stage, [number, number, number, number]]>([
+    ["revealed", [1, 1, 0, 0]],
+    ["ended", [2, 1, 0, 1]],
+  ])("leaves the stored drinks and version alone on every read in %s", async (stage, locked) => {
+    const { r, sessions, drinks } = await roomAt(stage);
+    const before = await storedDoc(r.env, r.roomId);
+    expect({ ...drinks(0, 0, 0, 0), ...before.drinks }).toEqual(drinks(...locked));
+
+    for (const s of sessions) {
+      await view(r, s);
+      await getRoomView(freshDeps(r), r.roomId, s);
+    }
+
+    const after = await storedDoc(r.env, r.roomId);
+    expect(after.drinks).toEqual(before.drinks);
+    expect(after.version).toBe(before.version);
+  });
+});
