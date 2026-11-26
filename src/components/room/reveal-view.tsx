@@ -39,15 +39,32 @@ export function RevealView(props: RevealViewProps) {
             key={run[0].playerId}
             className="rounded-lg border border-zinc-300 p-2 dark:border-zinc-700"
           >
-            <ul className="flex flex-col gap-1">
-              {run.map((entry) => (
-                <li key={entry.playerId} className="flex flex-wrap gap-2">
-                  <span className="font-medium">{entry.name}</span>
-                  <span>{entry.answer ?? "no answer"}</span>
-                  {entry.schooled && <strong>Schooled!</strong>}
-                </li>
-              ))}
-            </ul>
+            {run[0].schooled ? (
+              <section className="flex flex-col gap-1">
+                <h3 className="text-lg font-bold">
+                  {run[0].answer === null
+                    ? "No answer"
+                    : (run[0].heading ?? run[0].answer)}
+                </h3>
+                <strong>Schooled!</strong>
+                <ul className="flex flex-wrap gap-2">
+                  {run.map((entry) => (
+                    <li key={entry.playerId} className="font-medium">
+                      {entry.name}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : (
+              <ul className="flex flex-col gap-1">
+                {run.map((entry) => (
+                  <li key={entry.playerId} className="flex flex-wrap gap-2">
+                    <span className="font-medium">{entry.name}</span>
+                    <span>{entry.answer}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
           </li>
         ))}
       </ol>

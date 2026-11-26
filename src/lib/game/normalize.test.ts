@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { normalizeAnswer } from "./normalize";
+import { normalizeAnswer, readableAnswer } from "./normalize";
 
 describe("normalizeAnswer", () => {
   it.each<[string, string[], string]>([
@@ -45,5 +45,30 @@ describe("normalizeAnswer", () => {
       normalizeAnswer(input),
     ]);
     expect(again).toEqual(first.flatMap((value) => [value, value]));
+  });
+});
+
+describe("readableAnswer", () => {
+  it.each<[string, string, string]>([
+    ["plain", "Mac and cheese", "mac and cheese"],
+    ["ampersand and punctuation", "mac & cheese!!", "mac and cheese"],
+    ["extra whitespace", "  Mac   and\tcheese  ", "mac and cheese"],
+    ["accent and apostrophe", "Pokémon Macy's", "pokemon macys"],
+    ["leading article kept", "The Tacos", "the tacos"],
+    ["plural kept", "Beatles", "beatles"],
+    ["-ies word kept", "Cherries", "cherries"],
+    ["trailing e kept", "Cake", "cake"],
+  ])("%s", (_name, input, expected) => {
+    expect(readableAnswer(input)).toBe(expected);
+  });
+
+  it.each(["?!", "", "   ", "--"])("is empty exactly when normalizeAnswer is: %j", (input) => {
+    expect(normalizeAnswer(input)).toBe("");
+    expect(readableAnswer(input)).toBe("");
+  });
+
+  it("is non-empty when normalizeAnswer is", () => {
+    expect(readableAnswer("&")).toBe("and");
+    expect(normalizeAnswer("&")).not.toBe("");
   });
 });

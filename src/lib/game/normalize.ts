@@ -15,8 +15,8 @@ function singularize(word: string): string {
   return out;
 }
 
-export function normalizeAnswer(text: string): string {
-  const words = text
+function words(text: string): string[] {
+  return text
     .normalize("NFKD")
     .replace(COMBINING_MARKS, "")
     .toLowerCase()
@@ -25,6 +25,15 @@ export function normalizeAnswer(text: string): string {
     .replace(NOT_LETTER_OR_NUMBER, " ")
     .split(" ")
     .filter((word) => word !== "");
-  if (words.length > 1 && LEADING_ARTICLES.has(words[0])) words.shift();
-  return words.map(singularize).join("");
+}
+
+export function normalizeAnswer(text: string): string {
+  const parts = words(text);
+  if (parts.length > 1 && LEADING_ARTICLES.has(parts[0])) parts.shift();
+  return parts.map(singularize).join("");
+}
+
+/** Display form of an answer: normalizeAnswer's folding with spaces kept and no singularizing or article stripping. Never a matching key. */
+export function readableAnswer(text: string): string {
+  return words(text).join(" ");
 }
