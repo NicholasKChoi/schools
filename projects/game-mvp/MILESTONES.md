@@ -23,7 +23,7 @@ Each criterion gets an id so tickets and evidence can point at it. Mark the kind
 | M1.4 | Each player submits one answer per round; all phones show who has answered but not what. The round ends when every player has answered or the timer expires; a player who timed out has no answer. | code | SCH-004, SCH-007, SCH-013, SCH-014, SCH-015 | done |
 | M1.5 | When the round ends, every phone reveals all answers at once and marks schooled players: answers are normalized (case, punctuation, whitespace, plurals) and matched exactly to the accepted-answer list; two unlisted answers match when identical after normalization. | code | SCH-005, SCH-013, SCH-014 | done |
 | M1.6 | Room state lives in an external store, so it is consistent across Vercel function instances; the game ends after the last prompt. | code | SCH-006, SCH-007, SCH-009, SCH-013, SCH-015, SCH-016 | done |
-| M1.7 | A full game with at least 3 phones is played on a Vercel preview deployment. | evidence | | open |
+| M1.7 | A full game with at least 3 phones is played on a Vercel preview deployment. | evidence | | done |
 
 ### Delivery sequence
 
