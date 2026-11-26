@@ -13,6 +13,9 @@ vi.mock("@/lib/client/api", () => ({
   joinRoom: vi.fn(),
   advanceRoom: vi.fn(),
   submitAnswer: vi.fn(),
+  skipPrompt: vi.fn(),
+  endGame: vi.fn(),
+  removePlayer: vi.fn(),
 }));
 vi.mock("@/lib/client/session", () => ({
   loadSession: vi.fn(),
@@ -189,9 +192,10 @@ describe("RoomScreen session", () => {
 });
 
 describe("RoomScreen terminal errors", () => {
-  it.each<["unauthorized" | "room_not_found", () => HTMLElement | null]>([
+  it.each<["unauthorized" | "room_not_found" | "player_removed", () => HTMLElement | null]>([
     ["unauthorized", passwordField],
     ["room_not_found", () => screen.queryByText("Room not found")],
+    ["player_removed", passwordField],
   ])("on %s clears the session once, shows the next screen, and stops the hook", async (code, shown) => {
     setHook({ view: makeRoomView(), error: code });
     const { rerenderWith } = await renderScreen();
@@ -217,6 +221,47 @@ describe("RoomScreen terminal errors", () => {
     await renderScreen();
     expect(homeLink(/home/i)).toBe("/");
     expect(passwordField()).toBeNull();
+  });
+});
+
+describe("RoomScreen removed notice", () => {
+  const notice = () => screen.queryByText(/removed you/i);
+
+  it("shows above the join form on player_removed only, and clears after joining again", async () => {
+    setHook({ view: makeRoomView(), error: null });
+    const active = await renderScreen();
+    expect(notice()).toBeNull();
+    expect(passwordField()).toBeNull();
+    expect(screen.getByRole("list", { name: "Players" })).toBeTruthy();
+
+    setHook({ view: makeRoomView(), error: "player_removed" });
+    await active.rerenderWith();
+    expect(clearMock).toHaveBeenCalledWith(ROOM_ID);
+    expect(screen.queryByRole("list", { name: "Players" })).toBeNull();
+    expect(notice()).toBeTruthy();
+    expect(passwordField()).toBeTruthy();
+    const position = notice()!.compareDocumentPosition(passwordField()!);
+    expect(position & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    joinMock.mockResolvedValue({ ok: true, data: { playerId: "player000001", token: "t" } });
+    setHook({ view: makeRoomView(), error: null });
+    fireEvent.change(screen.getByLabelText("Your name"), { target: { value: "Cy" } });
+    fireEvent.change(passwordField()!, { target: { value: "pw" } });
+    fireEvent.click(screen.getByRole("button", { name: "Join" }));
+    await act(async () => {});
+    expect(notice()).toBeNull();
+    expect(passwordField()).toBeNull();
+  });
+
+  it.each<[string, ClientErrorCode | null, Session | null]>([
+    ["unauthorized", "unauthorized", hostSession],
+    ["a first load with no session", null, null],
+  ])("is absent on %s", async (_name, error, session) => {
+    loadMock.mockReturnValue(session);
+    setHook({ view: error === null ? null : makeRoomView(), error });
+    await renderScreen();
+    expect(passwordField()).toBeTruthy();
+    expect(notice()).toBeNull();
   });
 });
 
@@ -338,7 +383,8 @@ describe("RoomScreen phases", () => {
     "shows one player list with drinks in %s",
     async (phase) => {
       const drinkers = players.map((p, i) => ({ ...p, drinks: i + 3 }));
-      setHook({ view: { ...views[phase], players: drinkers } });
+      const viewer = { role: "player" as const, playerId: "player000009", name: "Zed" };
+      setHook({ view: { ...views[phase], viewer, players: drinkers } });
       await renderScreen();
       const list = screen.getByRole("list", { name: "Players" });
       expect(list.textContent).toBe("Ann3 drinksBob4 drinks");

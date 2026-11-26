@@ -7,6 +7,7 @@ import type { RoomStateHook } from "@/lib/client/use-room-state";
 import { ANSWER_MAX_LEN } from "@/lib/game/limits";
 import type { RoomView, Session } from "@/lib/game/types";
 import { Countdown } from "./countdown";
+import { HostControls } from "./host-controls";
 
 type Round = NonNullable<RoomView["round"]>;
 
@@ -20,6 +21,7 @@ type RoundViewProps = Pick<RoomStateHook, "applyView" | "refresh" | "clockOffset
 const SERVER_CHANGED: ReadonlySet<ClientErrorCode> = new Set([
   "already_answered",
   "round_closed",
+  "player_removed",
 ]);
 
 export function RoundView(props: RoundViewProps) {
@@ -70,6 +72,7 @@ function RoundPanel({
           />
         ))}
       <ProgressList view={view} round={round} />
+      <HostControls view={view} roomId={roomId} session={session} applyView={applyView} refresh={refresh} />
     </section>
   );
 }
@@ -108,7 +111,7 @@ function AnswerForm({
       refresh();
       return;
     }
-    if (result.error.code === "round_closed") refresh();
+    if (SERVER_CHANGED.has(result.error.code)) refresh();
     setError(result.error.message);
     setSubmitting(false);
   }

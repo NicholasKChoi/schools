@@ -31,6 +31,7 @@ const DEADLINE_MARGIN_MS = 250;
 const TERMINAL_CODES: ReadonlySet<ClientErrorCode> = new Set([
   "unauthorized",
   "room_not_found",
+  "player_removed",
 ]);
 
 function isVisible(): boolean {

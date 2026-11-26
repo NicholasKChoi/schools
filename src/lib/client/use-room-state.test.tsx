@@ -21,6 +21,7 @@ const PLAYER: Session = { role: "player", playerId: "abcdefghjkmn", token: "play
 const TERMINAL_FAILURES: [ClientErrorCode, number][] = [
   ["unauthorized", 401],
   ["room_not_found", 404],
+  ["player_removed", 403],
 ];
 const DEADLINE_LAG_MS = ROUND_GRACE_MS + 250;
 

@@ -26,7 +26,7 @@ export function LobbyView(props: LobbyViewProps) {
       <p>
         {view.players.length} {view.players.length === 1 ? "player" : "players"}
       </p>
-      <PlayerList view={view} />
+      <PlayerList {...props} />
       <p>
         {view.promptCount} {view.promptCount === 1 ? "prompt" : "prompts"}
       </p>
