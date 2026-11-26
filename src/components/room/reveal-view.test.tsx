@@ -82,8 +82,7 @@ describe("RevealView entries", () => {
     const { container } = renderReveal(makeView("revealed", hostViewer), hostSession);
 
     const rows = Array.from(container.querySelectorAll("ol > li"), (li) => li.textContent);
-    expect(rows[1]).toBe("MiaPizza");
-    expect(rows[2]).toBe("BobPIZZA");
+    expect(rows.slice(1, 3)).toEqual(["MiaPizza", "BobPIZZA"]);
     expect(screen.getAllByRole("heading").map((h) => h.textContent)).toEqual(["Name a food", "taco", "No answer"]);
     expect(screen.getAllByText("Schooled!")).toHaveLength(2);
   });
