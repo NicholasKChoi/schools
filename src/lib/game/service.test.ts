@@ -2233,9 +2233,8 @@ async function lastRound(r: ReviewRoom) {
 }
 
 /**
- * Every view of the ended room (host, and each player, Ann having answered) keeps the discarded round
- * with no answers and no reveal, and reads neither the answers nor the stored reveal, so no answer
- * text can reach it.
+ * Every view of the ended room (host, and each player) keeps the discarded round with no answers and
+ * no reveal, and reads neither the answers nor the stored reveal, so no answer text can reach it.
  */
 async function expectDiscardedViews(r: ReviewRoom) {
   const doc = await storedDoc(r.env, r.roomId);
@@ -2260,7 +2259,7 @@ async function expectDiscardedViews(r: ReviewRoom) {
 }
 
 describe("skipPrompt", () => {
-  it("starts the next round in one swap with the non-removed players, no review, the drinks kept, and no reveal", async () => {
+  it("starts the next round in one swap with the non-removed players, the drinks kept, and no reveal", async () => {
     const r = await reviewRoom();
     r.env.clock.now += 10;
     const dee = await join(r.env, r.roomId, "Dee");
@@ -2391,7 +2390,7 @@ describe("skipPrompt", () => {
 });
 
 describe("endGameEarly from answering", () => {
-  it("closes the round, then ends with it discarded, keeping review and drinks and storing no reveal", async () => {
+  it("closes the round, then ends with it discarded, keeping the drinks and storing no reveal", async () => {
     const { env, log } = setupRecorded();
     const r = await reviewRoom(env);
     await say(r, r.ann, "ended-answer-secret");
@@ -2531,11 +2530,16 @@ describe("skip and end swap retries", () => {
   ])("re-checks the guard after a lost swap: %s gives stale_state and writes nothing more", async (_name, op, between) => {
     const { env, hook } = setupInterleaved();
     const r = await reviewRoom(env);
-    hook.before = () => between(r);
+    let mid: Awaited<ReturnType<typeof snapshot>> | undefined;
+    hook.before = async () => {
+      await between(r);
+      mid = await snapshot(r);
+    };
 
     await expectGameError(op(r), "stale_state");
 
     expect(hook.before).toBeNull();
+    expect(await snapshot(r)).toEqual(mid);
   });
 
   it.each<[string, Op]>([
