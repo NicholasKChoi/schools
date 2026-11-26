@@ -6,6 +6,7 @@ import { clearSession, loadSession } from "@/lib/client/session";
 import { useRoomState } from "@/lib/client/use-room-state";
 import { ROOM_ID_PATTERN } from "@/lib/game/limits";
 import type { RoomView, Session } from "@/lib/game/types";
+import { HowToPlay } from "@/components/how-to-play";
 import { JoinForm } from "./join-form";
 import { LobbyView } from "./lobby-view";
 import { RevealView } from "./reveal-view";
@@ -63,13 +64,21 @@ function RoomGate({ roomId }: { roomId: string }) {
       return <NotFound />;
     case "join":
       return (
-        <JoinForm
-          roomId={roomId}
-          onJoined={(session) => setGate({ kind: "active", session })}
-        />
+        <div className="flex flex-col gap-4">
+          <JoinForm
+            roomId={roomId}
+            onJoined={(session) => setGate({ kind: "active", session })}
+          />
+          <HowToPlay />
+        </div>
       );
     case "active":
-      return <ActiveRoom roomId={roomId} session={gate.session} onTerminal={onTerminal} />;
+      return (
+        <div className="flex flex-col gap-4">
+          <ActiveRoom roomId={roomId} session={gate.session} onTerminal={onTerminal} />
+          <HowToPlay />
+        </div>
+      );
   }
 }
 

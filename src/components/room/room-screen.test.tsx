@@ -316,3 +316,38 @@ describe("RoomScreen phases", () => {
     expect(screen.queryByRole("button")).toBeNull();
   });
 });
+
+describe("RoomScreen how to play", () => {
+  const players = makePlayers(["Ann", "Bob"]);
+  const round: RoomView["round"] = {
+    index: 0,
+    prompt: "Name a state",
+    deadline: 1_700_000_060_000,
+    playerIds: players.map((p) => p.playerId),
+    answeredPlayerIds: [],
+    myAnswer: null,
+  };
+  const reveal: RoomView["reveal"] = { roundIndex: 0, entries: [] };
+  const playerSession: Session = { role: "player", playerId: players[0].playerId, token: "t" };
+
+  it.each<[string, Session | null, Partial<RoomView>]>([
+    ["the join form", null, {}],
+    ["the lobby as host", hostSession, { players }],
+    ["the lobby as player", playerSession, { players }],
+    ["answering as host", hostSession, { players, phase: "answering", round }],
+    ["answering as player", playerSession, { players, phase: "answering", round }],
+    ["revealed as host", hostSession, { players, phase: "revealed", round, reveal }],
+    ["revealed as player", playerSession, { players, phase: "revealed", round, reveal }],
+    ["ended as host", hostSession, { players, phase: "ended", round, reveal }],
+    ["ended as player", playerSession, { players, phase: "ended", round, reveal }],
+  ])("shows the explainer, collapsed, on %s", async (_, session, patch) => {
+    loadMock.mockReturnValue(session);
+    if (session !== null) setHook({ view: makeRoomView(patch) });
+    await renderScreen();
+
+    const details = screen.getByText("How to play").closest("details");
+    expect(details).not.toBeNull();
+    expect(details?.hasAttribute("open")).toBe(false);
+    expect(details?.textContent).toMatch(/same prompt/i);
+  });
+});
