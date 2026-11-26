@@ -9,7 +9,7 @@
 - **Unverified assumptions**: none
 - **LOC estimate**: 230 (new `src/lib/game/review.ts`: `applyReview`, `nextReview`, `roundDrinks`; `ReviewRequestSchema` and `ReviewOp` in `schemas.ts`; `RoundReview`, two optional `RevealEntry` fields and the `RevealEntry` doc comments in `types.ts`; `reviewRound` in `src/lib/client/api.ts`; business logic only, tests excluded). One unit: the three functions share the cluster model and one decision, whether a cluster is schooled.
 - **Depends on**: SCH-023
-- **On merge**: CONTEXT.md Key surfaces: add `review.ts` (`applyReview`, `nextReview`, `roundDrinks`), `ReviewRequestSchema`, and `RoundReview` in the `types.ts` list; CONTEXT.md Design docs: add the M2 design doc (`projects/game-mvp/design/M2.md`, host review, drinks, host controls); design/M2.md: in "Reviewed reveal" step 7, the "Review edits" `reject` row and the `RoundReview.rejected` comment, replace join order with the raw reveal's order (owner answer to Q27)
+- **On merge**: CONTEXT.md Key surfaces: add `review.ts` (`applyReview`, `nextReview`, `roundDrinks`), `ReviewRequestSchema`, and `RoundReview` in the `types.ts` list; CONTEXT.md Design docs: add the M2 design doc (`projects/game-mvp/design/M2.md`, host review, drinks, host controls); design/M2.md: in "Reviewed reveal" step 4 (heading from the first non-rejected member in cluster order, not join order) and step 7, the "Review edits" `reject` row and the `RoundReview.rejected` comment, replace join order with the raw reveal's order (owner answer to Q27)
 - **Source**: M2 criteria M2.2 and M2.3; design/M2.md (Types, "Reviewed reveal", "Review edits", "Drinks", Requests, Client); owner answer to Q27 (2026-11-26): order by the existing group order, no new data
 
 ## Context
@@ -89,4 +89,10 @@ none
 
 - Underspecified: the ticket ordered cluster members and rejected entries by raw order against the design's join order without sign-off, left `RoundReview.rejected` order open, left stale `RevealEntry` doc comments, named no phrase module path, and had no test for `nextReview` purity or for a merged cluster that loses a whole raw group.
 - Changed: folded the owner's Q27 answer (existing group order, no join index) into one Order rule used by `applyReview`, `nextReview` and `RoundReview.rejected`, with the design amendment under On merge; added the doc-comment rewrite, the `phrases.ts` path, `SERVER_ONLY_MODULES` (already renamed at base), and criteria for `nextReview` purity, raw-order `rejected`, and the merged-cluster case.
+- No branch exists yet; no work to keep.
+
+## Re-spec 2 - 2026-11-26
+
+- Underspecified: the On merge design amendment omitted step 4 of "Reviewed reveal", which still says the heading comes from the cluster's first member in join order.
+- Changed: On merge now lists step 4 (heading from the first non-rejected member in cluster order). Nothing else changed.
 - No branch exists yet; no work to keep.

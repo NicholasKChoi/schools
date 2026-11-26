@@ -34,10 +34,10 @@ Game contracts under `src/lib/game/` (shared client/server: no `server-only`, `n
 
 - `types.ts`: `GamePhase`, `Prompt`, `RoomDoc`, `PlayerRecord`, `Session`, `Viewer`, `RoomView`,
   `RoundView`, `RoundReveal`, `CreateRoomResponse` (`roomId`, `hostToken`), `JoinRoomResponse`
-  (`playerId`, `token`).
+  (`playerId`, `token`); `RoomDoc.removedPlayerIds` (optional).
 - `schemas.ts` (zod): `CreateRoomRequestSchema`, `JoinRoomRequestSchema`, `SubmitAnswerRequestSchema`,
   `AdvanceRequestSchema`, and `normalizeName`.
-- `errors.ts`: `ErrorCode`, `ERROR_STATUS` (code to HTTP status), `ApiError`
+- `errors.ts`: `ErrorCode` (includes `player_removed` 403, `player_not_found` 404), `ERROR_STATUS` (code to HTTP status), `ApiError`
   (`{ error: { code, message } }`), `GameError`, `errorResponse`.
 - `auth-header.ts`: `Authorization: Bearer <id>.<token>`, where `<id>` is `host` or a player id;
   `formatAuthHeader`, `parseAuthHeader`.
@@ -47,7 +47,8 @@ Game contracts under `src/lib/game/` (shared client/server: no `server-only`, `n
 
 HTTP endpoints (`src/app/api/rooms/**`), authorized with the Bearer header above (host or player):
 `POST /api/rooms`, `POST /api/rooms/[roomId]/join`, `GET /api/rooms/[roomId]/state`,
-`POST /api/rooms/[roomId]/answer`, `POST /api/rooms/[roomId]/advance`.
+`POST /api/rooms/[roomId]/answer`, `POST /api/rooms/[roomId]/advance`,
+`POST /api/rooms/[roomId]/remove` (host removes a player; `removePlayer`, `RemovePlayerRequestSchema`).
 
 Room store (`src/lib/store/types.ts`): `RoomStore`. Env keys, read in `src/lib/store/index.ts`:
 `KV_REST_API_URL` and `KV_REST_API_TOKEN`, or `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`.

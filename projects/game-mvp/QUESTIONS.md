@@ -66,4 +66,17 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q30
+next: Q31
+
+## Q30: Amend the 'one server-side matching function' invariant for host merge?
+kind: handoff
+blocks: SCH-025 (Host review core: reviewed reveal and round drinks)
+options: A) Done (amended) | B) Not now
+recommendation: B: SCH-025 proceeds without it; amend before M2 closes
+research: reports/SCH-025-spec-gate-6.md
+thread: 1575621251232170175
+
+SCH-025 (host review core) is spec_ready, but INVARIANTS.md 'One server-side matching function' will read oddly once host merge is a second source of sameness.
+- Spec-gate suggests an owner-approved wording amendment; nothing blocks without it.
+
+### Answer

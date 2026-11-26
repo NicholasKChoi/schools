@@ -34,7 +34,7 @@ All names are the design's. Read `RoomDoc` fields as `?? []` because rooms store
 - `src/app/api/rooms/[roomId]/remove/route.ts` (new): `POST`, a copy of the advance route: body parsed by `RemovePlayerRequestSchema`, `parseAuthHeader`, `removePlayer`, `200` with the host's `RoomView`, `Cache-Control: no-store`, errors through `errorResponse`.
 - `src/lib/client/api.ts`: `removePlayer(roomId, session, req)` returning `ApiResult<RoomView>`, calling `POST /api/rooms/<roomId>/remove` through the shared `request` helper.
 - Unchanged by design: `joinRoom` and the store. A removed player's `nameKey` stays in the store, so rejoining under the same name is `name_taken` and any other name joins as a new player with a new id; removed players still count against `MAX_PLAYERS`.
-- Existing tests that depend on the change (rule, not a closed list): the test that pins the `ErrorCode` and `ERROR_STATUS` key set (`src/lib/game/errors.test.ts`, example) gets the two new codes; every other existing test keeps its assertions. The searches found no existing test that pins the endpoint list, the `players` shape, or the `RoomDoc` key set.
+- Existing tests that depend on the change (rule, not a closed list): the test that pins the `ErrorCode` and `ERROR_STATUS` key set (`src/lib/game/errors.test.ts`, example) gets the two new codes, and its count assertion and the title that states the count follow the size of the code table (a rule, not a literal), as the `designStatus` table in that test gains `player_removed: 403` and `player_not_found: 404` (respec 2); every other existing test keeps its assertions. The searches found no existing test that pins the endpoint list, the `players` shape, or the `RoomDoc` key set.
 - An answer already submitted by the removed player in `answering` never reaches the reveal, since `storeReveal` builds it from `round.playerIds` only; `removeFromRoom` dropping the id is what ensures this. In `revealed`, the view's `round.playerIds` and `answeredPlayerIds` still hold the removed id (the round is untouched by design) while `players` excludes it, so consumers must not look names up through `round.playerIds`.
 - Unverified-assumption note: the Redis store keeps the optional `removedPlayerIds` field through `swapRoom` unchanged (the doc is stored as JSON).
 - Docs: the searches of `README.md`, `AGENTS.md`, and the repo docs found no statement that becomes untrue (the endpoint list lives in the state-dir CONTEXT.md, covered by On merge).
@@ -77,7 +77,7 @@ flowchart TD
 - [ ] `POST /api/rooms/[roomId]/remove` maps `player_removed` to 403, `player_not_found` to 404, `game_ended` and `stale_state` to 409, `not_host` to 403, a body that fails `RemovePlayerRequestSchema` to `invalid_request` before the store is touched, and `room_not_found` for a bad or unknown room id; every response, success or error, has `Cache-Control: no-store`; a success body is the host's `RoomView`. (`api.test.ts`)
 - [ ] The client `removePlayer` sends `POST` to the remove path with the Bearer header of the given session and the request body, and returns the parsed `RoomView` on success and the typed error (including `player_removed` and `player_not_found`) on failure. (`api.test.ts` under `src/lib/client`)
 - [ ] A `RoomDoc` stored without `removedPlayerIds` behaves as having none: authentication, views, advance, and a first removal all work on it.
-- [ ] Pre-existing tests keep their assertions, apart from the error-code table that gains the two new codes.
+- [ ] (respec 2) Pre-existing tests keep their assertions, apart from the error-code tests: the count assertion and its title follow the code table's size, and the `designStatus` table gains the two new codes with their statuses.
 - [ ] No INVARIANTS.md regressions
 
 ## Open questions
@@ -89,3 +89,25 @@ none
 - Underspecified: the finalize-first ordering, the race with advance, the removed player's own answer, and two stale `types.ts` comments had no criterion or Scope line.
 - Changed: three new criteria (finalize-first, advance race in both orders, removed player's answer) tagged `(respec 1)`; `types.ts` comment updates in Scope; the stale-state criterion no longer quotes `SWAP_ATTEMPTS`; Scope notes the `revealed` view caveat and the Redis round-trip assumption.
 - Stands: the design, endpoint, schema, auth gate, and other criteria are unchanged.
+
+## Re-spec 2 - 2026-11-26
+
+- Underspecified: `errors.test.ts` pins the code count and a title stating it; Scope and the last criterion did not say how that follows the two new codes.
+- Changed: Scope's existing-tests bullet and the pre-existing-tests criterion state the count assertion and title follow the code table size, and `designStatus` gains the two codes (`(respec 2)`).
+- Stands: all other Scope and criteria, and Re-spec 1 work.
+
+## Rework 1 - 2026-11-26 (review)
+
+Findings (review at tip 3378c76; production code passed all criteria, only tests bounce; see reports/SCH-026-review-8.md):
+
+- `src/lib/game/service.test.ts:1653`: title says "writing nothing" but nothing asserts it.
+- `src/lib/game/service.test.ts:1555`: title says it returns "the host's view" but the returned value is never checked.
+- `src/app/api/rooms/api.test.ts:404`: title says "the host's view" but `viewer` is never asserted.
+- `src/lib/game/schemas.test.ts:147`: the `"no player id"` row has no failing break in the mutation record.
+
+Required fixes:
+
+- [ ] (text) Rename the test at `service.test.ts:1653` to `"gives stale_state after as many lost swaps as advance"`.
+- [ ] (text) Rename the test at `service.test.ts:1555` to `"returns without a swap for a repeat removal"`.
+- [ ] (text) Rename the test at `api.test.ts:404` to `"returns 200 with a view without the removed player"`.
+- [ ] Run a break at `schemas.ts:54` that makes `playerId` optional and record whether the `"no player id"` row fails; if no break fails it, delete the row. Update the mutation record.
