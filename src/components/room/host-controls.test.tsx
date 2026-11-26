@@ -16,6 +16,7 @@ function players(count: number): RoomView["players"] {
   return Array.from({ length: count }, (_, i) => ({
     playerId: `player${String(i).padStart(6, "0")}`,
     name: `Player ${i + 1}`,
+    drinks: 0,
   }));
 }
 

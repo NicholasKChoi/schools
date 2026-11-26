@@ -36,6 +36,10 @@ export type RoomDoc = {
   round: RoundState | null;
   /** Removed players, in removal order. Absent until the first removal; absent = none. */
   removedPlayerIds?: string[];
+  /** The host's review of round.index; null or absent when there is none. Reset to null by startRound. */
+  review?: RoundReview | null;
+  /** Locked drinks per playerId for the rounds already left. Absent key = 0; absent field = none. */
+  drinks?: Record<string, number>;
 };
 
 export type PlayerRecord = {
@@ -55,7 +59,15 @@ export type Viewer =
   | { role: "host" }
   | { role: "player"; playerId: string; name: string };
 
-export type PlayerView = { playerId: string; name: string };
+export type PlayerView = {
+  playerId: string;
+  name: string;
+  /**
+   * Locked drinks, plus this round's while the phase is "revealed". The locked part only ever counts
+   * up; a review edit can lower this round's part until the round is locked.
+   */
+  drinks: number;
+};
 
 export type RoundView = {
   index: number;
@@ -121,7 +133,7 @@ export type RoundReview = {
   rejected: string[];
 };
 
-/** Body of every state, answer, advance, and remove success. */
+/** Body of every state, answer, advance, review, and remove success. */
 export type RoomView = {
   roomId: string;
   /** Epoch ms when the view was built. */
@@ -134,7 +146,7 @@ export type RoomView = {
   phase: GamePhase;
   /** Null iff phase === "lobby"; in "ended" the last round. */
   round: RoundView | null;
-  /** Non-null iff phase is "revealed" or "ended"; for round.index. */
+  /** Non-null iff phase is "revealed" or "ended"; for round.index, with the host's review applied. */
   reveal: RoundReveal | null;
 };
 

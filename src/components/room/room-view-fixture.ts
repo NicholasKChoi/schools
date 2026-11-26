@@ -6,6 +6,7 @@ export function makePlayers(names: string[]): PlayerView[] {
   return names.map((name, i) => ({
     playerId: `player${String(i).padStart(6, "0")}`,
     name,
+    drinks: 0,
   }));
 }
 

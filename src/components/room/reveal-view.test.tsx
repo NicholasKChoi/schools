@@ -27,7 +27,7 @@ function makeView(phase: GamePhase, viewer: RoomView["viewer"], entries: RevealE
     roomId: ROOM_ID,
     serverNow: 1_700_000_000_000,
     viewer,
-    players: entries.map(({ playerId, name }) => ({ playerId, name })),
+    players: entries.map(({ playerId, name }) => ({ playerId, name, drinks: 0 })),
     promptCount: 5,
     timerSeconds: 60,
     phase,

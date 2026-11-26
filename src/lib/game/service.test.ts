@@ -17,13 +17,14 @@ import {
 } from "./limits";
 import { computeReveal } from "./match";
 import { endGame, markRevealed, startRound } from "./rules";
-import type { AdvanceRequest, CreateRoomRequest, SubmitAnswerRequest } from "./schemas";
+import type { AdvanceRequest, CreateRoomRequest, ReviewOp, SubmitAnswerRequest } from "./schemas";
 import {
   advanceRoom,
   createRoom,
   getRoomView,
   joinRoom,
   removePlayer,
+  reviewRound,
   submitAnswer,
   type AuthInput,
   type GameDeps,
@@ -414,8 +415,8 @@ describe("getRoomView in the lobby", () => {
         serverNow: T0 + 3_000,
         viewer,
         players: [
-          { playerId: playerId(zed), name: "Zed" },
-          { playerId: playerId(amy), name: "Amy" },
+          { playerId: playerId(zed), name: "Zed", drinks: 0 },
+          { playerId: playerId(amy), name: "Amy", drinks: 0 },
         ],
         promptCount: 2,
         timerSeconds: 45,
@@ -609,7 +610,7 @@ type RoundRoom = Awaited<ReturnType<typeof roundRoom>>;
 
 const answer = (r: RoundRoom, auth: AuthInput, text: string, roundIndex = 0) =>
   submitAnswer(r.env.deps, r.roomId, auth, { roundIndex, text });
-const view = (r: RoundRoom, auth: AuthInput) => getRoomView(r.env.deps, r.roomId, auth);
+const view = (r: HostRoom, auth: AuthInput) => getRoomView(r.env.deps, r.roomId, auth);
 const advance = (r: RoundRoom, req: AdvanceRequest) => advanceRoom(r.env.deps, r.roomId, r.host, req);
 
 /** Ann and Bob answer round 0, which closes it. */
@@ -642,7 +643,7 @@ async function expectedReveal(r: RoundRoom, computeRoomId = r.roomId): Promise<R
   return computeReveal({ roomId: computeRoomId, roundIndex: round.index, prompt: roundPrompt, players, answers });
 }
 
-async function snapshot(r: RoundRoom) {
+async function snapshot(r: HostRoom) {
   const doc = await storedDoc(r.env, r.roomId);
   return { doc, reveal: await r.env.inner.getReveal(r.roomId, doc.round?.index ?? 0) };
 }
@@ -1770,5 +1771,432 @@ describe("rounds and joins after a removal", () => {
     await remove(r, playerId(r.late));
 
     expect((await storedDoc(r.env, r.roomId)).removedPlayerIds).toEqual([playerId(r.late)]);
+  });
+});
+
+type ReviewRoom = HostRoom & { ann: Session; bob: Session; cy: Session };
+
+/** Ann, Bob, and Cy join, in that order; the host starts round 0. */
+async function reviewRoom(env: Env = setup(), prompts: Prompt[] = createReq.prompts): Promise<ReviewRoom> {
+  const created = await createRoom(env.deps, { ...createReq, prompts });
+  const room: HostRoom = { env, roomId: created.roomId, host: { role: "host", token: created.hostToken } };
+  const ann = await join(env, room.roomId, "Ann");
+  env.clock.now += 10;
+  const bob = await join(env, room.roomId, "Bob");
+  env.clock.now += 10;
+  const cy = await join(env, room.roomId, "Cy");
+  await advanceRoom(env.deps, room.roomId, room.host, fromLobby);
+  return { ...room, ann, bob, cy };
+}
+
+const reviewAs = (r: HostRoom, op: ReviewOp, roundIndex = 0, auth: AuthInput = r.host) =>
+  reviewRound(r.env.deps, r.roomId, auth, { roundIndex, op });
+const say = (r: HostRoom, s: Session, text: string, roundIndex = 0) =>
+  submitAnswer(r.env.deps, r.roomId, s, { roundIndex, text });
+const advanceFrom = (r: HostRoom, roundIndex: number) => advanceRoom(r.env.deps, r.roomId, r.host, fromRevealed(roundIndex));
+const drinksOf = (v: RoomView) => Object.fromEntries(v.players.map((p) => [p.playerId, p.drinks]));
+const reject = (s: Session): ReviewOp => ({ type: "reject", playerId: playerId(s) });
+
+/** Ann and Bob say pizza (one schooled group), Cy says tacos (alone); the round is revealed. */
+async function pizzaRound(r: ReviewRoom, roundIndex = 0) {
+  await say(r, r.ann, "Pizza", roundIndex);
+  await say(r, r.bob, "pizza", roundIndex);
+  await say(r, r.cy, "Tacos", roundIndex);
+  const raw = await r.env.inner.getReveal(r.roomId, roundIndex);
+  const entry = (s: Session) => raw?.entries.find((e) => e.playerId === playerId(s));
+  const pizza = entry(r.ann)?.group ?? Number.NaN;
+  const tacos = entry(r.cy)?.group ?? Number.NaN;
+  expect(entry(r.bob)?.group).toBe(pizza);
+  expect(tacos).not.toBe(pizza);
+  expect(entry(r.cy)?.schooled).toBe(false);
+  return { raw: raw as RoundReveal, pizza, tacos };
+}
+
+function drinksFor(r: ReviewRoom, ann: number, bob: number, cy: number): Record<string, number> {
+  return { [playerId(r.ann)]: ann, [playerId(r.bob)]: bob, [playerId(r.cy)]: cy };
+}
+
+describe("reviewRound", () => {
+  it("stores the edit with one version bump and shows it to the host and every player", async () => {
+    const r = await reviewRoom();
+    await pizzaRound(r);
+    const before = await storedDoc(r.env, r.roomId);
+    expect(before.review).toBeNull();
+
+    const hostView = await reviewAs(r, reject(r.cy));
+
+    const after = await storedDoc(r.env, r.roomId);
+    expect(after).toEqual({
+      ...before,
+      review: { roundIndex: 0, merges: [], rejected: [playerId(r.cy)] },
+      version: before.version + 1,
+    });
+    const cyEntry = hostView.reveal?.entries.find((e) => e.playerId === playerId(r.cy));
+    expect(cyEntry).toMatchObject({ answer: "Tacos", group: null, schooled: true, rejected: true });
+    for (const s of [r.ann, r.cy]) {
+      const seen = await view(r, s);
+      expect(seen.reveal).toEqual(hostView.reveal);
+      expect(drinksOf(seen)).toEqual(drinksFor(r, 1, 1, 1));
+    }
+  });
+
+  it.each<[string, ErrorCode, () => Promise<[HostRoom, AuthInput, number]>]>([
+    [
+      "in the lobby",
+      "stale_state",
+      async () => {
+        const l = await lobbyRoom(2);
+        return [l, l.host, 0];
+      },
+    ],
+    [
+      "while answering",
+      "stale_state",
+      async () => {
+        const r = await reviewRoom();
+        return [r, r.host, 0];
+      },
+    ],
+    [
+      "once the game ended",
+      "stale_state",
+      async () => {
+        const r = await reviewRoom();
+        await pizzaRound(r);
+        await advanceFrom(r, 0);
+        await pizzaRound(r, 1);
+        await advanceFrom(r, 1);
+        return [r, r.host, 1];
+      },
+    ],
+    [
+      "in revealed with a stale round index",
+      "stale_state",
+      async () => {
+        const r = await reviewRoom();
+        await pizzaRound(r);
+        await advanceFrom(r, 0);
+        await pizzaRound(r, 1);
+        return [r, r.host, 0];
+      },
+    ],
+    [
+      "a player's token",
+      "not_host",
+      async () => {
+        const r = await reviewRoom();
+        await pizzaRound(r);
+        return [r, r.ann, 0];
+      },
+    ],
+  ])("%s gives %s and writes nothing", async (_name, code, prepare) => {
+    const [room, auth, roundIndex] = await prepare();
+    const before = await snapshot(room);
+
+    // Merging pizza (group 0) and tacos (group 1) is a real change wherever the guard lets it through.
+    await expectGameError(reviewAs(room, { type: "merge", groups: [0, 1] }, roundIndex, auth), code);
+
+    expect(await snapshot(room)).toEqual(before);
+  });
+
+  it("gives stale_state, not invalid_request, for an invalid edit with a stale round index", async () => {
+    const r = await reviewRoom();
+    await pizzaRound(r);
+    await expectGameError(reviewAs(r, { type: "split", group: 9 }, 1), "stale_state");
+  });
+
+  type Groups = { pizza: number; tacos: number };
+  it.each<[string, (g: Groups, r: ReviewRoom) => ReviewOp[], (g: Groups, r: ReviewRoom) => ReviewOp]>([
+    ["a repeat reject", (_g, r) => [reject(r.cy)], (_g, r) => reject(r.cy)],
+    ["a split of an unmerged group with no review yet", () => [], (g) => ({ type: "split", group: g.tacos })],
+    [
+      "a merge of groups already in one cluster",
+      (g) => [{ type: "merge", groups: [g.pizza, g.tacos] }],
+      (g) => ({ type: "merge", groups: [g.tacos, g.pizza] }),
+    ],
+  ])("a no-op edit (%s) returns the current view without a swap", async (_name, earlier, op) => {
+    const r = await reviewRoom();
+    const groups = await pizzaRound(r);
+    for (const edit of earlier(groups, r)) await reviewAs(r, edit);
+    const swaps = r.env.calls.swapRoom;
+
+    const v = await reviewAs(r, op(groups, r));
+
+    expect(r.env.calls.swapRoom).toBe(swaps);
+    expect(v.reveal).toEqual((await view(r, r.host)).reveal);
+  });
+
+  it.each<[string, (pizza: number, r: ReviewRoom) => ReviewOp]>([
+    ["a merge with a group that is no raw group", (pizza) => ({ type: "merge", groups: [pizza, 9] })],
+    ["a split of a group that is no raw group", () => ({ type: "split", group: 9 })],
+    ["a reject of a player not in the reveal", () => ({ type: "reject", playerId: UNKNOWN_PLAYER_ID })],
+    ["a reject of a player with no answer", (_pizza, r) => reject(r.cy)],
+    ["an unreject of a player not in the reveal", () => ({ type: "unreject", playerId: UNKNOWN_PLAYER_ID })],
+  ])("%s gives invalid_request and writes nothing", async (_name, op) => {
+    const r = await reviewRoom();
+    await say(r, r.ann, "Pizza");
+    await say(r, r.bob, "pizza");
+    r.env.clock.now = ((await storedDoc(r.env, r.roomId)).round?.deadline ?? 0) + ROUND_GRACE_MS;
+    expect((await view(r, r.host)).phase).toBe("revealed");
+    await reviewAs(r, reject(r.ann));
+    const before = await snapshot(r);
+    const pizza = before.reveal?.entries.find((e) => e.playerId === playerId(r.bob))?.group ?? Number.NaN;
+
+    await expectGameError(reviewAs(r, op(pizza, r)), "invalid_request");
+
+    expect(await snapshot(r)).toEqual(before);
+  });
+
+  it("closes a round that is due before the guard, so the edit lands on its reveal", async () => {
+    const r = await reviewRoom();
+    for (const [s, text] of [[r.ann, "Pizza"], [r.bob, "pizza"], [r.cy, "Tacos"]] as const) {
+      await r.env.inner.submitAnswer(r.roomId, 0, playerId(s), text, 0);
+    }
+    expect((await storedDoc(r.env, r.roomId)).phase).toBe("answering");
+
+    const v = await reviewAs(r, reject(r.cy));
+
+    expect(v.phase).toBe("revealed");
+    expect((await storedDoc(r.env, r.roomId)).review?.rejected).toEqual([playerId(r.cy)]);
+  });
+});
+
+describe("reviewRound swap retries", () => {
+  it.each<[string, (g: { pizza: number; tacos: number }, r: ReviewRoom) => ReviewOp, (g: { pizza: number; tacos: number }, r: ReviewRoom) => RoomDoc["review"]]>([
+    [
+      "two different rejects",
+      (_g, r) => reject(r.ann),
+      (_g, r) => ({ roundIndex: 0, merges: [], rejected: ids([r.ann, r.cy]) }),
+    ],
+    [
+      "a merge and a reject",
+      (g) => ({ type: "merge", groups: [g.pizza, g.tacos] }),
+      (g, r) => ({ roundIndex: 0, merges: [[g.pizza, g.tacos].sort((a, b) => a - b)], rejected: ids([r.cy]) }),
+    ],
+  ])("lands both of %s issued at once", async (_name, otherOp, expected) => {
+    const { env, hook } = setupInterleaved();
+    const r = await reviewRoom(env);
+    const groups = await pizzaRound(r);
+    hook.before = () => reviewAs(r, otherOp(groups, r));
+
+    await reviewAs(r, reject(r.cy));
+
+    expect(hook.before).toBeNull();
+    expect((await storedDoc(r.env, r.roomId)).review).toEqual(expected(groups, r));
+  });
+
+  it("gives stale_state after SWAP_ATTEMPTS lost swaps", async () => {
+    let losing = false;
+    const env = setup((inner) => ({
+      swapRoom: async (roomId, expected, next) => (losing ? false : inner.swapRoom(roomId, expected, next)),
+    }));
+    const r = await reviewRoom(env);
+    await pizzaRound(r);
+    const swaps = env.calls.swapRoom;
+    losing = true;
+
+    await expectGameError(reviewAs(r, reject(r.cy)), "stale_state");
+
+    expect(env.calls.swapRoom - swaps).toBe(3);
+  });
+
+  it("honors an advance that lands between attempts: the edit is stale_state and is not counted", async () => {
+    const { env, hook } = setupInterleaved();
+    const r = await reviewRoom(env);
+    await pizzaRound(r);
+    hook.before = () => advanceFrom(r, 0);
+
+    await expectGameError(reviewAs(r, reject(r.cy)), "stale_state");
+
+    expect(hook.before).toBeNull();
+    const doc = await storedDoc(r.env, r.roomId);
+    expect(doc.review).toBeNull();
+    expect(doc.drinks).toEqual({ [playerId(r.ann)]: 1, [playerId(r.bob)]: 1 });
+  });
+});
+
+describe("drinks", () => {
+  const threePrompts: Prompt[] = [...createReq.prompts, { text: "Name a pet", answers: [] }];
+
+  it("locks each round's reviewed drinks once, across three rounds with edits", async () => {
+    const r = await reviewRoom(setup(), threePrompts);
+
+    // Round 0: Ann and Bob schooled; the host rejects Cy's tacos, which costs Cy a drink too.
+    await pizzaRound(r);
+    await reviewAs(r, reject(r.cy));
+    await advanceFrom(r, 0);
+    expect((await storedDoc(r.env, r.roomId)).drinks).toEqual(drinksFor(r, 1, 1, 1));
+    await expectGameError(reviewAs(r, reject(r.ann), 0), "stale_state");
+
+    // Round 1: three different answers; the host merges Ann's and Bob's, which schools both.
+    await say(r, r.ann, "Apple", 1);
+    await say(r, r.bob, "Banana", 1);
+    const unreviewed = await say(r, r.cy, "Cherry", 1);
+    expect(drinksOf(unreviewed)).toEqual(drinksFor(r, 1, 1, 1));
+    const groupOf = (s: Session) => unreviewed.reveal?.entries.find((e) => e.playerId === playerId(s))?.group ?? Number.NaN;
+    const merged = await reviewAs(r, { type: "merge", groups: [groupOf(r.ann), groupOf(r.bob)] }, 1);
+    expect(drinksOf(merged)).toEqual(drinksFor(r, 2, 2, 1));
+    await advanceFrom(r, 1);
+    expect((await storedDoc(r.env, r.roomId)).drinks).toEqual(drinksFor(r, 2, 2, 1));
+
+    // Round 2: Ann and Cy say dog, Bob gives no answer; the host rejects Ann, leaving Cy alone.
+    await say(r, r.ann, "Dog", 2);
+    await say(r, r.cy, "dog", 2);
+    r.env.clock.now = ((await storedDoc(r.env, r.roomId)).round?.deadline ?? 0) + ROUND_GRACE_MS;
+    expect(drinksOf(await view(r, r.cy))).toEqual(drinksFor(r, 3, 3, 2));
+    const edited = await reviewAs(r, reject(r.ann), 2);
+    expect(drinksOf(edited)).toEqual(drinksFor(r, 3, 3, 1));
+    expect(drinksOf(await view(r, r.bob))).toEqual(drinksFor(r, 3, 3, 1));
+
+    const ended = await advanceFrom(r, 2);
+
+    expect((await storedDoc(r.env, r.roomId)).drinks).toEqual(drinksFor(r, 3, 3, 1));
+    expect(drinksOf(ended)).toEqual(drinksFor(r, 3, 3, 1));
+  });
+
+  it("ends on the last round in one swap that locks drinks and keeps the review for the ended view", async () => {
+    const r = await reviewRoom();
+    await pizzaRound(r);
+    await advanceFrom(r, 0);
+    await say(r, r.ann, "Pizza", 1);
+    await say(r, r.bob, "Tacos", 1);
+    await say(r, r.cy, "tacos", 1);
+    const raw = await r.env.inner.getReveal(r.roomId, 1);
+    const groupOf = (s: Session) => raw?.entries.find((e) => e.playerId === playerId(s))?.group ?? Number.NaN;
+    expect(groupOf(r.ann)).not.toBe(groupOf(r.bob));
+    await reviewAs(r, { type: "merge", groups: [groupOf(r.ann), groupOf(r.bob)] }, 1);
+    const reviewed = await reviewAs(r, reject(r.cy), 1);
+    const before = await storedDoc(r.env, r.roomId);
+
+    const ended = await advanceFrom(r, 1);
+
+    const after = await storedDoc(r.env, r.roomId);
+    expect(after.version).toBe(before.version + 1);
+    expect(after).toMatchObject({ phase: "ended", review: before.review, drinks: drinksFor(r, 2, 2, 1) });
+    expect(ended.reveal).toEqual(reviewed.reveal);
+    const entry = (s: Session) => ended.reveal?.entries.find((e) => e.playerId === playerId(s));
+    expect(entry(r.ann)).toMatchObject({ merged: true, schooled: true });
+    expect(entry(r.cy)).toMatchObject({ rejected: true });
+    const annView = await view(r, r.ann);
+    expect(annView.reveal).toEqual(ended.reveal);
+    for (const v of [ended, annView]) expect(drinksOf(v)).toEqual(drinksFor(r, 2, 2, 1));
+  });
+
+  it("starts the next round with no review and the drinks kept, so the old edits do not carry over", async () => {
+    const r = await reviewRoom();
+    await pizzaRound(r);
+    await reviewAs(r, reject(r.cy));
+
+    await advanceFrom(r, 0);
+    const { raw } = await pizzaRound(r, 1);
+
+    const first = await view(r, r.host);
+    expect(first.reveal).toEqual(raw);
+    expect(drinksOf(first)).toEqual(drinksFor(r, 2, 2, 1));
+    expect(await storedDoc(r.env, r.roomId)).toMatchObject({ review: null, drinks: drinksFor(r, 1, 1, 1) });
+  });
+
+  it.each<[string, number]>([
+    ["advance to the next round", 0],
+    ["advance on the last round", 1],
+    ["a review edit", 0],
+  ])("in revealed with no stored reveal, %s gives internal and writes nothing", async (name, index) => {
+    const env = setup();
+    const { roomId, host } = await newRoom(env);
+    const ann = await join(env, roomId, "Ann");
+    for (let i = 0; i <= index; i++) {
+      await beginRound(env, roomId, i);
+      const last = i === index;
+      await revealRound(env, roomId, last ? null : { roundIndex: i, entries: [] });
+    }
+    await swap(env, roomId, (doc) => ({ ...doc, drinks: { [playerId(ann)]: 2 } }));
+    const before = await storedDoc(env, roomId);
+    expect(before.phase).toBe("revealed");
+
+    const call =
+      name === "a review edit"
+        ? reviewRound(env.deps, roomId, host, { roundIndex: index, op: reject(ann) })
+        : advanceRoom(env.deps, roomId, host, fromRevealed(index));
+    await expectGameError(call, "internal");
+
+    expect(await storedDoc(env, roomId)).toEqual(before);
+  });
+
+  it("adds a round's drinks once when the advance's first swap is lost and retried", async () => {
+    let lose = false;
+    const env = setup((inner) => ({
+      swapRoom: async (roomId, expected, next) => {
+        if (!lose) return inner.swapRoom(roomId, expected, next);
+        lose = false;
+        return false;
+      },
+    }));
+    const r = await reviewRoom(env);
+    await pizzaRound(r);
+    await swap(env, r.roomId, (doc) => ({ ...doc, drinks: drinksFor(r, 4, 0, 2) }));
+    const swaps = env.calls.swapRoom;
+    lose = true;
+
+    await advanceFrom(r, 0);
+
+    expect(env.calls.swapRoom - swaps).toBe(2);
+    expect((await storedDoc(env, r.roomId)).drinks).toEqual(drinksFor(r, 5, 1, 2));
+  });
+
+  it("counts a review edit that lands before the advance's swap", async () => {
+    const { env, hook } = setupInterleaved();
+    const r = await reviewRoom(env);
+    await pizzaRound(r);
+    hook.before = () => reviewAs(r, reject(r.cy));
+
+    await advanceFrom(r, 0);
+
+    expect(hook.before).toBeNull();
+    expect((await storedDoc(env, r.roomId)).drinks).toEqual(drinksFor(r, 1, 1, 1));
+  });
+
+  it("never locks a removed player's drinks and leaves the others' alone", async () => {
+    const r = await reviewRoom();
+    await pizzaRound(r);
+    await remove(r, playerId(r.bob));
+
+    const next = await advanceFrom(r, 0);
+
+    const drinks = (await storedDoc(r.env, r.roomId)).drinks;
+    expect(drinks).toEqual({ [playerId(r.ann)]: 1 });
+    expect(idsOf(next)).toEqual(ids([r.ann, r.cy]));
+    expect(drinksOf(next)).toEqual({ [playerId(r.ann)]: 1, [playerId(r.cy)]: 0 });
+  });
+
+  it.each<[string, number, boolean]>([
+    ["to the next round, with no edit", 0, false],
+    ["to the end, after an edit", 1, true],
+  ])("works on a doc stored without review and drinks, advancing %s", async (_name, index, edit) => {
+    const r = await reviewRoom();
+    const stripped = (doc: RoomDoc): RoomDoc => {
+      const rest = { ...doc };
+      delete rest.review;
+      delete rest.drinks;
+      return rest;
+    };
+    if (index === 1) {
+      await pizzaRound(r);
+      await advanceFrom(r, 0);
+    }
+    await swap(r.env, r.roomId, stripped);
+    expect(drinksOf(await view(r, r.ann))).toEqual(drinksFor(r, 0, 0, 0));
+    await pizzaRound(r, index);
+    const before = await storedDoc(r.env, r.roomId);
+    expect(Object.hasOwn(before, "review") || Object.hasOwn(before, "drinks")).toBe(false);
+    expect(drinksOf(await view(r, r.ann))).toEqual(drinksFor(r, 1, 1, 0));
+    if (edit) {
+      expect(drinksOf(await reviewAs(r, reject(r.cy), index))).toEqual(drinksFor(r, 1, 1, 1));
+    }
+
+    const next = await advanceFrom(r, index);
+
+    const locked = edit ? drinksFor(r, 1, 1, 1) : { [playerId(r.ann)]: 1, [playerId(r.bob)]: 1 };
+    expect((await storedDoc(r.env, r.roomId)).drinks).toEqual(locked);
+    expect(drinksOf(next)).toEqual({ ...drinksFor(r, 0, 0, 0), ...locked });
   });
 });

@@ -1,5 +1,6 @@
 import "server-only";
 import { ROUND_GRACE_MS } from "./limits";
+import { roundDrinks } from "./review";
 import type {
   PlayerRecord,
   Prompt,
@@ -18,7 +19,7 @@ export type ViewInput = {
   viewer: Viewer;
   /** Non-null iff doc.phase === "answering". */
   answering: { answeredPlayerIds: string[]; myAnswer: string | null } | null;
-  /** Non-null iff doc.phase is "revealed" or "ended". */
+  /** Non-null iff doc.phase is "revealed" or "ended"; already reviewed. */
   reveal: RoundReveal | null;
   /** Becomes serverNow. */
   now: number;
@@ -55,6 +56,7 @@ export function startRound(
   return {
     ...doc,
     phase: "answering",
+    review: null,
     round: {
       index,
       prompt: prompt.text,
@@ -80,6 +82,21 @@ export function endGame(doc: RoomDoc): RoomDoc {
 }
 
 export const removedIds = (doc: RoomDoc): string[] => doc.removedPlayerIds ?? [];
+
+/** Adds the round's drinks into `doc.drinks`, skipping removed players; the caller moves the phase on. */
+export function lockDrinks(doc: RoomDoc, reviewedReveal: RoundReveal): RoomDoc {
+  if (doc.phase !== "revealed" || reviewedReveal.roundIndex !== doc.round?.index) {
+    throw new Error(
+      `lockDrinks: cannot lock round ${reviewedReveal.roundIndex} in phase ${doc.phase}`,
+    );
+  }
+  const removed = new Set(removedIds(doc));
+  const drinks = { ...(doc.drinks ?? {}) };
+  for (const [id, count] of Object.entries(roundDrinks(reviewedReveal))) {
+    if (!removed.has(id)) drinks[id] = (drinks[id] ?? 0) + count;
+  }
+  return { ...doc, drinks };
+}
 
 /** In `answering` also drops the player from the round, so it can close once the rest answer. */
 export function removeFromRoom(doc: RoomDoc, playerId: string): RoomDoc {
@@ -176,13 +193,20 @@ export function buildRoomView(input: ViewInput): RoomView {
     throw new Error(`buildRoomView: reveal given in phase ${doc.phase}`);
   }
   const removed = new Set(removedIds(doc));
+  const locked = doc.drinks ?? {};
+  const live =
+    doc.phase === "revealed" && input.reveal !== null ? roundDrinks(input.reveal) : {};
   return {
     roomId: doc.roomId,
     serverNow: input.now,
     viewer: input.viewer,
     players: inJoinOrder(input.players)
       .filter((p) => !removed.has(p.playerId))
-      .map((p) => ({ playerId: p.playerId, name: p.name })),
+      .map((p) => ({
+        playerId: p.playerId,
+        name: p.name,
+        drinks: (locked[p.playerId] ?? 0) + (live[p.playerId] ?? 0),
+      })),
     promptCount: doc.promptCount,
     timerSeconds: doc.timerSeconds,
     phase: doc.phase,
