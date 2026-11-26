@@ -1,9 +1,10 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { reviewRound, type ApiResult } from "@/lib/client/api";
 import type { GamePhase, RevealEntry, RoomView, Session } from "@/lib/game/types";
 import { RevealView } from "./reveal-view";
 
-vi.mock("@/lib/client/api", () => ({ advanceRoom: vi.fn() }));
+vi.mock("@/lib/client/api", () => ({ advanceRoom: vi.fn(), reviewRound: vi.fn() }));
 
 const ROOM_ID = "k3m7pq2xya";
 const hostSession: Session = { role: "host", token: "host-token" };
@@ -22,7 +23,12 @@ const defaultEntries: RevealEntry[] = [
   { playerId: "eeeeeeeeeeee", name: "Eve", answer: null, group: null, schooled: true },
 ];
 
-function makeView(phase: GamePhase, viewer: RoomView["viewer"], entries: RevealEntry[] = defaultEntries): RoomView {
+function makeView(
+  phase: GamePhase,
+  viewer: RoomView["viewer"],
+  entries: RevealEntry[] = defaultEntries,
+  roundIndex = 1,
+): RoomView {
   return {
     roomId: ROOM_ID,
     serverNow: 1_700_000_000_000,
@@ -32,7 +38,7 @@ function makeView(phase: GamePhase, viewer: RoomView["viewer"], entries: RevealE
     timerSeconds: 60,
     phase,
     round: {
-      index: 1,
+      index: roundIndex,
       prompt: "Name a food",
       deadline: 1_700_000_000_000,
       playerIds: entries.map((e) => e.playerId),
@@ -57,7 +63,10 @@ afterEach(() => {
 });
 
 const sectionNames = (section: HTMLElement) =>
-  Array.from(section.querySelectorAll("li"), (li) => li.textContent);
+  Array.from(section.querySelectorAll("li"), (li) => li.firstElementChild?.textContent);
+
+const unschooledRows = (container: HTMLElement) =>
+  Array.from(container.querySelectorAll("ol > li > ul > li"), (li) => `${li.children[0].textContent}${li.children[1].textContent}`);
 
 describe("RevealView entries", () => {
   it("renders one section per schooled group in server order, with a heading, names and one marker", () => {
@@ -81,8 +90,7 @@ describe("RevealView entries", () => {
   it("renders an unschooled entry as name and answer with no marker or section heading", () => {
     const { container } = renderReveal(makeView("revealed", hostViewer), hostSession);
 
-    const rows = Array.from(container.querySelectorAll("ol > li"), (li) => li.textContent);
-    expect(rows.slice(1, 3)).toEqual(["MiaPizza", "BobPIZZA"]);
+    expect(unschooledRows(container)).toEqual(["MiaPizza", "BobPIZZA"]);
     expect(screen.getAllByRole("heading").map((h) => h.textContent)).toEqual(["Name a food", "taco", "No answer"]);
     expect(screen.getAllByText("Schooled!")).toHaveLength(2);
   });
@@ -116,8 +124,7 @@ describe("RevealView phrases", () => {
     expect(screen.getAllByText(/^Phrase for/)).toHaveLength(2);
     expect(screen.queryByText("Stray unschooled phrase")).toBeNull();
     expect(sectionNames(tacos)).toEqual(["Zoe", "Ann"]);
-    const rows = Array.from(container.querySelectorAll("ol > li"), (li) => li.textContent);
-    expect(rows.slice(1, 3)).toEqual(["MiaPizza", "BobPIZZA"]);
+    expect(unschooledRows(container)).toEqual(["MiaPizza", "BobPIZZA"]);
   });
 
   it("renders a stored reveal without a phrase with no phrase text and no extra paragraph", () => {
@@ -159,16 +166,385 @@ describe("RevealView no-answer entries", () => {
 });
 
 describe("RevealView role", () => {
-  it.each<[string, GamePhase, RoomView["viewer"], Session, { button: string | null; waiting: boolean }]>([
-    ["revealed, host", "revealed", hostViewer, hostSession, { button: "Next prompt", waiting: false }],
-    ["revealed, player", "revealed", playerViewer, playerSession, { button: null, waiting: true }],
-    ["ended, host", "ended", hostViewer, hostSession, { button: null, waiting: false }],
-    ["ended, player", "ended", playerViewer, playerSession, { button: null, waiting: false }],
+  it.each<[string, GamePhase, RoomView["viewer"], Session, { next: boolean; buttons: boolean; waiting: boolean }]>([
+    ["revealed, host", "revealed", hostViewer, hostSession, { next: true, buttons: true, waiting: false }],
+    ["revealed, player", "revealed", playerViewer, playerSession, { next: false, buttons: false, waiting: true }],
+    ["ended, host", "ended", hostViewer, hostSession, { next: false, buttons: false, waiting: false }],
+    ["ended, player", "ended", playerViewer, playerSession, { next: false, buttons: false, waiting: false }],
   ])("%s", (_name, phase, viewer, session, expected) => {
     renderReveal(makeView(phase, viewer), session);
 
-    expect(screen.queryByRole("button")?.textContent ?? null).toBe(expected.button);
+    expect(screen.queryByRole("button", { name: "Next prompt" }) !== null).toBe(expected.next);
+    expect(screen.queryAllByRole("button").length > 0).toBe(expected.buttons);
     expect(screen.queryByText("Waiting for the host") !== null).toBe(expected.waiting);
+  });
+});
+
+describe("RevealView rejected section", () => {
+  const rejectedEntry = (playerId: string, name: string, answer: string, group: number | null): RevealEntry => ({
+    playerId,
+    name,
+    answer,
+    group,
+    schooled: true,
+    rejected: true,
+    phrase: "Nothing to see here",
+  });
+  const entries: RevealEntry[] = [
+    { playerId: "mmmmmmmmmmmm", name: "Mia", answer: "Pizza", group: 1, schooled: false },
+    { playerId: "eeeeeeeeeeee", name: "Eve", answer: null, group: null, schooled: true },
+    rejectedEntry("rrrrrrrrrrrr", "Ray", "Spam", null),
+    rejectedEntry("xxxxxxxxxxxx", "Rex", "Eggs", 7),
+  ];
+
+  it.each<[string, RoomView["viewer"], Session]>([
+    ["host", hostViewer, hostSession],
+    ["player", playerViewer, playerSession],
+  ])("renders every rejected entry as one section after the no-answer section for a %s", (_name, viewer, session) => {
+    const { container } = renderReveal(makeView("revealed", viewer, entries), session);
+
+    const sections = Array.from(container.querySelectorAll<HTMLElement>("ol > li > section"));
+    expect(sections.map((s) => within(s).getByRole("heading").textContent)).toEqual(["No answer", "Rejected"]);
+    const rejected = sections[1];
+    expect(sectionNames(rejected)).toEqual(["Ray", "Rex"]);
+    expect(Array.from(rejected.querySelectorAll("del"), (d) => d.textContent)).toEqual(["Spam", "Eggs"]);
+    expect(within(rejected).getAllByText("Schooled!")).toHaveLength(1);
+    expect(within(rejected).getAllByText("Nothing to see here")).toHaveLength(1);
+    expect(unschooledRows(container)).toEqual(["MiaPizza"]);
+    expect(sectionNames(sections[0])).toEqual(["Eve"]);
+  });
+
+  it("renders no Rejected section when no entry is rejected", () => {
+    renderReveal(makeView("revealed", playerViewer), playerSession);
+
+    expect(screen.queryByText("Rejected")).toBeNull();
+  });
+
+  it("renders no phrase text and no placeholder when the rejected entries have no phrase", () => {
+    const bare = entries.map((e) => ({ ...e, phrase: undefined }));
+    const { container } = renderReveal(makeView("revealed", playerViewer, bare), playerSession);
+
+    expect(container.querySelectorAll("ol > li > section p")).toHaveLength(0);
+  });
+});
+
+describe("RevealView review controls", () => {
+  const mk = (playerId: string, name: string, answer: string | null, group: number | null, extra: Partial<RevealEntry> = {}): RevealEntry => ({
+    playerId,
+    name,
+    answer,
+    group,
+    schooled: answer === null || group === null || Boolean(extra.schooled),
+    ...extra,
+  });
+  const reviewEntries: RevealEntry[] = [
+    mk("zzzzzzzzzzzz", "Zoe", "Taco", 0, { schooled: true, heading: "taco", merged: true }),
+    mk("aaaaaaaaaaaa", "Ann", "tacos", 0, { schooled: true, heading: "taco", merged: true }),
+    mk("cccccccccccc", "Cal", "Cake", 1, { schooled: true, heading: "cake" }),
+    mk("dddddddddddd", "Dee", "cake", 1, { schooled: true, heading: "cake" }),
+    mk("mmmmmmmmmmmm", "Mia", "Pizza", 2),
+    mk("eeeeeeeeeeee", "Eve", null, null),
+    mk("rrrrrrrrrrrr", "Ray", "Spam", null, { rejected: true }),
+    mk("xxxxxxxxxxxx", "Rex", "Eggs", null, { rejected: true }),
+  ];
+
+  const reviewMock = vi.mocked(reviewRound);
+  const applyView = vi.fn();
+  const refresh = vi.fn();
+  const hostView = (entries = reviewEntries, roundIndex = 1) => makeView("revealed", hostViewer, entries, roundIndex);
+
+  function renderHost(view = hostView()) {
+    const props = { roomId: ROOM_ID, session: hostSession, applyView, refresh };
+    const r = render(<RevealView {...props} view={view} />);
+    return { ...r, rerender: (next: RoomView) => r.rerender(<RevealView {...props} view={next} />) };
+  }
+
+  const names = (buttons: HTMLElement[]) => buttons.map((b) => b.getAttribute("aria-label") ?? b.textContent);
+  const controlButtons = () => screen.queryAllByRole("button", { name: /^(Select|Merge|Split|Reject|Undo)/ });
+  const toggle = (name: string) => screen.getByRole("button", { name });
+  const merge = () => screen.getByRole("button", { name: "Merge" }) as HTMLButtonElement;
+  const pressed = () => screen.queryAllByRole("button", { pressed: true });
+  const nextPrompt = () => screen.getByRole("button", { name: "Next prompt" }) as HTMLButtonElement;
+
+  const ok = (view: RoomView): ApiResult<RoomView> => ({ ok: true, data: view });
+  const fail = (code: string, message: string): ApiResult<RoomView> =>
+    ({ ok: false, status: 400, error: { code, message } }) as ApiResult<RoomView>;
+
+  afterEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("shows the review controls to the host in revealed and to no one else", () => {
+    renderHost();
+    expect(names(controlButtons())).toEqual([
+      "Select taco",
+      "Split taco",
+      "Reject Zoe's answer",
+      "Reject Ann's answer",
+      "Select cake",
+      "Reject Cal's answer",
+      "Reject Dee's answer",
+      "Select Mia's answer",
+      "Reject Mia's answer",
+      "Undo rejecting Ray's answer",
+      "Undo rejecting Rex's answer",
+      "Merge",
+    ]);
+    cleanup();
+
+    renderReveal(makeView("revealed", playerViewer, reviewEntries), playerSession);
+    expect(controlButtons()).toHaveLength(0);
+    expect(screen.getByRole("heading", { name: "Rejected" })).toBeTruthy();
+    cleanup();
+
+    renderReveal(makeView("ended", hostViewer, reviewEntries), hostSession);
+    expect(controlButtons()).toHaveLength(0);
+    cleanup();
+
+    renderReveal(makeView("ended", playerViewer, reviewEntries), playerSession);
+    expect(controlButtons()).toHaveLength(0);
+  });
+
+  it("enables Merge from two selected groups and sends the group numbers once each", async () => {
+    reviewMock.mockResolvedValue(ok(hostView()));
+    renderHost();
+
+    expect(merge().disabled).toBe(true);
+    fireEvent.click(toggle("Select taco"));
+    expect(toggle("Select taco").getAttribute("aria-pressed")).toBe("true");
+    expect(merge().disabled).toBe(true);
+    fireEvent.click(toggle("Select Mia's answer"));
+    expect(merge().disabled).toBe(false);
+
+    await act(async () => {
+      fireEvent.click(merge());
+    });
+
+    expect(reviewMock).toHaveBeenCalledTimes(1);
+    expect(reviewMock).toHaveBeenCalledWith(ROOM_ID, hostSession, {
+      roundIndex: 1,
+      op: { type: "merge", groups: [0, 2] },
+    });
+  });
+
+  it("deselects a selected group when its toggle is pressed again", () => {
+    renderHost();
+
+    fireEvent.click(toggle("Select taco"));
+    fireEvent.click(toggle("Select cake"));
+    fireEvent.click(toggle("Select taco"));
+
+    expect(pressed().map((b) => b.getAttribute("aria-label"))).toEqual(["Select cake"]);
+    expect(merge().disabled).toBe(true);
+  });
+
+  it.each<[string, string, object]>([
+    ["Split taco", "split", { type: "split", group: 0 }],
+    ["Reject Zoe's answer", "reject", { type: "reject", playerId: "zzzzzzzzzzzz" }],
+    ["Reject Ann's answer", "reject", { type: "reject", playerId: "aaaaaaaaaaaa" }],
+    ["Reject Mia's answer", "reject", { type: "reject", playerId: "mmmmmmmmmmmm" }],
+    ["Undo rejecting Ray's answer", "unreject", { type: "unreject", playerId: "rrrrrrrrrrrr" }],
+    ["Undo rejecting Rex's answer", "unreject", { type: "unreject", playerId: "xxxxxxxxxxxx" }],
+  ])("%s sends the %s op for its own target", async (name, _type, op) => {
+    reviewMock.mockResolvedValue(ok(hostView()));
+    renderHost();
+
+    await act(async () => {
+      fireEvent.click(toggle(name));
+    });
+
+    expect(reviewMock).toHaveBeenCalledTimes(1);
+    expect(reviewMock).toHaveBeenCalledWith(ROOM_ID, hostSession, { roundIndex: 1, op });
+  });
+
+  it("disables every review control while a request is pending and re-enables them after an error", async () => {
+    let resolve!: (r: ApiResult<RoomView>) => void;
+    reviewMock.mockReturnValue(new Promise((r) => (resolve = r)));
+    renderHost();
+    fireEvent.click(toggle("Select taco"));
+    fireEvent.click(toggle("Select cake"));
+    const all = controlButtons() as HTMLButtonElement[];
+    expect(all.length).toBeGreaterThan(8);
+    expect(all.every((b) => !b.disabled)).toBe(true);
+
+    fireEvent.click(merge());
+    await act(async () => {});
+    expect(all.filter((b) => !b.disabled).map((b) => b.getAttribute("aria-label") ?? b.textContent)).toEqual([]);
+    fireEvent.click(toggle("Reject Zoe's answer"));
+    expect(reviewMock).toHaveBeenCalledTimes(1);
+
+    await act(async () => resolve(fail("store_unavailable", "Store down")));
+    expect(all.every((b) => !b.disabled || b.textContent === "Merge")).toBe(true);
+    expect(merge().disabled).toBe(false);
+  });
+
+  it("keeps Next prompt enabled during a review request", async () => {
+    reviewMock.mockReturnValue(new Promise(() => {}));
+    renderHost();
+
+    fireEvent.click(toggle("Reject Zoe's answer"));
+    await act(async () => {});
+
+    expect(nextPrompt().disabled).toBe(false);
+  });
+
+  it("applies the returned view and clears the selection on success", async () => {
+    const next = hostView(reviewEntries.slice(2));
+    reviewMock.mockResolvedValue(ok(next));
+    renderHost();
+    fireEvent.click(toggle("Select taco"));
+    fireEvent.click(toggle("Select cake"));
+
+    await act(async () => {
+      fireEvent.click(merge());
+    });
+
+    expect(applyView).toHaveBeenCalledWith(next);
+    expect(pressed()).toHaveLength(0);
+    expect(merge().disabled).toBe(true);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it.each<[string, string, { selection: boolean; alert: string | null; refresh: boolean }]>([
+    ["stale_state", "Stale", { selection: false, alert: null, refresh: true }],
+    ["invalid_request", "Bad groups", { selection: false, alert: "Bad groups", refresh: true }],
+    ["store_unavailable", "Store down", { selection: true, alert: "Store down", refresh: false }],
+    ["not_host", "Hosts only", { selection: true, alert: "Hosts only", refresh: false }],
+  ])("on %s: applies the selection, alert and refresh rule for that code", async (code, message, expected) => {
+    reviewMock.mockResolvedValue(fail(code, message));
+    renderHost();
+    fireEvent.click(toggle("Select taco"));
+    fireEvent.click(toggle("Select cake"));
+
+    await act(async () => {
+      fireEvent.click(merge());
+    });
+
+    expect(pressed().length > 0).toBe(expected.selection);
+    expect(merge().disabled).toBe(!expected.selection);
+    expect(screen.queryByRole("alert")?.textContent ?? null).toBe(expected.alert);
+    expect(refresh).toHaveBeenCalledTimes(expected.refresh ? 1 : 0);
+    expect(applyView).not.toHaveBeenCalled();
+  });
+
+  it("on network_error shows the not-saved text, keeps the selection and leaves the reveal alone", async () => {
+    const detail = "Unexpected token < in JSON at position 0";
+    reviewMock.mockResolvedValue({ ok: false, status: 0, error: { code: "network_error", message: detail } });
+    renderHost();
+    fireEvent.click(toggle("Select taco"));
+    fireEvent.click(toggle("Select cake"));
+
+    await act(async () => {
+      fireEvent.click(merge());
+    });
+    expect(screen.getByRole("alert").textContent).toMatch(/not saved/i);
+    expect(screen.queryByText(detail)).toBeNull();
+    expect(pressed()).toHaveLength(2);
+    expect(merge().disabled).toBe(false);
+
+    await act(async () => {
+      fireEvent.click(toggle("Reject Zoe's answer"));
+    });
+    expect(screen.getByRole("alert").textContent).toMatch(/not saved/i);
+    expect(reviewMock).toHaveBeenCalledTimes(2);
+    expect(refresh).not.toHaveBeenCalled();
+    expect(applyView).not.toHaveBeenCalled();
+    expect(screen.getAllByText("Schooled!")).toHaveLength(4);
+    expect(nextPrompt().disabled).toBe(false);
+  });
+
+  it("clears the error when the next request starts", async () => {
+    reviewMock.mockResolvedValueOnce(fail("store_unavailable", "Store down"));
+    renderHost();
+    await act(async () => {
+      fireEvent.click(toggle("Reject Zoe's answer"));
+    });
+    expect(screen.getByRole("alert").textContent).toBe("Store down");
+
+    reviewMock.mockReturnValueOnce(new Promise(() => {}));
+    await act(async () => {
+      fireEvent.click(toggle("Reject Zoe's answer"));
+    });
+
+    expect(reviewMock).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("drops a selected group that leaves the view so Merge never sends it", async () => {
+    reviewMock.mockResolvedValue(ok(hostView()));
+    const { rerender } = renderHost();
+    fireEvent.click(toggle("Select taco"));
+    fireEvent.click(toggle("Select Mia's answer"));
+    expect(merge().disabled).toBe(false);
+
+    rerender(hostView(reviewEntries.filter((e) => e.name !== "Mia")));
+    expect(merge().disabled).toBe(true);
+    rerender(hostView());
+    expect(pressed().map((b) => b.getAttribute("aria-label"))).toEqual(["Select taco"]);
+
+    fireEvent.click(toggle("Select cake"));
+    await act(async () => {
+      fireEvent.click(merge());
+    });
+    expect(reviewMock).toHaveBeenCalledWith(ROOM_ID, hostSession, {
+      roundIndex: 1,
+      op: { type: "merge", groups: [0, 1] },
+    });
+  });
+
+  it("clears the selection on Escape pressed on the document, not only on the toggle", () => {
+    renderHost();
+    fireEvent.click(toggle("Select taco"));
+    fireEvent.click(toggle("Select cake"));
+    expect(pressed()).toHaveLength(2);
+
+    fireEvent.keyDown(document, { key: "a" });
+    expect(pressed()).toHaveLength(2);
+    fireEvent.keyDown(document, { key: "Escape" });
+
+    expect(pressed()).toHaveLength(0);
+    expect(merge().disabled).toBe(true);
+  });
+
+  it("removes the Escape listener when the controls unmount", () => {
+    const add = vi.spyOn(document, "addEventListener");
+    const remove = vi.spyOn(document, "removeEventListener");
+    const { unmount } = renderHost();
+    const handler = add.mock.calls.find(([type]) => type === "keydown")![1];
+
+    unmount();
+
+    expect(remove).toHaveBeenCalledWith("keydown", handler);
+    expect(() => fireEvent.keyDown(document, { key: "Escape" })).not.toThrow();
+    add.mockRestore();
+    remove.mockRestore();
+  });
+
+  it("resets the selection and the error when the round index changes", async () => {
+    reviewMock.mockResolvedValue(fail("store_unavailable", "Store down"));
+    const { rerender } = renderHost();
+    fireEvent.click(toggle("Select taco"));
+    await act(async () => {
+      fireEvent.click(toggle("Reject Zoe's answer"));
+    });
+    expect(pressed()).toHaveLength(1);
+    expect(screen.getByRole("alert")).toBeTruthy();
+
+    rerender(hostView(reviewEntries, 2));
+
+    expect(pressed()).toHaveLength(0);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("sends the round's index with the request", async () => {
+    reviewMock.mockResolvedValue(ok(hostView()));
+    renderHost(hostView(reviewEntries, 3));
+
+    await act(async () => {
+      fireEvent.click(toggle("Reject Zoe's answer"));
+    });
+
+    expect(reviewMock.mock.calls[0][2].roundIndex).toBe(3);
   });
 });
 
