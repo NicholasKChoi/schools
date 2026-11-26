@@ -235,14 +235,20 @@ describe("computeReveal", () => {
     });
 
     it("keeps accepted-answer text and keys out of the serialized reveal", () => {
+      const listed = prompt("Mac and Cheese", "Boston", "Chicago");
       const reveal = computeReveal({
         roundIndex: 0,
-        prompt: prompt("New York City", "Boston", "Chicago"),
+        prompt: listed,
         players: players("p1", "p2"),
-        answers: { p1: "NYC!", p2: "nyc" },
+        answers: { p1: "Macs & Cheeses!", p2: "mac and cheeses" },
       });
+      expect(answerKey("Macs & Cheeses!", buildAnswerIndex(listed))).toBe("a:0");
+      expect(reveal.entries.map((e) => [e.schooled, e.group])).toEqual([
+        [true, 0],
+        [true, 0],
+      ]);
       const json = JSON.stringify(reveal);
-      for (const leak of ["New York City", "Boston", "Chicago", "a:", "n:", "newyorkcity"]) {
+      for (const leak of ["Mac and Cheese", "mac and cheese\"", "macandchees", "Boston", "Chicago", "a:", "n:"]) {
         expect(json).not.toContain(leak);
       }
     });
