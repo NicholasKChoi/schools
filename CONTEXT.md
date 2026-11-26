@@ -34,7 +34,8 @@ Game contracts under `src/lib/game/` (shared client/server: no `server-only`, `n
 
 - `types.ts`: `GamePhase`, `Prompt`, `RoomDoc`, `PlayerRecord`, `Session`, `Viewer`, `RoomView`,
   `RoundView`, `RoundReveal`, `CreateRoomResponse` (`roomId`, `hostToken`), `JoinRoomResponse`
-  (`playerId`, `token`); `RoomDoc.removedPlayerIds` (optional).
+  (`playerId`, `token`); `RoomDoc.removedPlayerIds` (optional). `RoundReview` (host edits to one round's reveal); `RevealEntry.rejected`/`merged` (optional).
+- `review.ts` (server-only): `applyReview`, `nextReview`, `roundDrinks` (host review of a reveal, and drinks per round); `ReviewRequestSchema` is in `schemas.ts`.
 - `schemas.ts` (zod): `CreateRoomRequestSchema`, `JoinRoomRequestSchema`, `SubmitAnswerRequestSchema`,
   `AdvanceRequestSchema`, and `normalizeName`.
 - `errors.ts`: `ErrorCode` (includes `player_removed` 403, `player_not_found` 404), `ERROR_STATUS` (code to HTTP status), `ApiError`
@@ -59,6 +60,7 @@ Room store (`src/lib/store/types.ts`): `RoomStore`. Env keys, read in `src/lib/s
 |-------|-----|-------------------|
 | Next.js version-specific APIs | `node_modules/next/dist/docs/` (per AGENTS.md) | Next.js 16 conventions and breaking changes |
 | M1 game design | `projects/game-mvp/design/M1.md` (state dir) | room, round, reveal, store, and API design of M1 |
+| M2 game design | `projects/game-mvp/design/M2.md` (state dir) | host review, drinks, and host controls of M2 |
 
 ## Out of scope
 

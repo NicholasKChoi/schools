@@ -96,3 +96,19 @@ none
 - Underspecified: the On merge design amendment omitted step 4 of "Reviewed reveal", which still says the heading comes from the cluster's first member in join order.
 - Changed: On merge now lists step 4 (heading from the first non-rejected member in cluster order). Nothing else changed.
 - No branch exists yet; no work to keep.
+
+## Rework 1 - 2026-11-26 (review)
+
+Gate: review (tip 794d7e555c54a154881f1334267ad133ab15487f). No earlier gate had passed this branch. Full findings: reports/SCH-025-review-8.md. Production logic is correct; fixes are tests, the mutation record, and one doc comment. No criterion changed.
+
+### Findings
+1. `src/lib/game/review.test.ts:218-234`: no test tells the merged-cluster heading's cluster order (raw group number, then raw order) from plain raw order; breaking review.ts:37/80-86 to take `list[0]` passes all 39 tests.
+2. `review.test.ts:314` (`.code` `invalid_request`) and `:349` (`first` assertion) have no failing break in the mutation record.
+3. `src/lib/client/api.test.ts:261-282`: duplicates the shared `calls` table tests for `reviewRound`.
+4. `src/lib/game/types.ts:100-103`: `RevealEntry.phrase` doc is false for a reviewed reveal of a legacy raw reveal.
+
+### Required fixes
+- [x] Add a test in `review.test.ts`: answers a "Rome", b "Lima", c "lima", merge `[0,1]`, reject c, expected heading `"rome"`, with a guard asserting raw order is b, c, a. Record a failing break (heading from `list[0]`).
+- [x] Record a failing break for `review.test.ts:314`: `review.ts:111` `invalid` throws `GameError("stale_state", ...)`, so only the `.code` assertion fails. Record a failing break for `:349`: drop the sort of `[...union]` at review.ts:136. If either break does not fail as stated, add or fix the assertion so it does.
+- [x] In `api.test.ts`, add `reviewReq` next to `removeReq`, add a `calls` row `reviewRound (host)` (POST `/api/rooms/room1/review`, body `reviewReq`, session host), delete the two duplicated tests; keep the error-mapping and `network_error` tests. Re-record breaks A1 to A7 against the new row.
+- [x] Replace the `RevealEntry.phrase` doc comment body with exactly: "Picked on the server and only displayed by clients. Each schooled group (in a reviewed reveal, each schooled cluster) gets one from the schooled list, the no-answer entries share one, and the rejected entries share one from the rejected list. Absent on unschooled entries and on raw reveals stored before it existed; a reviewed reveal of such a raw reveal has it only on its schooled clusters and rejected entries."
