@@ -99,7 +99,7 @@ None: node v24 and npm are on the default PATH; `npm ci` installs everything.
 ### App UI
 
 Paths: `src/app/**`, `public/**`
-Design doc: none yet.
+Design doc: `projects/game-mvp/design/M1.md` (state dir).
 
 - Trace each new piece of game state (players, prompt, answers, scores) from where it is created to
   every component that renders it, and confirm which side (server or client) owns it.

@@ -6,10 +6,18 @@
 ## Component model
 
 - **Web app** (`src/app/**`): a single Next.js 16 App Router app (React 19, TypeScript, Tailwind CSS 4
-  via the Turbopack loader). Today it is still the Create Next App scaffold plus the shared game contracts (no routes or UI yet): one root layout
-  (`src/app/layout.tsx`) and one page (`src/app/page.tsx`). `next.config.ts` enables
-  `cacheComponents` and `partialPrefetching`. No API routes, server actions, data store, or
-  multiplayer/session layer exist yet.
+  via the Turbopack loader). `next.config.ts` enables `cacheComponents` and `partialPrefetching`.
+  - Pages: the home page (`src/app/page.tsx`, create-room form in `src/components/create-room-form.tsx`)
+    and the room page (`src/app/r/[roomId]/page.tsx`, rendered by `src/components/room/*`).
+  - HTTP API (route handlers, no server actions): `src/app/api/rooms/route.ts` (create) and
+    `src/app/api/rooms/[roomId]/{join,state,answer,advance}/route.ts`, sharing `src/app/api/rooms/http.ts`.
+  - Game service (`src/lib/game/service.ts`, server-only): `createRoom`, `joinRoom`, `getRoomView`,
+    `submitAnswer`, `advanceRoom`, over `GameDeps` (`store`, `now`).
+  - Room store (`src/lib/store/*`, server-only): the `RoomStore` seam (`types.ts`), with Upstash Redis
+    (`redis.ts`) and in-memory (`memory.ts`) implementations; `getRoomStore()` (`index.ts`) picks Redis
+    when the store env is set, memory otherwise, and throws `store_unavailable` in production without it.
+  - Client layer (`src/lib/client/*`): `api.ts` (HTTP calls), `session.ts` (session storage),
+    `use-room-state.ts` (polls room state every `POLL_INTERVAL_MS`).
 - **Static assets** (`public/**`).
 - **Hosting**: Vercel (`.vercel/project.json`, project `schools`). `main` deploys to production;
   every pushed branch gets a preview deployment.
@@ -33,13 +41,23 @@ Game contracts under `src/lib/game/` (shared client/server: no `server-only`, `n
   (`{ error: { code, message } }`), `GameError`, `errorResponse`.
 - `auth-header.ts`: `Authorization: Bearer <id>.<token>`, where `<id>` is `host` or a player id;
   `formatAuthHeader`, `parseAuthHeader`.
-- `limits.ts`: `MAX_PLAYERS`, `ROOM_TTL_SECONDS`, `TIMER_OPTIONS`, id patterns, and the other limits.
+- `limits.ts`: `MAX_PLAYERS`, `ROOM_TTL_SECONDS`, `TIMER_OPTIONS`, `POLL_INTERVAL_MS`, id patterns, and
+  the other limits.
+- `normalize.ts` and `match.ts`: answer normalization and reveal grouping (`computeReveal`).
+
+HTTP endpoints (`src/app/api/rooms/**`), authorized with the Bearer header above (host or player):
+`POST /api/rooms`, `POST /api/rooms/[roomId]/join`, `GET /api/rooms/[roomId]/state`,
+`POST /api/rooms/[roomId]/answer`, `POST /api/rooms/[roomId]/advance`.
+
+Room store (`src/lib/store/types.ts`): `RoomStore`. Env keys, read in `src/lib/store/index.ts`:
+`KV_REST_API_URL` and `KV_REST_API_TOKEN`, or `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`.
 
 ## Design docs
 
 | Topic | Doc | Authoritative for |
 |-------|-----|-------------------|
 | Next.js version-specific APIs | `node_modules/next/dist/docs/` (per AGENTS.md) | Next.js 16 conventions and breaking changes |
+| M1 game design | `projects/game-mvp/design/M1.md` (state dir) | room, round, reveal, store, and API design of M1 |
 
 ## Out of scope
 
