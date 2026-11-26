@@ -100,7 +100,8 @@ export type RevealEntry = {
    * Picked on the server and only displayed by clients. Each schooled group (in a reviewed reveal,
    * each schooled cluster) gets one from the schooled list, the no-answer entries share one, and the
    * rejected entries share one from the rejected list. Absent on unschooled entries and on raw
-   * reveals stored before it existed.
+   * reveals stored before it existed; a reviewed reveal of such a raw reveal has it only on its
+   * schooled clusters and rejected entries.
    */
   phrase?: string;
   /** True iff the host rejected this answer; then group is null, schooled is true, and answer keeps the display text. Absent otherwise. */

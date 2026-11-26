@@ -234,6 +234,13 @@ describe("applyReview", () => {
     });
   });
 
+  it("heads a merged cluster from its first non-rejected member in cluster order, not raw order", () => {
+    const raw = rawReveal([["a", "Rome"], ["b", "Lima"], ["c", "lima"]]);
+    expect(ids(raw)).toEqual(["b", "c", "a"]);
+    const out = applyReview(raw, review([[0, 1]], ["c"]), ROOM_ID);
+    for (const id of ["a", "b"]) expect(entry(out, id).heading).toBe("rome");
+  });
+
   it("phrases a cluster by room, round and cluster number", () => {
     expect(schooledPhrase(2)).not.toBe(schooledPhrase(3));
     expect(schooledPhrase(2)).not.toBe(schooledPhrase(2, OTHER_ROOM_ID));

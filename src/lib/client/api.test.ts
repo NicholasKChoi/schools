@@ -30,6 +30,10 @@ const advanceReq = {
   from: { phase: "lobby" as const, roundIndex: null },
 };
 const removeReq = { playerId: "pqrstuvwxyz2" };
+const reviewReq = {
+  roundIndex: 2,
+  op: { type: "merge" as const, groups: [0, 3] },
+};
 
 const fetchMock = vi.fn();
 
@@ -139,6 +143,14 @@ const calls: Call[] = [
     method: "POST",
     path: "/api/rooms/room1/remove",
     body: removeReq,
+    session: host,
+  },
+  {
+    name: "reviewRound (host)",
+    run: () => reviewRound("room1", host, reviewReq),
+    method: "POST",
+    path: "/api/rooms/room1/review",
+    body: reviewReq,
     session: host,
   },
   {
@@ -259,28 +271,6 @@ describe("network_error", () => {
 });
 
 describe("reviewRound", () => {
-  const reviewReq = {
-    roundIndex: 2,
-    op: { type: "merge" as const, groups: [0, 3] },
-  };
-
-  it("posts the request to the room's review path with the host's Bearer header", async () => {
-    await reviewRound("room1", host, reviewReq);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    const { url, init } = lastCall();
-    expect(url).toBe("/api/rooms/room1/review");
-    expect(init.method).toBe("POST");
-    expect(headerOf(init, "Authorization")).toBe(formatAuthHeader(host));
-    expect(headerOf(init, "Content-Type")).toBe("application/json");
-    expect(JSON.parse(init.body as string)).toEqual(reviewReq);
-  });
-
-  it("resolves the parsed view on success", async () => {
-    const view = { roomId: "room1", phase: "revealed" };
-    fetchMock.mockResolvedValue(jsonResponse(view));
-    expect(await reviewRound("room1", host, reviewReq)).toEqual({ ok: true, data: view });
-  });
-
   it("maps an error body to its code", async () => {
     const error = { code: "stale_state", message: "Moved on." };
     fetchMock.mockResolvedValue(jsonResponse({ error }, 409));
