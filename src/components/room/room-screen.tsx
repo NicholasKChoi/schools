@@ -9,8 +9,10 @@ import type { RoomView, Session } from "@/lib/game/types";
 import { HowToPlay } from "@/components/how-to-play";
 import { JoinForm } from "./join-form";
 import { LobbyView } from "./lobby-view";
+import { PlayerList } from "./player-list";
 import { RevealView } from "./reveal-view";
 import { RoundView } from "./round-view";
+import { SummaryView } from "./summary-view";
 
 type Gate =
   | { kind: "loading" }
@@ -132,14 +134,25 @@ function PhaseView(props: PhaseViewProps) {
     case "lobby":
       return <LobbyView {...props} />;
     case "answering":
-      return <RoundView {...props} />;
+      return (
+        <div className="flex flex-col gap-4">
+          <RoundView {...props} />
+          <PlayerList view={props.view} />
+        </div>
+      );
     case "revealed":
-      return <RevealView {...props} />;
+      return (
+        <div className="flex flex-col gap-4">
+          <RevealView {...props} />
+          <PlayerList view={props.view} />
+        </div>
+      );
     case "ended":
       return (
         <div className="flex flex-col gap-4">
           <h2 className="text-3xl font-bold">Game over</h2>
-          <RevealView {...props} />
+          <SummaryView view={props.view} />
+          {props.view.reveal !== null && <RevealView {...props} />}
           <Link href="/" className={linkClass}>
             Create a new room
           </Link>

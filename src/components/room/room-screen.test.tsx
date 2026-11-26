@@ -306,14 +306,50 @@ describe("RoomScreen phases", () => {
     expect(screen.queryByText("Game over")).toBeNull();
   });
 
-  it("maps ended to Game over, the last reveal, and a link home with no host controls", async () => {
+  it("maps ended to Game over, the summary, the last reveal, and a link home, in that order, with no host controls", async () => {
     setHook({ view: views.ended });
     await renderScreen();
-    expect(screen.getByRole("heading", { name: "Game over" })).toBeTruthy();
+    const heading = screen.getByRole("heading", { name: "Game over" });
+    const summary = screen.getByRole("list", { name: "Drinks per player" });
+    const reveal = screen.getByText("Schooled!");
+    const link = screen.getByRole("link", { name: /new room/i });
     expect(screen.getByText("Name an ended state")).toBeTruthy();
     expect(screen.getAllByText("Schooled!")).toHaveLength(1);
     expect(homeLink(/new room/i)).toBe("/");
     expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.queryByRole("list", { name: "Players" })).toBeNull();
+    const follows = (a: Node, b: Node) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING;
+    expect(follows(heading, summary)).toBeTruthy();
+    expect(follows(summary, reveal)).toBeTruthy();
+    expect(follows(reveal, link)).toBeTruthy();
+  });
+
+  it("shows the summary and the link, with no reveal, when ended has a null reveal", async () => {
+    setHook({ view: { ...views.ended, reveal: null } });
+    await renderScreen();
+    expect(screen.getByRole("list", { name: "Drinks per player" })).toBeTruthy();
+    expect(screen.queryByText("Schooled!")).toBeNull();
+    expect(screen.queryByText("Name an ended state")).toBeNull();
+    expect(homeLink(/new room/i)).toBe("/");
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it.each(["answering", "revealed"] as const)(
+    "shows one player list with drinks in %s",
+    async (phase) => {
+      const drinkers = players.map((p, i) => ({ ...p, drinks: i + 3 }));
+      setHook({ view: { ...views[phase], players: drinkers } });
+      await renderScreen();
+      const list = screen.getByRole("list", { name: "Players" });
+      expect(list.textContent).toBe("Ann3 drinksBob4 drinks");
+    },
+  );
+
+  it("shows no drink counts in the lobby", async () => {
+    setHook({ view: { ...views.lobby, players: players.map((p) => ({ ...p, drinks: 0 })) } });
+    await renderScreen();
+    expect(screen.getAllByRole("list", { name: "Players" })).toHaveLength(1);
+    expect(document.body.textContent).not.toContain("drinks");
   });
 });
 

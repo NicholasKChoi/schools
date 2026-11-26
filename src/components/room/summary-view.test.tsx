@@ -1,0 +1,93 @@
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
+import type { PlayerView } from "@/lib/game/types";
+import { makePlayers, makeRoomView } from "./room-view-fixture";
+import { SummaryView } from "./summary-view";
+
+afterEach(cleanup);
+
+const withDrinks = (names: string[], drinks: number[]): PlayerView[] =>
+  makePlayers(names).map((p, i) => ({ ...p, drinks: drinks[i] }));
+
+const endedView = (players: PlayerView[]) => makeRoomView({ players, phase: "ended" });
+const rows = () => screen.queryAllByRole("listitem");
+const rowTexts = () => rows().map((li) => li.textContent);
+const columnCount = (n: number) => {
+  const players = withDrinks(
+    Array.from({ length: n }, (_, i) => `P${i}`),
+    Array(n).fill(0),
+  );
+  const { container, unmount } = render(<SummaryView view={endedView(players)} />);
+  const count = getComputedStyle(container.querySelector("ul")!).columnCount;
+  unmount();
+  return count;
+};
+
+describe("SummaryView", () => {
+  it("sorts by drinks descending, with ties in the view's order", () => {
+    const players = withDrinks(["Ann", "Bob", "Cy", "Di", "Ed"], [1, 3, 1, 3, 0]);
+    render(<SummaryView view={endedView(players)} />);
+    expect(rowTexts()).toEqual([
+      "Bob3 drinks",
+      "Di3 drinks",
+      "Ann1 drink",
+      "Cy1 drink",
+      "Ed0 drinks",
+    ]);
+  });
+
+  it("does not mutate view.players", () => {
+    const players = withDrinks(["Ann", "Bob", "Cy"], [0, 2, 1]);
+    const before = players.map((p) => p.playerId);
+    render(<SummaryView view={endedView(players)} />);
+    expect(rows()[0].textContent).toContain("Bob");
+    expect(players.map((p) => p.playerId)).toEqual(before);
+  });
+
+  it("is one column at 15 players and two at 16", () => {
+    expect(columnCount(15)).toBe("1");
+    expect(columnCount(16)).toBe("2");
+  });
+
+  it("renders all 30 players", () => {
+    const names = Array.from({ length: 30 }, (_, i) => `P${i}`);
+    render(<SummaryView view={endedView(withDrinks(names, names.map((_, i) => i % 4)))} />);
+    expect(rows()).toHaveLength(30);
+  });
+
+  it("renders only the players the view gives", () => {
+    render(<SummaryView view={endedView(withDrinks(["Ann", "Cy"], [1, 2]))} />);
+    expect(screen.queryByText("Bob")).toBeNull();
+    expect(rows()).toHaveLength(2);
+  });
+
+  it("marks the viewer's own row", () => {
+    const players = withDrinks(["Ann", "Bob"], [1, 2]);
+    const viewer = { role: "player" as const, playerId: players[0].playerId, name: "Ann" };
+    render(<SummaryView view={{ ...endedView(players), viewer }} />);
+    expect(rowTexts()).toEqual(["Bob2 drinks", "Annyou1 drink"]);
+  });
+
+  it("shows PlayerView.drinks, not the schooled entries in the reveal", () => {
+    const [ann] = withDrinks(["Ann"], [7]);
+    const reveal = {
+      roundIndex: 0,
+      entries: [{ playerId: ann.playerId, name: "Ann", answer: "Ohio", group: 0, schooled: true }],
+    };
+    render(<SummaryView view={{ ...endedView([ann]), reveal }} />);
+    expect(rowTexts()).toEqual(["Ann7 drinks"]);
+  });
+
+  it("shows no player id, token, or password text", () => {
+    const players = withDrinks(["Ann"], [1]);
+    const view = {
+      ...endedView(players),
+      token: "token-secret-value",
+      password: "password-secret-value",
+    };
+    const { container } = render(<SummaryView view={view} />);
+    for (const hidden of [players[0].playerId, "token-secret-value", "password-secret-value"]) {
+      expect(container.textContent).not.toContain(hidden);
+    }
+  });
+});
