@@ -18,3 +18,4 @@ Statuses: `draft` → `spec_ready` → `ready` → `in_progress` → `needs_revi
 | SCH-029 | Skip prompt and end game early (server) | M2 | M2.4 | web-app | high | SCH-027 | | | | draft | | | tickets/SCH-029-skip-prompt-and-end-game-early-server.md |
 | SCH-030 | Drink tally UI and end summary | M2 | M2.3 | web-app | standard | SCH-027 | | | | draft | | | tickets/SCH-030-drink-tally-ui-and-end-summary.md |
 | SCH-031 | Rejoin proof: stored session resumes every phase | M2 | M2.5 | web-app | standard | SCH-027 | | | | draft | | | tickets/SCH-031-rejoin-proof-stored-session-resumes-every-phase.md |
+| SCH-032 | Host controls UI: skip, end, remove | M2 | M2.4 | | standard | SCH-026,SCH-029,SCH-030 | | | | draft | | | tickets/SCH-032-host-controls-ui-skip-end-remove.md |

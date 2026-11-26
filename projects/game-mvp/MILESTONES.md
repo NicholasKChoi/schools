@@ -55,11 +55,11 @@ rejected answer cost a drink.
 
 | id | criterion | kind | covered by | status |
 |----|-----------|------|------------|--------|
-| M2.1 | The reveal shows each schooled group as one section headed by its answer, with the players' names under it and a fun phrase for the group; no-answer players form their own section; unschooled answers show as before. | code | | open |
-| M2.2 | On the reveal, the host can merge two answer groups (the merged players are schooled) and reject an answer (it counts as no answer); every phone shows the result. | code | | open |
-| M2.3 | Each schooling adds to the player's drink tally, which lasts the whole game; the reveal shows the round's drinks, and the end screen shows every player's total as a summary that fits one phone screen for a screenshot. | code | | open |
-| M2.4 | The host can skip the current prompt, remove a player, and end the game early; every phone updates. | code | | open |
-| M2.5 | A player whose phone closed the tab or lost connection reopens the room link on the same phone and is back as the same player with their tally, also mid-round (the stored session already does this; tests prove it). | code | | open |
+| M2.1 | The reveal shows each schooled group as one section headed by its answer, with the players' names under it and a fun phrase for the group; no-answer players form their own section; unschooled answers show as before. | code | SCH-022, SCH-023 | open |
+| M2.2 | On the reveal, the host can merge two answer groups (the merged players are schooled) and reject an answer (it counts as no answer); every phone shows the result. | code | SCH-025, SCH-027, SCH-028 | open |
+| M2.3 | Each schooling adds to the player's drink tally, which lasts the whole game; the reveal shows the round's drinks, and the end screen shows every player's total as a summary that fits one phone screen for a screenshot. | code | SCH-025, SCH-027, SCH-030 | open |
+| M2.4 | The host can skip the current prompt, remove a player, and end the game early; every phone updates. | code | SCH-026, SCH-029, SCH-032 | open |
+| M2.5 | A player whose phone closed the tab or lost connection reopens the room link on the same phone and is back as the same player with their tally, also mid-round (the stored session already does this; tests prove it). | code | SCH-031 | open |
 | M2.6 | A game of at least 10 prompts with at least 5 phones is played on a Vercel preview deployment, with the host using merge, reject, and remove player at least once each. | evidence | | open |
 
 ### Delivery sequence
