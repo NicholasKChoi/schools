@@ -10,9 +10,9 @@
   - Pages: the home page (`src/app/page.tsx`, create-room form in `src/components/create-room-form.tsx`)
     and the room page (`src/app/r/[roomId]/page.tsx`, rendered by `src/components/room/*`).
   - HTTP API (route handlers, no server actions): `src/app/api/rooms/route.ts` (create) and
-    `src/app/api/rooms/[roomId]/{join,state,answer,advance}/route.ts`, sharing `src/app/api/rooms/http.ts`.
+    `src/app/api/rooms/[roomId]/{join,state,answer,advance,review}/route.ts`, sharing `src/app/api/rooms/http.ts`.
   - Game service (`src/lib/game/service.ts`, server-only): `createRoom`, `joinRoom`, `getRoomView`,
-    `submitAnswer`, `advanceRoom`, over `GameDeps` (`store`, `now`).
+    `submitAnswer`, `advanceRoom`, `reviewRound`, over `GameDeps` (`store`, `now`).
   - Room store (`src/lib/store/*`, server-only): the `RoomStore` seam (`types.ts`), with Upstash Redis
     (`redis.ts`) and in-memory (`memory.ts`) implementations; `getRoomStore()` (`index.ts`) picks Redis
     when the store env is set, memory otherwise, and throws `store_unavailable` in production without it.
@@ -34,7 +34,7 @@ Game contracts under `src/lib/game/` (shared client/server: no `server-only`, `n
 
 - `types.ts`: `GamePhase`, `Prompt`, `RoomDoc`, `PlayerRecord`, `Session`, `Viewer`, `RoomView`,
   `RoundView`, `RoundReveal`, `CreateRoomResponse` (`roomId`, `hostToken`), `JoinRoomResponse`
-  (`playerId`, `token`); `RoomDoc.removedPlayerIds` (optional). `RoundReview` (host edits to one round's reveal); `RevealEntry.rejected`/`merged` (optional).
+  (`playerId`, `token`); `RoomDoc.removedPlayerIds`, `RoomDoc.review`, `RoomDoc.drinks` (optional); `PlayerView.drinks` (required). `RoundReview` (host edits to one round's reveal); `RevealEntry.rejected`/`merged` (optional).
 - `review.ts` (server-only): `applyReview`, `nextReview`, `roundDrinks` (host review of a reveal, and drinks per round); `ReviewRequestSchema` is in `schemas.ts`.
 - `schemas.ts` (zod): `CreateRoomRequestSchema`, `JoinRoomRequestSchema`, `SubmitAnswerRequestSchema`,
   `AdvanceRequestSchema`, and `normalizeName`.
@@ -48,7 +48,7 @@ Game contracts under `src/lib/game/` (shared client/server: no `server-only`, `n
 
 HTTP endpoints (`src/app/api/rooms/**`), authorized with the Bearer header above (host or player):
 `POST /api/rooms`, `POST /api/rooms/[roomId]/join`, `GET /api/rooms/[roomId]/state`,
-`POST /api/rooms/[roomId]/answer`, `POST /api/rooms/[roomId]/advance`,
+`POST /api/rooms/[roomId]/answer`, `POST /api/rooms/[roomId]/advance`, `POST /api/rooms/[roomId]/review` (host review edits; `reviewRound`, `lockDrinks`),
 `POST /api/rooms/[roomId]/remove` (host removes a player; `removePlayer`, `RemovePlayerRequestSchema`).
 
 Room store (`src/lib/store/types.ts`): `RoomStore`. Env keys, read in `src/lib/store/index.ts`:

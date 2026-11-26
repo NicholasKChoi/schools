@@ -84,3 +84,40 @@ none
 - Underspecified: whether the controls wait for the server side (owner answer: ship them first, failing until SCH-027's route lands), what the host sees in that window, where Escape is heard, and the host-view tests in `reveal-view.test.tsx` that read whole-row text the new controls change; the Select and Merge criterion also read as requiring toggles on the no-answer and rejected sections.
 - Changed: Depends on stays SCH-025 only; `network_error` now shows a client not-saved text and keeps the selection, with a criterion for the pre-route failure; Escape is a `document` keydown listener; the whole-row-text tests are named as a rule; SCH-022 and SCH-023 are read at `origin/main` (integrated); Unverified assumptions names the missing route's 404.
 - No branch work exists yet.
+
+## Rework 1 - 2026-11-26 (review)
+
+Gate: review, REQUEST CHANGES at tip a1fa2374e0e4c045d24aed10259fcf24641150a2. Report: reports/SCH-028-review-6.md. All findings are in `review-controls.tsx` and `reveal-view.test.tsx`.
+
+### Findings
+
+- `review-controls.tsx:12-13,128-141`: a selected toggle looks the same as an unselected one (`aria-pressed` set, but no pressed style and the text is "Select" either way).
+- `reveal-view.test.tsx` review fixture: group numbers 0/1/2 equal each run's list position, so a client that sent the run index would pass the Merge, Split and drop tests.
+- `reveal-view.test.tsx` rejected-section fixture: no test fails if a rejected entry is grouped into a schooled section or unschooled row (changing `reveal-view.tsx:15` to `if (a.rejected && b.rejected) return true;` passes).
+- `reveal-view.test.tsx`: no failing break exists for the "keeps Next prompt enabled" test, the network_error test's still-shown-reveal and Next-prompt-enabled checks, and the player's Rejected-heading check in the gating test.
+- `reveal-view.test.tsx` Escape-unmount test: the `not.toThrow()` check cannot fail.
+- `reveal-view.test.tsx`: five tests repeat the same render-and-select-two-groups setup.
+
+### Required fixes
+
+- [x] Give a selected toggle a pressed style and "Selected" text (unselected stays "Select"); a test asserts the text.
+- [x] Change the review fixture's group numbers to values unequal to list positions (for example 3/5/8) so a client sending the run index fails the Merge, Split and drop tests.
+- [x] Add a rejected-section fixture where a rejected entry sits next to an entry with the same group, so grouping a rejected entry into a schooled section or unschooled row fails a test.
+- [x] Make each of the three unmutated assertions listed above fail under a break (run and record it), or delete the assertion.
+- [x] Delete the `not.toThrow()` check in the Escape-unmount test.
+- [x] Extract the repeated setup into a `renderWithTwoSelected` helper.
+
+## Rework 2 - 2026-11-26 (review)
+
+Gate: review, REQUEST CHANGES at tip 264c986b72c2a7369641bac91004a809d6a39b8d. Report: reports/SCH-028-review-8.md. Rework 1's six fixes all landed; the findings are test-record gaps in tests rework 1 added.
+
+### Findings
+
+- `reveal-view.test.tsx:228-230` (table "does not group a rejected entry into %s that has the same group"): line 230 (`not.toContain(neighbour.name)`) cannot fail under any single break; lines 228 and 229 have no recorded failing break.
+- `reveal-view.test.tsx:336`: the `textContent` "Select" check before the click has no failing break in the record (the recorded constant-"Select" break fails line 339 instead).
+
+### Required fixes
+
+- [x] Delete line 230 (or add rows where the rejected entry comes first so it can fail).
+- [x] Record a failing break for line 228 (swap the name `<span>` and the `<del>` at `reveal-view.tsx:51-52`) and for line 229 (drop the name text at `reveal-view.tsx:105` for the schooled row and `:119` for the unschooled row); delete any assertion no break fails.
+- [x] Record a failing break for the line 336 check (constant "Selected" at `review-controls.tsx:142`), or delete the check.

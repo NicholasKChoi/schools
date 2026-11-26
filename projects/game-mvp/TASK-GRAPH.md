@@ -13,8 +13,8 @@ Statuses: `draft` → `spec_ready` → `ready` → `in_progress` → `needs_revi
 | SCH-023 | Fun phrase per schooled group | M2 | M2.1 | web-app | standard | SCH-022 | | sch-023-fun-phrase-per-schooled-group | a18874f1fa5f57379c738f5630f0e17d80d24ed2 | integrated | 1 | 23 | tickets/SCH-023-fun-phrase-per-schooled-group.md |
 | SCH-026 | Remove player (server) | M2 | M2.4 | web-app | high | none | | sch-026-remove-player-server | 3bfccff | integrated | 1 | 24 | tickets/SCH-026-remove-player-server.md |
 | SCH-025 | Host review core: reviewed reveal and round drinks | M2 | M2.2,M2.3 | web-app | high | SCH-023 | | sch-025-host-review-core | d43409f3bfde46ed5ab93b32e6ce010c253a8711 | integrated | 1 | 25 | tickets/SCH-025-host-review-core-reviewed-reveal-and-round-drinks.md |
-| SCH-027 | Review and drinks in the service | M2 | M2.2 | web-app | high | SCH-025,SCH-026 | | | | ready | | | tickets/SCH-027-review-and-drinks-in-the-service.md |
-| SCH-028 | Reveal review controls and rejected section | M2 | M2.2 | web-app | standard | SCH-025 | | | | ready | | | tickets/SCH-028-reveal-review-controls-and-rejected-section.md |
+| SCH-027 | Review and drinks in the service | M2 | M2.2 | web-app | high | SCH-025,SCH-026 | | sch-027-review-and-drinks | 7c05760ff9bf8a0de6192023b52efd770a4e233b | integrated | | 26 | tickets/SCH-027-review-and-drinks-in-the-service.md |
+| SCH-028 | Reveal review controls and rejected section | M2 | M2.2 | web-app | standard | SCH-025 | | sch-028-reveal-review-controls | 5f80411be8347272abed198d840b75c282563caf | in_review | 2 | 27 | tickets/SCH-028-reveal-review-controls-and-rejected-section.md |
 | SCH-029 | Skip prompt and end game early (server) | M2 | M2.4 | web-app | high | SCH-027 | | | | spec_ready | | | tickets/SCH-029-skip-prompt-and-end-game-early-server.md |
 | SCH-030 | Drink tally UI and end summary | M2 | M2.3 | web-app | standard | SCH-027 | | | | spec_ready | | | tickets/SCH-030-drink-tally-ui-and-end-summary.md |
 | SCH-031 | Rejoin proof: stored session resumes every phase | M2 | M2.5 | web-app | standard | SCH-027 | | | | spec_ready | | | tickets/SCH-031-rejoin-proof-stored-session-resumes-every-phase.md |
