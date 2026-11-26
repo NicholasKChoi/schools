@@ -83,3 +83,9 @@ flowchart TD
 ## Open questions
 
 none
+
+## Re-spec 1 - 2026-11-26
+
+- Underspecified: the finalize-first ordering, the race with advance, the removed player's own answer, and two stale `types.ts` comments had no criterion or Scope line.
+- Changed: three new criteria (finalize-first, advance race in both orders, removed player's answer) tagged `(respec 1)`; `types.ts` comment updates in Scope; the stale-state criterion no longer quotes `SWAP_ATTEMPTS`; Scope notes the `revealed` view caveat and the Redis round-trip assumption.
+- Stands: the design, endpoint, schema, auth gate, and other criteria are unchanged.
