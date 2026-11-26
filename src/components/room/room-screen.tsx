@@ -152,7 +152,7 @@ function PhaseView(props: PhaseViewProps) {
         <div className="flex flex-col gap-4">
           <h2 className="text-3xl font-bold">Game over</h2>
           <SummaryView view={props.view} />
-          {props.view.reveal !== null && <RevealView {...props} />}
+          <RevealView {...props} />
           <Link href="/" className={linkClass}>
             Create a new room
           </Link>
