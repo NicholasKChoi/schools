@@ -10,12 +10,17 @@ type RevealViewProps = Pick<RoomStateHook, "applyView" | "refresh"> & {
   session: Session;
 };
 
-/** Splits entries into runs of neighbours that share a server-assigned group, keeping the server's order. */
+function sameRun(a: RevealEntry, b: RevealEntry): boolean {
+  if (a.answer === null || b.answer === null) return a.answer === b.answer;
+  return a.group === b.group;
+}
+
+/** Splits entries into runs of neighbours that share a server-assigned group, or that all have no answer, keeping the server's order. */
 function groupRuns(entries: RevealEntry[]): RevealEntry[][] {
   const runs: RevealEntry[][] = [];
   for (const entry of entries) {
     const last = runs.at(-1);
-    if (last && entry.group !== null && last[0].group === entry.group) last.push(entry);
+    if (last && sameRun(last[0], entry)) last.push(entry);
     else runs.push([entry]);
   }
   return runs;

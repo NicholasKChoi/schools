@@ -503,7 +503,7 @@ describe("getRoomView while answering", () => {
       expect(view.phase).toBe("revealed");
       expect(await storedDoc(r.env, r.roomId)).toEqual({ ...before, phase: "revealed", version: before.version + 1 });
       const bobEntry = view.reveal?.entries.find((e) => e.playerId === playerId(r.bob));
-      expect(bobEntry).toMatchObject({ answer: null, group: null, schooled: false });
+      expect(bobEntry).toMatchObject({ answer: null, group: null, schooled: true });
     },
   );
 });

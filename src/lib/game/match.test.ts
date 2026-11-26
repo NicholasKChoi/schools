@@ -95,7 +95,14 @@ describe("computeReveal", () => {
       ["Boston"],
       ["p1", "p2"],
       { p1: "Pizza" },
-      [["p1", "Pizza", 0, false], ["p2", null, null, false]],
+      [["p1", "Pizza", 0, false], ["p2", null, null, true]],
+    ],
+    [
+      "several players without answers",
+      ["Boston"],
+      ["p1", "p2", "p3", "p4"],
+      { p2: "Pizza" },
+      [["p2", "Pizza", 0, false], ["p1", null, null, true], ["p3", null, null, true], ["p4", null, null, true]],
     ],
     [
       "zero accepted answers",
@@ -134,7 +141,7 @@ describe("computeReveal", () => {
       ["lou", "Pizza", 2, true],
       ["eve", "pizza", 2, true],
       ["zoe", "Tacos", 1, false],
-      ["ada", null, null, false],
+      ["ada", null, null, true],
     ];
     expect(rows(computeReveal(input).entries)).toEqual(expected);
     expect(rows(computeReveal(input).entries)).toEqual(expected);

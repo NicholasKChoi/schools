@@ -13,15 +13,15 @@ const playerSession: Session = { role: "player", playerId: "aaaaaaaaaaaa", token
  * Server order: the schooled group first, then unschooled answers, then no answer. Regrouping by
  * displayed text would split "Taco"/"tacos" and join "Pizza"/"PIZZA".
  */
-const entries: RevealEntry[] = [
+const defaultEntries: RevealEntry[] = [
   { playerId: "zzzzzzzzzzzz", name: "Zoe", answer: "Taco", group: 0, schooled: true },
   { playerId: "aaaaaaaaaaaa", name: "Ann", answer: "tacos", group: 0, schooled: true },
   { playerId: "mmmmmmmmmmmm", name: "Mia", answer: "Pizza", group: 1, schooled: false },
   { playerId: "bbbbbbbbbbbb", name: "Bob", answer: "PIZZA", group: 2, schooled: false },
-  { playerId: "eeeeeeeeeeee", name: "Eve", answer: null, group: null, schooled: false },
+  { playerId: "eeeeeeeeeeee", name: "Eve", answer: null, group: null, schooled: true },
 ];
 
-function makeView(phase: GamePhase, viewer: RoomView["viewer"]): RoomView {
+function makeView(phase: GamePhase, viewer: RoomView["viewer"], entries: RevealEntry[] = defaultEntries): RoomView {
   return {
     roomId: ROOM_ID,
     serverNow: 1_700_000_000_000,
@@ -70,13 +70,42 @@ describe("RevealView entries", () => {
       { name: "Ann", answer: "tacos", schooled: true },
       { name: "Mia", answer: "Pizza", schooled: false },
       { name: "Bob", answer: "PIZZA", schooled: false },
-      { name: "Eve", answer: "no answer", schooled: false },
+      { name: "Eve", answer: "no answer", schooled: true },
     ]);
 
     const groups = Array.from(container.querySelectorAll("ol > li"), (group) =>
       Array.from(group.querySelectorAll("li"), (li) => li.children[0].textContent),
     );
     expect(groups).toEqual([["Zoe", "Ann"], ["Mia"], ["Bob"], ["Eve"]]);
+  });
+});
+
+describe("RevealView no-answer entries", () => {
+  const noAnswer = (playerId: string, name: string): RevealEntry => ({
+    playerId,
+    name,
+    answer: null,
+    group: null,
+    schooled: true,
+  });
+  const taco = { playerId: "tttttttttttt", name: "Tom", answer: "Taco", group: 0, schooled: false };
+
+  it("shows neighbouring no-answer entries as one group", () => {
+    const view = makeView("revealed", hostViewer, [taco, noAnswer("n1n1n1n1n1n1", "Nia"), noAnswer("n2n2n2n2n2n2", "Ned")]);
+    const { container } = renderReveal(view, hostSession);
+
+    const groups = Array.from(container.querySelectorAll("ol > li"), (group) =>
+      Array.from(group.querySelectorAll("li"), (li) => li.children[0].textContent),
+    );
+    expect(groups).toEqual([["Tom"], ["Nia", "Ned"]]);
+  });
+
+  it("marks a lone no-answer entry as schooled", () => {
+    const view = makeView("revealed", hostViewer, [taco, noAnswer("n1n1n1n1n1n1", "Nia")]);
+    const { container } = renderReveal(view, hostSession);
+
+    const rows = Array.from(container.querySelectorAll("li li"), (li) => li.textContent);
+    expect(rows[1]).toMatch(/no answer.*Schooled!/);
   });
 });
 
