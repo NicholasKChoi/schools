@@ -100,8 +100,8 @@ describe("RevealView phrases", () => {
   const phraseEntries = (): RevealEntry[] => [
     withPhrase(defaultEntries[0], "Phrase for the tacos"),
     withPhrase(defaultEntries[1], "Phrase for the tacos"),
-    withPhrase(defaultEntries[2], undefined),
-    withPhrase(defaultEntries[3], undefined),
+    withPhrase(defaultEntries[2], "Stray unschooled phrase"),
+    withPhrase(defaultEntries[3], "Stray unschooled phrase"),
     withPhrase(defaultEntries[4], "Phrase for the quiet ones"),
   ];
 
@@ -114,6 +114,7 @@ describe("RevealView phrases", () => {
     expect(within(none).getAllByText("Phrase for the quiet ones")).toHaveLength(1);
     expect(within(none).queryByText("Phrase for the tacos")).toBeNull();
     expect(screen.getAllByText(/^Phrase for/)).toHaveLength(2);
+    expect(screen.queryByText("Stray unschooled phrase")).toBeNull();
     expect(sectionNames(tacos)).toEqual(["Zoe", "Ann"]);
     const rows = Array.from(container.querySelectorAll("ol > li"), (li) => li.textContent);
     expect(rows.slice(1, 3)).toEqual(["MiaPizza", "BobPIZZA"]);
