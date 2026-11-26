@@ -66,4 +66,18 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q25
+next: Q26
+
+## Q25: Where do SCH-022 and SCH-023 (reveal sections, fun phrases) live: a milestone or standalone?
+kind: decision
+blocks: SCH-022 (Reveal groups as sections with answer heading), SCH-023 (Fun phrase per schooled group)
+options: A) Add as new M1 criterion M1.8 (reopens M1; retro waits): one milestone, fits Feature | B) Move both to M2 criteria: groups with the M2 scoring work, but delayed until M2 is planned | C) Keep standalone as Chore: no acceptance-test, review must accept the visible change (not recommended)
+recommendation: B: the reveal sections and phrases are M2-flavored polish and avoid reopening a closed M1
+priority: high
+thread: 1575313125161574434
+
+Review of SCH-022 (reveal groups as sections with a heading) found it is really a Feature: it changes what players see and existing test assertions. The standalone pipeline only takes Bug and Chore (no milestone), and ticket-lint rejects a Feature with milestone none. M1 has every criterion done. SCH-022 (code done on its branch, needs rework) and SCH-023 (fun phrase per schooled group, depends on it) wait on where this work lives.
+- Feature gets acceptance-test and a real review path; Chore skips acceptance-test.
+- Ticket agent already re-specced SCH-022 as Feature with M1 set; the graph row still says milestone none.
+
+### Answer
