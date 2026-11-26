@@ -70,7 +70,7 @@ export type ReviewRequest = z.infer<typeof ReviewRequestSchema>;
 export type ReviewOp = ReviewRequest["op"];
 
 export const RemovePlayerRequestSchema = z.object({
-  playerId: z.string().regex(PLAYER_ID_PATTERN),
+  playerId: PlayerIdSchema,
 });
 export type RemovePlayerRequest = z.infer<typeof RemovePlayerRequestSchema>;
 
