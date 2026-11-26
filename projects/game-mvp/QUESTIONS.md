@@ -66,4 +66,31 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q27
+next: Q29
+
+## Q27: In what order should merged and rejected answers be listed?
+kind: decision
+blocks: SCH-025 (Host review core: reviewed reveal and round drinks)
+options: A) Existing group order: simplest, no new data, update the design doc | B) Join order: matches the design doc, needs a join index per answer
+recommendation: A: least change; order is cosmetic
+thread: 1575597286493265993
+
+Only you can settle the ordering rule the host-review feature builds on; the work item waits on it.
+- When the host merges answers into one group or rejects an answer, the app must list the members in a stable order.
+- The design doc says join order, but the code today lists answers by match group, which is not join order.
+- Keeping raw group order is simplest; join order needs one extra field recorded per answer.
+
+### Answer
+
+## Q28: Should the host Merge/Reject buttons wait until the server side has merged?
+kind: decision
+blocks: SCH-028 (Reveal review controls and rejected section)
+options: A) Yes, merge the server side first: safe, slightly later | B) No, ship the buttons first: they fail until the server lands
+recommendation: A: avoids shipping broken buttons
+thread: 1575597289991438460
+
+Only you can say whether a half-working host screen may ever reach production; the reveal-controls work item waits on it.
+- The Merge, Reject and Undo buttons need a server route that is built in a different work item (review and drinks in the service).
+- Without that item merged first, those taps would fail in production.
+
+### Answer

@@ -9,13 +9,14 @@ Statuses: `draft` → `spec_ready` → `ready` → `in_progress` → `needs_revi
 | id | title | milestone | criteria | component | risk | dependsOn | relatesTo | branch | branchTip | status | reworkCount | pr | ticket |
 |----|-------|-----------|----------|-----------|------|-----------|-----------|--------|-----------|--------|-------------|----|--------|
 | SCH-021 | No answer counts as schooled | none | none | web-app | standard | none | | sch-021-no-answer-counts-as-schooled | 153df98d7e37a392b444cb722e8d2098a378ce0d | integrated | | 20 | tickets/SCH-021-no-answer-counts-as-schooled.md |
-| SCH-022 | Reveal groups as sections with answer heading | M2 | M2.1 | web-app | standard | SCH-021 | | sch-022-reveal-group-sections-with-answer-heading | 52ae3fe02a88ab8321e3af22955815ac2bf0635d | blocked | | | tickets/SCH-022-reveal-group-sections-with-answer-heading.md |
-| SCH-023 | Fun phrase per schooled group | M2 | M2.1 | web-app | standard | SCH-022 | | | | blocked | | | tickets/SCH-023-fun-phrase-per-schooled-group.md |
-| SCH-026 | Remove player (server) | M2 | M2.4 | web-app | high | none | | | | draft | | | tickets/SCH-026-remove-player-server.md |
-| SCH-025 | Host review core: reviewed reveal and round drinks | M2 | M2.2,M2.3 | web-app | high | SCH-023 | | | | draft | | | tickets/SCH-025-host-review-core-reviewed-reveal-and-round-drinks.md |
-| SCH-027 | Review and drinks in the service | M2 | M2.2 | web-app | high | SCH-025,SCH-026 | | | | draft | | | tickets/SCH-027-review-and-drinks-in-the-service.md |
-| SCH-028 | Reveal review controls and rejected section | M2 | M2.2 | web-app | standard | SCH-025 | | | | draft | | | tickets/SCH-028-reveal-review-controls-and-rejected-section.md |
-| SCH-029 | Skip prompt and end game early (server) | M2 | M2.4 | web-app | high | SCH-027 | | | | draft | | | tickets/SCH-029-skip-prompt-and-end-game-early-server.md |
-| SCH-030 | Drink tally UI and end summary | M2 | M2.3 | web-app | standard | SCH-027 | | | | draft | | | tickets/SCH-030-drink-tally-ui-and-end-summary.md |
-| SCH-031 | Rejoin proof: stored session resumes every phase | M2 | M2.5 | web-app | standard | SCH-027 | | | | draft | | | tickets/SCH-031-rejoin-proof-stored-session-resumes-every-phase.md |
-| SCH-032 | Host controls UI: skip, end, remove | M2 | M2.4 | | standard | SCH-026,SCH-029,SCH-030 | | | | draft | | | tickets/SCH-032-host-controls-ui-skip-end-remove.md |
+| SCH-022 | Reveal groups as sections with answer heading | M2 | M2.1 | web-app | standard | SCH-021 | | sch-022-reveal-group-sections-with-answer-heading | 52ae3fe02a88ab8321e3af22955815ac2bf0635d | spec_ready | | | tickets/SCH-022-reveal-group-sections-with-answer-heading.md |
+| SCH-023 | Fun phrase per schooled group | M2 | M2.1 | web-app | standard | SCH-022 | | | | spec_ready | | | tickets/SCH-023-fun-phrase-per-schooled-group.md |
+| SCH-026 | Remove player (server) | M2 | M2.4 | web-app | high | none | | | | needs_spec | | | tickets/SCH-026-remove-player-server.md |
+| SCH-025 | Host review core: reviewed reveal and round drinks | M2 | M2.2,M2.3 | web-app | high | SCH-023 | | | | needs_spec | | | tickets/SCH-025-host-review-core-reviewed-reveal-and-round-drinks.md |
+| SCH-027 | Review and drinks in the service | M2 | M2.2 | web-app | high | SCH-025,SCH-026 | | | | spec_ready | | | tickets/SCH-027-review-and-drinks-in-the-service.md |
+| SCH-028 | Reveal review controls and rejected section | M2 | M2.2 | web-app | standard | SCH-025 | | | | needs_spec | | | tickets/SCH-028-reveal-review-controls-and-rejected-section.md |
+| SCH-029 | Skip prompt and end game early (server) | M2 | M2.4 | web-app | high | SCH-027 | | | | spec_ready | | | tickets/SCH-029-skip-prompt-and-end-game-early-server.md |
+| SCH-030 | Drink tally UI and end summary | M2 | M2.3 | web-app | standard | SCH-027 | | | | spec_ready | | | tickets/SCH-030-drink-tally-ui-and-end-summary.md |
+| SCH-031 | Rejoin proof: stored session resumes every phase | M2 | M2.5 | web-app | standard | SCH-027 | | | | spec_ready | | | tickets/SCH-031-rejoin-proof-stored-session-resumes-every-phase.md |
+| SCH-032 | Host controls UI: skip, end, remove | M2 | M2.4 | web-app | standard | SCH-026,SCH-029,SCH-030 | | | | spec_ready | | | tickets/SCH-032-host-controls-ui-skip-end-remove.md |
+| SCH-033 | How to play explainer | none | none | web-app | low | none | | | | spec_ready | | | tickets/SCH-033-how-to-play-explainer.md |

@@ -21,7 +21,7 @@ Drinks are now computed and locked server-side and arrive in every view as `Play
 Names from SCH-027 (not integrated yet) are its end state: `PlayerView.drinks: number`; `RoomView.players` already excludes removed players (SCH-026); `RoomView.reveal` is the reviewed reveal and is null in `ended` when the last round was discarded (design contract, set by a later ticket; this ticket only has to render a null `reveal` in `ended`).
 
 - `src/components/room/player-list.tsx` (`PlayerList`): each row also shows that player's `drinks`, after the name, in every phase except `lobby` (in the lobby every count is 0 and the rows stay name-only). A player with 0 drinks shows 0 outside the lobby. Rows stay in the order the view gives. The row's first element stays the name, so tests that read it keep working. Wording ("drinks", "1 drink") is left to the implementer; singular and plural must both read correctly.
-- New `src/components/room/summary-view.tsx` (`SummaryView`, takes the `RoomView`): lists every player in `view.players` with their `drinks`, sorted by `drinks` descending, ties in the order the view gives (join order); it does not mutate `view.players`. One column up to 15 players and two columns above 15 (16 and more), so 30 players fit a 390x844 phone; the column count is set where a test can read it from computed style (for example an inline `columnCount` style, since jsdom has no Tailwind stylesheet). Rows are compact. No player id, token, or password text is rendered. Marks the viewer's own row like `PlayerList` does ("you") when the viewer is a player.
+- New `src/components/room/summary-view.tsx` (`SummaryView`, takes the `RoomView`): lists every player in `view.players` with their `drinks`, sorted by `drinks` descending, ties in the order the view gives (join order); it does not mutate `view.players`. One column up to 15 players and two columns above 15 (16 and more), so 30 players fit a 390x844 phone; the column count is set where a test can read it from computed style (for example an inline `columnCount` style, since jsdom has no Tailwind stylesheet). No player id, token, or password text is rendered. Marks the viewer's own row like `PlayerList` does ("you") when the viewer is a player.
 - `src/components/room/room-screen.tsx` `PhaseView`:
   - `answering` and `revealed`: render `PlayerList` below the phase view (`RoundView` / `RevealView`), so the tally is live on every phone. `lobby` keeps its own `PlayerList` and `PhaseView` does not add a second one.
   - `ended`: after the "Game over" heading render `SummaryView`, then `RevealView` only when `view.reveal` is non-null (a discarded last round has `reveal` null: the summary alone, no empty reveal block), then the "Create a new room" link. `PlayerList` is not rendered in `ended`.
@@ -44,11 +44,18 @@ Single-component change outside the core control loop; no diagram required.
 - [ ] `SummaryView` does not mutate `view.players` (a test compares the input array's order before and after render).
 - [ ] `SummaryView` is one column at 15 players and two columns at 16 players, read from computed style, and fails if the threshold moves by one in either direction; at 30 players every player is rendered.
 - [ ] The ended screen shows "Game over", the summary, the reviewed last reveal when `reveal` is non-null, and the link to create a new room, in that order, with no buttons; with `reveal` null in `ended` it shows the summary and the link and no reveal section and does not throw. (`room-screen.test.tsx`)
-- [ ] A player who was removed (absent from `view.players`) does not appear in the list or the summary; the components render only the players the view gives.
-- [ ] Neither component renders a player id, token, or password text, and no component compares or counts answers or schoolings (the numbers come from `PlayerView.drinks` only).
+- [ ] A player who was removed (absent from `view.players`) does not appear in the summary; `SummaryView` renders only the players the view gives. (respec 1)
+- [ ] Neither component renders a player id, token, or password text.
+- [ ] The displayed counts come from `PlayerView.drinks`, not from the reveal: a test renders `PlayerList` (in `answering` or `revealed`) and `SummaryView` (in an `ended` view) with a `drinks` value for a player that differs from the number of that player's `schooled` entries in `view.reveal`, and asserts the shown count equals `drinks`; it fails if either component derives the count from the reveal. (respec 1)
 - [ ] Pre-existing tests keep their assertions apart from the edits the Scope rule lists.
 - [ ] No INVARIANTS.md regressions
 
 ## Open questions
 
 none
+
+## Re-spec 1 - 2026-11-26
+
+- Underspecified: the criterion "no component compares or counts answers or schoolings" claimed absence of code that no test proves.
+- Changed: it is now a behavior criterion (shown count equals `PlayerView.drinks` even when it differs from the reveal's schooled count); the removed-player criterion is scoped to `SummaryView`; the untestable "Rows are compact" is dropped from Scope.
+- Existing branch work: none yet; Scope and the remaining criteria stand.
