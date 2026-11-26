@@ -49,7 +49,8 @@ Game contracts under `src/lib/game/` (shared client/server: no `server-only`, `n
 HTTP endpoints (`src/app/api/rooms/**`), authorized with the Bearer header above (host or player):
 `POST /api/rooms`, `POST /api/rooms/[roomId]/join`, `GET /api/rooms/[roomId]/state`,
 `POST /api/rooms/[roomId]/answer`, `POST /api/rooms/[roomId]/advance`, `POST /api/rooms/[roomId]/review` (host review edits; `reviewRound`, `lockDrinks`),
-`POST /api/rooms/[roomId]/remove` (host removes a player; `removePlayer`, `RemovePlayerRequestSchema`).
+`POST /api/rooms/[roomId]/remove` (host removes a player; `removePlayer`, `RemovePlayerRequestSchema`),
+`POST /api/rooms/[roomId]/skip` (`skipPrompt`, `SkipRequestSchema`) and `POST /api/rooms/[roomId]/end` (`endGameEarly`, `EndRequestSchema`); `RoundState.discarded` marks a skipped or ended round whose answers are never revealed.
 
 Room store (`src/lib/store/types.ts`): `RoomStore`. Env keys, read in `src/lib/store/index.ts`:
 `KV_REST_API_URL` and `KV_REST_API_TOKEN`, or `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`.

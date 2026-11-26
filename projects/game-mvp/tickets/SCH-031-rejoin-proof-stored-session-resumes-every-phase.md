@@ -50,3 +50,16 @@ Single-component change outside the core control loop; no diagram required.
 ## Open questions
 
 none
+
+## Rework 1 - 2026-11-26 (review)
+
+Findings (reports/SCH-031-review-4.md; tip 86102eac2d6b6366368f32b4d720c3e175983086). Tests are sound; the mutation record is incomplete:
+- service.test.ts:2269: drinks equality is shadowed by the version check on line 2268.
+- room-rejoin.test.tsx:122 shadowed by line 121; :131, :77, :85-86 have no recorded break.
+
+Required fixes:
+- [ ] Move the drinks check before the version check at service.test.ts:2269; record a break that locks drinks on a read in revealed (fails on drinks) and one that rewrites the doc with a bumped version in ended (fails on version).
+- [ ] Swap lines 121 and 122 in room-rejoin.test.tsx; re-run the loadSession break (fails on 122) and record a RoomGate break staying in loading with no stored session (fails on 121).
+- [ ] Record a break where RoomGate's active case also renders JoinForm (line 131).
+- [ ] Record a break where round-view.tsx:61-62 renders the answer form too (line 77).
+- [ ] Record breaks for lines 85-86: reveal-view.tsx:86 heading as <p> instead of <h3>, and UnschooledRow returning null.

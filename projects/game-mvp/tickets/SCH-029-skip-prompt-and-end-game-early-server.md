@@ -115,3 +115,17 @@ none
 - Underspecified: two doc comments that become untrue (`ViewInput.reveal`, the `RoomView` body comment), the source of the expected drinks in the end-from-revealed criterion, the room state after a lost swap following the close, and that the next prompt is not read on the last prompt.
 - Changed: Scope names both comments and the prompt-read rule; the drinks criterion states the rule; a recoverability criterion and a last-prompt case were added.
 - Branch work: none existed yet; nothing to preserve.
+
+## Rework 1 - 2026-11-26 (review)
+
+Findings (review report reports/SCH-029-review-6.md; branch tip a79a615b095562a9592ae17dc8e0df2a259a6563 failed review):
+- src/lib/game/service.test.ts:2531 (test): the guard re-check rows ("... gives stale_state and writes nothing more") assert nothing about the stored doc after the retry; break v12 (guard moved after the swap) passes them.
+- :2263 (test): test name claims "no review" but nothing asserts it.
+- :2394 (test): name claims "keeping review" but before.review is already null.
+- :2236 (test): expectDiscardedViews comment says "Ann having answered", false for two callers.
+
+Required fixes:
+- [x] At :2531 snapshot the stored doc inside the hook after `between` runs, assert it is unchanged after the op, for the skip and end "already on the next round" rows; confirm break v12 fails them and record it.
+- [x] Rename :2263 to "starts the next round in one swap with the non-removed players, the drinks kept, and no reveal".
+- [x] Rename :2394 to "closes the round, then ends with it discarded, keeping the drinks and storing no reveal".
+- [x] Fix the expectDiscardedViews comment at :2236 to be true for all four callers (see the review report for the replacement text).

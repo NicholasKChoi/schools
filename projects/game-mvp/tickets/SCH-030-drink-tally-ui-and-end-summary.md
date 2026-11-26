@@ -59,3 +59,22 @@ none
 - Underspecified: the criterion "no component compares or counts answers or schoolings" claimed absence of code that no test proves.
 - Changed: it is now a behavior criterion (shown count equals `PlayerView.drinks` even when it differs from the reveal's schooled count); the removed-player criterion is scoped to `SummaryView`; the untestable "Rows are compact" is dropped from Scope.
 - Existing branch work: none yet; Scope and the remaining criteria stand.
+
+## Rework 1 - 2026-11-26 (review)
+
+Findings (reports/SCH-030-review-6.md; tip 5f7e604547bf28daec4676ca77992a8359ae241d). Production code is fine; tests only:
+- summary-view.test.tsx:28-36: the tie-order test cannot catch a tie-break by name or player id (inputs already alphabetical, ids in the same order).
+- summary-view.test.tsx:58-62: queryByText("Bob") cannot fail since Bob is in no input.
+- room-screen.test.tsx:309-352 and summary-view.test.tsx:39-45, 81-92: added assertions with no failing break recorded.
+
+Required fixes:
+- [ ] Reverse the tie-order test input per the review report's exact rows so a by-name or by-id comparator fails.
+- [ ] Put Bob in view.reveal but not view.players, so a summary built from reveal entries fails.
+- [ ] Run and record a failing break for each unbroken assertion the review names (the three ended-screen order checks, the null-reveal test's no-reveal/link/no-button checks, the rows()[0] check in the no-mutation test, the no-id/token/password test); fix or drop any assertion no break can fail.
+
+## Rework 2 - 2026-11-26 (review, text)
+
+Findings (reports/SCH-030-review-8.md; tip ce04137e912862094afcea80884170ba7e728e75): summary-view.test.tsx:69 `expect(rows()).toHaveLength(2)` has no valid failing break on record. No code or test change needed. (text)
+
+Required fixes:
+- [ ] In the mutation scratch append `.slice(1)` to the sort at summary-view.tsx:10; run the test, confirm it fails on toHaveLength(2) (1 row instead of 2, queryByText("Bob") still passing); record it in the report; reset the scratch. Change no tracked file.
