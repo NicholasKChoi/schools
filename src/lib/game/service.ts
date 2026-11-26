@@ -24,6 +24,7 @@ import {
   buildRoomView,
   endGame,
   markRevealed,
+  removedIds,
   removeFromRoom,
   shouldCloseRound,
   startRound,
@@ -78,8 +79,6 @@ function parseRoomId(rawRoomId: string): string {
   if (!ROOM_ID_PATTERN.test(roomId)) throw roomNotFound();
   return roomId;
 }
-
-const removedIds = (doc: RoomDoc): string[] => doc.removedPlayerIds ?? [];
 
 async function loadRoom(deps: GameDeps, roomId: string): Promise<RoomDoc> {
   const doc = await deps.store.getRoom(roomId);
