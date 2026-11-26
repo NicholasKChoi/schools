@@ -46,6 +46,7 @@ an evening of a couple of hours.
 - 2026-11-21: A round waits for every player to answer, with a timer; a player who times out counts as no answer.
 - 2026-11-21: Rooms hold about 30 players and live 1 day.
 - 2026-11-24: No answer counts as schooled: every player who times out is marked schooled on the reveal, even when only one player has no answer.
+- 2026-11-26: AI may draft answer lists, never judge answers (M3). When a host creates a room, Claude Sonnet 5.5 (`claude-sonnet-5-5`, Anthropic API, server-side) drafts each prompt's accepted answers with aliases; the host edits them. Results are cached in Redis by normalized prompt text so a repeated prompt costs nothing. Matching and merge suggestions stay programmatic. Expected cost ~$0.02–0.03 per prompt, ~$0.25–0.45 per 15-prompt room before caching.
 
 ## Open questions
 
@@ -59,7 +60,7 @@ an evening of a couple of hours.
 - Accounts or sign-in.
 - Game history kept after a room expires.
 - A native app.
-- AI or LLM answer matching.
+- AI or LLM answer matching (AI drafting answer lists is in scope; see Decisions 2026-11-26).
 
 ## Notes
 

@@ -2,7 +2,7 @@
 
 - **Type**: Feature
 - **Component**: web-app
-- **Milestone**: M1
+- **Milestone**: M2
 - **Priority**: medium
 - **Risk**: standard
 - **Invariants**: No answer shown before the reveal; One server-side matching function; Room password gates the room; Prompts stay hidden until played
@@ -10,7 +10,7 @@
 - **LOC estimate**: 90 (readable-form function in `normalize.ts`; heading rule in `computeReveal` in `match.ts`; optional `heading` field and its comment on `RevealEntry` in `types.ts`; section markup in `reveal-view.tsx`). Stays one ticket: the readable form is about 25 lines on one shared module and has no other consumer.
 - **Depends on**: SCH-021
 - **On merge**: none
-- **Source**: BACKLOG.md item "Reveal: show each schooled group as one section..." (owner via session, 2026-11-24), a visible change to the reveal of M1.5 ("every phone reveals all answers at once and marks schooled players"); owner answers to board items Q23 (heading source) and Q24 (readable form)
+- **Source**: BACKLOG.md item "Reveal: show each schooled group as one section..." (owner via session, 2026-11-24), a visible change to the reveal of M1.5 ("every phone reveals all answers at once and marks schooled players"), carried by design/M2.md criterion M2.1 (readable reveal); owner answers to board items Q23 (heading source) and Q24 (readable form)
 
 ## Context
 
@@ -83,3 +83,8 @@ none
 - Underspecified: the ticket was typed Chore though it changes the visible reveal and pre-existing assertions; the leak criterion did not force a group that matches a listed entry; no criterion required a per-assertion mutation record; the `heading` doc comment rule omitted the empty-readable-form fallback.
 - Changed: Type Feature (Milestone M1, the reveal of M1.5) so acceptance-test runs; leak test setup and precondition, per-assertion break record, and the full doc comment facts added to Scope and criteria; reveals stored before the no-answer change named out of scope.
 - Branch work: 52ae3fe stands (normalize, match, types, reveal-view and the test edits); the rework replaces the leak test setup, fixes the `heading` doc comment, and adds or records breaks for the listed assertions.
+
+## Re-spec 5 - 2026-11-26
+- Underspecified: the header said Milestone M1; the work is now criterion M2.1 of the M2 design, which adds no contract change to this ticket (`readableAnswer`, `heading`, sections as specced).
+- Changed: Milestone M2 and the Source names M2.1; Scope and criteria are unchanged.
+- Branch work: 52ae3fe stands, with the Re-spec 4 rework items still to do.

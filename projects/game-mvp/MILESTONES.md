@@ -83,11 +83,19 @@ on M2's host merge.
 | id | criterion | kind | covered by | status |
 |----|-----------|------|------------|--------|
 | M3.1 | When two answers do not match exactly but are close (fuzzy match), the host sees a suggested merge on the reveal to confirm or ignore. | code | | open |
+| M3.2 | An accepted answer can list aliases that count as the same answer (e.g. `New York \| NYC \| NY`); answers matching any alias of one entry form one group. Today each list line is its own group (`src/lib/game/match.ts`). | code | | open |
+| M3.3 | While creating a room, the host can have Claude Sonnet 5.5 (`claude-sonnet-5-5`) draft each prompt's accepted answers with aliases, then edit them before starting. The call runs server-side only; the result for a normalized prompt text is cached in Redis and reused across rooms. | code | | open |
+| M3.4 | On the reveal, two answer groups that fall under the same accepted entry (including drafted aliases) appear as a suggested merge for the host to confirm through M2's merge. | code | | open |
+| M3.5 | `ANTHROPIC_API_KEY` is set as a server-only Vercel env var, and a monthly spend limit (e.g. $20) is set in the Anthropic Console. | ops | | open |
 
 ### Delivery sequence
 
-1. Fuzzy suggestions on the reveal, confirmed through M2's merge.
+1. Alias format in the accepted-answer list and the matcher.
+2. Claude-drafted answer lists at room creation, cached by prompt text.
+3. Fuzzy and alias-based merge suggestions on the reveal, confirmed through M2's merge.
 
 ### Safety and contracts
 
-- Matching stays programmatic, never AI (PROJECT.md Decisions).
+- Matching stays programmatic, never AI (PROJECT.md Decisions). Claude only drafts the lists the matcher reads.
+- Usage limits: one draft call per prompt (a host may regenerate a prompt once), at most 25 prompts a room, `max_tokens` ~4K per call, structured output so the result is always valid JSON. A failed or refused call leaves the list for the host to write; room creation never blocks on it.
+- The API key never reaches the client.
