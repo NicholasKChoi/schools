@@ -5,6 +5,7 @@ import {
   MAX_PROMPTS,
   NAME_MAX_LEN,
   PASSWORD_MAX_LEN,
+  PLAYER_ID_PATTERN,
   PROMPT_MAX_LEN,
   TIMER_OPTIONS,
 } from "./limits";
@@ -48,6 +49,11 @@ export const AdvanceRequestSchema = z.object({
   ]),
 });
 export type AdvanceRequest = z.infer<typeof AdvanceRequestSchema>;
+
+export const RemovePlayerRequestSchema = z.object({
+  playerId: z.string().regex(PLAYER_ID_PATTERN),
+});
+export type RemovePlayerRequest = z.infer<typeof RemovePlayerRequestSchema>;
 
 export function normalizeName(
   raw: string,

@@ -6,6 +6,7 @@ import {
   createRoom,
   fetchRoomState,
   joinRoom,
+  removePlayer,
   submitAnswer,
   type ApiResult,
 } from "./api";
@@ -27,6 +28,7 @@ const answerReq = { roundIndex: 0, text: "Paris" };
 const advanceReq = {
   from: { phase: "lobby" as const, roundIndex: null },
 };
+const removeReq = { playerId: "pqrstuvwxyz2" };
 
 const fetchMock = vi.fn();
 
@@ -131,6 +133,14 @@ const calls: Call[] = [
     session: player,
   },
   {
+    name: "removePlayer (host)",
+    run: () => removePlayer("room1", host, removeReq),
+    method: "POST",
+    path: "/api/rooms/room1/remove",
+    body: removeReq,
+    session: host,
+  },
+  {
     name: "joinRoom with a reserved character in the room id",
     run: () => joinRoom("a/b c", joinReq),
     method: "POST",
@@ -185,6 +195,18 @@ describe("responses", () => {
   ])("maps a %i ApiError body to its code and message", async (status, code, message) => {
     fetchMock.mockResolvedValue(jsonResponse({ error: { code, message } }, status));
     expect(await joinRoom("room1", joinReq)).toEqual({
+      ok: false,
+      status,
+      error: { code, message },
+    });
+  });
+
+  it.each([
+    [403, "player_removed", "You were removed."],
+    [404, "player_not_found", "No such player."],
+  ])("removePlayer maps a %i ApiError body to %s", async (status, code, message) => {
+    fetchMock.mockResolvedValue(jsonResponse({ error: { code, message } }, status));
+    expect(await removePlayer("room1", host, removeReq)).toEqual({
       ok: false,
       status,
       error: { code, message },

@@ -79,6 +79,24 @@ export function endGame(doc: RoomDoc): RoomDoc {
   return { ...doc, phase: "ended" };
 }
 
+export const removedIds = (doc: RoomDoc): string[] => doc.removedPlayerIds ?? [];
+
+/** In `answering` also drops the player from the round, so it can close once the rest answer. */
+export function removeFromRoom(doc: RoomDoc, playerId: string): RoomDoc {
+  const removedPlayerIds = [...removedIds(doc), playerId];
+  if (doc.phase !== "answering" || doc.round === null) {
+    return { ...doc, removedPlayerIds };
+  }
+  return {
+    ...doc,
+    removedPlayerIds,
+    round: {
+      ...doc.round,
+      playerIds: doc.round.playerIds.filter((id) => id !== playerId),
+    },
+  };
+}
+
 export function shouldCloseRound(
   doc: RoomDoc,
   answeredCount: number,
@@ -157,14 +175,14 @@ export function buildRoomView(input: ViewInput): RoomView {
   if (input.reveal !== null && !revealPhase) {
     throw new Error(`buildRoomView: reveal given in phase ${doc.phase}`);
   }
+  const removed = new Set(removedIds(doc));
   return {
     roomId: doc.roomId,
     serverNow: input.now,
     viewer: input.viewer,
-    players: inJoinOrder(input.players).map((p) => ({
-      playerId: p.playerId,
-      name: p.name,
-    })),
+    players: inJoinOrder(input.players)
+      .filter((p) => !removed.has(p.playerId))
+      .map((p) => ({ playerId: p.playerId, name: p.name })),
     promptCount: doc.promptCount,
     timerSeconds: doc.timerSeconds,
     phase: doc.phase,

@@ -11,6 +11,7 @@ import type { RoomStore } from "@/lib/store/types";
 import { POST as answerPOST } from "./[roomId]/answer/route";
 import { POST as advancePOST } from "./[roomId]/advance/route";
 import { POST as joinPOST } from "./[roomId]/join/route";
+import { POST as removePOST } from "./[roomId]/remove/route";
 import { GET as stateGET } from "./[roomId]/state/route";
 import { POST as createPOST } from "./route";
 
@@ -47,7 +48,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-type Route = "create" | "join" | "state" | "answer" | "advance";
+type Route = "create" | "join" | "state" | "answer" | "advance" | "remove";
 type SendOptions = { roomId?: string; body?: unknown; rawBody?: string; auth?: string };
 type Sent = { status: number; text: string; body: unknown };
 
@@ -56,6 +57,7 @@ const roomHandlers = {
   state: stateGET,
   answer: answerPOST,
   advance: advancePOST,
+  remove: removePOST,
 };
 
 async function send(route: Route, opts: SendOptions = {}): Promise<Sent> {
@@ -185,6 +187,9 @@ describe("body validation precedes auth and room lookup", () => {
     ["advance, not JSON", "advance", { rawBody: NOT_JSON }],
     ["advance, empty", "advance", { rawBody: "" }],
     ["advance, from answering", "advance", { body: { from: { phase: "answering", roundIndex: 0 } } }],
+    ["remove, not JSON", "remove", { rawBody: NOT_JSON }],
+    ["remove, empty", "remove", { rawBody: "" }],
+    ["remove, a malformed player id", "remove", { body: { playerId: "not-an-id" } }],
   ];
 
   it.each(rows)("%s gives 400 for an unknown room, an existing room, and no header", async (_name, route, bad) => {
@@ -257,8 +262,9 @@ describe("room id handling stays in the service", () => {
     join: { password: "pizza", name: "Cy" },
     answer: { roundIndex: 0, text: "Idaho" },
     advance: { from: { phase: "lobby", roundIndex: null } },
+    remove: { playerId: UNKNOWN_PLAYER_ID },
   };
-  const rows = (["join", "state", "answer", "advance"] as const).flatMap((route) =>
+  const rows = (["join", "state", "answer", "advance", "remove"] as const).flatMap((route) =>
     [
       ["an id that fails the pattern", "bad-id!"],
       ["a well-formed id with no room", UNKNOWN_ROOM_ID],
@@ -336,6 +342,7 @@ describe("failure paths", () => {
     ["state", undefined, undefined],
     ["answer", { roundIndex: 0, text: "Idaho" }, { roundIndex: -1, text: "Idaho" }],
     ["advance", { from: { phase: "lobby", roundIndex: null } }, { from: { phase: "ended" } }],
+    ["remove", { playerId: UNKNOWN_PLAYER_ID }, { playerId: 42 }],
   ];
   const host = bearer({ role: "host", token: "tok" });
 
@@ -374,6 +381,86 @@ describe("failure paths", () => {
     expectError(res, "internal");
     expect(res.text).not.toContain("secret-host");
     expect(errorSpy).toHaveBeenCalled();
+  });
+});
+
+describe("the remove endpoint", () => {
+  type Started = Awaited<ReturnType<typeof startedRoom>>;
+  const removeAs = (r: Started, auth: string, playerId: string) =>
+    send("remove", { roomId: r.roomId, auth, body: { playerId } });
+
+  async function endedRoom(): Promise<Started> {
+    const r = await startedRoom();
+    for (const p of [r.ann, r.ben]) {
+      await send("answer", { roomId: r.roomId, auth: p.auth, body: { roundIndex: 0, text: p.playerId } });
+    }
+    const second = view(await send("advance", { roomId: r.roomId, auth: r.host, body: { from: { phase: "revealed", roundIndex: 0 } } }));
+    clock.now = (second.round?.deadline ?? 0) + ROUND_GRACE_MS;
+    const ended = await send("advance", { roomId: r.roomId, auth: r.host, body: { from: { phase: "revealed", roundIndex: 1 } } });
+    expect(view(ended).phase).toBe("ended");
+    return r;
+  }
+
+  it("returns 200 with a view without the removed player", async () => {
+    const r = await startedRoom();
+    const v = view(await removeAs(r, r.host, r.ann.playerId));
+    expect(v.players.map((p) => p.playerId)).toEqual([r.ben.playerId]);
+  });
+
+  it.each<[string, ErrorCode, () => Promise<Sent>]>([
+    [
+      "a removed player's token",
+      "player_removed",
+      async () => {
+        const r = await startedRoom();
+        expect((await removeAs(r, r.host, r.ann.playerId)).status).toBe(200);
+        return removeAs(r, r.ann.auth, r.ben.playerId);
+      },
+    ],
+    [
+      "a removed player's state read",
+      "player_removed",
+      async () => {
+        const r = await startedRoom();
+        expect((await removeAs(r, r.host, r.ann.playerId)).status).toBe(200);
+        return send("state", { roomId: r.roomId, auth: r.ann.auth });
+      },
+    ],
+    [
+      "an id not in the room",
+      "player_not_found",
+      async () => {
+        const r = await startedRoom();
+        return removeAs(r, r.host, UNKNOWN_PLAYER_ID);
+      },
+    ],
+    [
+      "an ended game",
+      "game_ended",
+      async () => {
+        const r = await endedRoom();
+        return removeAs(r, r.host, r.ann.playerId);
+      },
+    ],
+    [
+      "a store that loses every swap",
+      "stale_state",
+      async () => {
+        const r = await startedRoom();
+        vi.spyOn(store, "swapRoom").mockResolvedValue(false);
+        return removeAs(r, r.host, r.ann.playerId);
+      },
+    ],
+    [
+      "a player's token",
+      "not_host",
+      async () => {
+        const r = await startedRoom();
+        return removeAs(r, r.ann.auth, r.ben.playerId);
+      },
+    ],
+  ])("%s gives %s", async (_name, code, run) => {
+    expectError(await run(), code);
   });
 });
 

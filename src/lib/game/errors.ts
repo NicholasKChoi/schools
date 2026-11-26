@@ -15,6 +15,8 @@ export type ErrorCode =
   | "not_in_round"
   | "stale_state"
   | "not_enough_players"
+  | "player_removed"
+  | "player_not_found"
   | "store_unavailable"
   | "internal";
 
@@ -33,6 +35,8 @@ export const ERROR_STATUS: Record<ErrorCode, number> = {
   not_in_round: 409,
   stale_state: 409,
   not_enough_players: 409,
+  player_removed: 403,
+  player_not_found: 404,
   store_unavailable: 503,
   internal: 500,
 };
