@@ -4,6 +4,7 @@ import { ROUND_GRACE_MS } from "./limits";
 import {
   buildRoomView,
   endGame,
+  lockDrinks,
   markRevealed,
   removeFromRoom,
   shouldCloseRound,
@@ -85,6 +86,7 @@ describe("startRound", () => {
     expect(next).toEqual({
       ...before,
       phase: "answering",
+      review: null,
       round: {
         index: 0,
         prompt: "Name a colour",
@@ -115,6 +117,21 @@ describe("startRound", () => {
       deadline: 150_000,
       playerIds: ["pa", "pb", "pc"],
     });
+  });
+
+  it("clears the previous round's review and keeps the locked drinks", () => {
+    const before = doc({
+      phase: "revealed",
+      promptCount: 3,
+      round: round({ index: 0 }),
+      review: { roundIndex: 0, merges: [[0, 1]], rejected: ["pa"] },
+      drinks: { pa: 2, pb: 1 },
+    });
+
+    const next = startRound(before, [ann, bob], prompt, 1, 0);
+
+    expect(next.review).toBeNull();
+    expect(next.drinks).toEqual({ pa: 2, pb: 1 });
   });
 
   it("puts round players in join order, then playerId, whatever the input order", () => {
@@ -157,6 +174,50 @@ describe("markRevealed and endGame", () => {
     ["endGame from ended", endGame, doc({ phase: "ended", promptCount: 2, round: round({ index: 1 }) })],
   ])("%s throws", (_name, transition, from) => {
     expect(() => transition(from)).toThrow(Error);
+  });
+});
+
+describe("lockDrinks", () => {
+  // Round 1: Ann and Bob schooled together, Cy gave no answer, Dee was rejected, Eve stood alone.
+  const roundOne: RoundReveal = {
+    roundIndex: 1,
+    entries: [
+      { playerId: "pa", name: "Ann", answer: "kiwi", group: 0, schooled: true },
+      { playerId: "pb", name: "Bob", answer: "Kiwi", group: 0, schooled: true },
+      { playerId: "pe", name: "Eve", answer: "fig", group: 2, schooled: false },
+      { playerId: "pc", name: "Cy", answer: null, group: null, schooled: true },
+      { playerId: "pd", name: "Dee", answer: "plum", group: null, schooled: true, rejected: true },
+    ],
+  };
+  const revealedDoc = (over: Partial<RoomDoc> = {}) => doc({ phase: "revealed", ...over });
+
+  it.each<[string, RoomDoc, Record<string, number>]>([
+    [
+      "adds one drink per schooled entry, no-answer and rejected included, on top of locked drinks",
+      revealedDoc({ drinks: { pa: 2, pe: 3, pz: 4 } }),
+      { pa: 3, pb: 1, pc: 1, pd: 1, pe: 3, pz: 4 },
+    ],
+    ["starts from none when the drinks field is absent", revealedDoc(), { pa: 1, pb: 1, pc: 1, pd: 1 }],
+    [
+      "skips every removed player",
+      revealedDoc({ removedPlayerIds: ["pb", "pd"], drinks: { pa: 1 } }),
+      { pa: 2, pc: 1 },
+    ],
+  ])("%s", (_name, before, drinks) => {
+    const input = structuredClone(before);
+
+    const next = lockDrinks(input, roundOne);
+
+    expect(next).toEqual({ ...before, drinks });
+    expect(input).toEqual(before);
+  });
+
+  it.each<[string, RoomDoc, RoundReveal]>([
+    ["answering", doc({ phase: "answering" }), roundOne],
+    ["ended", doc({ phase: "ended" }), roundOne],
+    ["a reveal for another round", revealedDoc(), { ...roundOne, roundIndex: 0 }],
+  ])("throws for %s", (_name, from, given) => {
+    expect(() => lockDrinks(from, given)).toThrow(/^lockDrinks:/);
   });
 });
 
@@ -252,15 +313,19 @@ describe("buildRoomView visibility", () => {
     "startedAt",
   ];
 
+  // The fixture reveal schools Cy and Ann, which only a revealed view adds as drinks.
+  const playersIn = (phase: GamePhase) => {
+    const drinks = phase === "revealed" ? 1 : 0;
+    return [
+      { playerId: "pa", name: "Ann", drinks },
+      { playerId: "pb", name: "Bob", drinks: 0 },
+      { playerId: "pc", name: "Cy", drinks },
+      { playerId: "pd", name: "Dee", drinks: 0 },
+    ];
+  };
   const baseView = {
     roomId: "abcdefghjk",
     serverNow: 123_456,
-    players: [
-      { playerId: "pa", name: "Ann" },
-      { playerId: "pb", name: "Bob" },
-      { playerId: "pc", name: "Cy" },
-      { playerId: "pd", name: "Dee" },
-    ],
     promptCount: 2,
     timerSeconds: 60,
   };
@@ -289,7 +354,7 @@ describe("buildRoomView visibility", () => {
     for (const secret of secrets) {
       expect(serialized).not.toContain(secret);
     }
-    expect(view).toEqual({ ...baseView, viewer, phase, ...expected });
+    expect(view).toEqual({ ...baseView, players: playersIn(phase), viewer, phase, ...expected });
   });
 });
 
@@ -339,13 +404,13 @@ describe("buildRoomView per phase", () => {
     expect(view.round?.myAnswer).toBe(expected);
   });
 
-  it("lists players by join order, then playerId, with only playerId and name", () => {
+  it("lists players by join order, then playerId, with only playerId, name, and drinks", () => {
     const view = buildRoomView(viewInput());
     expect(view.players).toEqual([
-      { playerId: "pa", name: "Ann" },
-      { playerId: "pb", name: "Bob" },
-      { playerId: "pc", name: "Cy" },
-      { playerId: "pd", name: "Dee" },
+      { playerId: "pa", name: "Ann", drinks: 0 },
+      { playerId: "pb", name: "Bob", drinks: 0 },
+      { playerId: "pc", name: "Cy", drinks: 0 },
+      { playerId: "pd", name: "Dee", drinks: 0 },
     ]);
   });
 
@@ -353,10 +418,44 @@ describe("buildRoomView per phase", () => {
     const input = phaseInput("revealed", hostViewer);
     const view = buildRoomView({ ...input, doc: { ...input.doc, removedPlayerIds: ["pd", "pb"] } });
     expect(view.players).toEqual([
-      { playerId: "pa", name: "Ann" },
-      { playerId: "pc", name: "Cy" },
+      { playerId: "pa", name: "Ann", drinks: 1 },
+      { playerId: "pc", name: "Cy", drinks: 1 },
     ]);
     expect(view.round?.playerIds).toEqual(["pa", "pb", "pc"]);
+  });
+
+  const lockedDrinks = { pa: 2, pb: 5 };
+  it.each<[string, ViewInput, number[]]>([
+    ["the lobby shows locked drinks", viewInput({ doc: { ...lobbyDoc, drinks: lockedDrinks }, answering: null }), [2, 5, 0, 0]],
+    ["answering shows locked drinks", viewInput({ doc: doc({ drinks: lockedDrinks }) }), [2, 5, 0, 0]],
+    [
+      "revealed adds this round's schooled entries to the locked drinks",
+      viewInput({ doc: doc({ phase: "revealed", drinks: lockedDrinks }), answering: null, reveal }),
+      [3, 5, 1, 0],
+    ],
+    [
+      "ended shows locked drinks only, since the last advance locked the round",
+      viewInput({ doc: doc({ phase: "ended", drinks: lockedDrinks }), answering: null, reveal }),
+      [2, 5, 0, 0],
+    ],
+    ["an absent drinks field reads as 0 for every player", viewInput({ doc: doc({ phase: "ended" }), answering: null, reveal }), [0, 0, 0, 0]],
+  ])("drinks: %s", (_name, input, drinks) => {
+    const view = buildRoomView(input);
+    expect(view.players.map((p) => [p.playerId, p.drinks])).toEqual(
+      ["pa", "pb", "pc", "pd"].map((id, i) => [id, drinks[i]]),
+    );
+  });
+
+  it("passes the reveal through as given, without applying the doc's review again", () => {
+    const review = { roundIndex: 1, merges: [], rejected: ["pa"] };
+    const given = structuredClone(reveal);
+
+    const view = buildRoomView(
+      viewInput({ doc: doc({ phase: "revealed", review }), answering: null, reveal: given }),
+    );
+
+    expect(view.reveal).toEqual(reveal);
+    expect(view.players.find((p) => p.playerId === "pc")?.drinks).toBe(1);
   });
 
   it("stamps serverNow from the input clock", () => {

@@ -12,6 +12,7 @@ import { POST as answerPOST } from "./[roomId]/answer/route";
 import { POST as advancePOST } from "./[roomId]/advance/route";
 import { POST as joinPOST } from "./[roomId]/join/route";
 import { POST as removePOST } from "./[roomId]/remove/route";
+import { POST as reviewPOST } from "./[roomId]/review/route";
 import { GET as stateGET } from "./[roomId]/state/route";
 import { POST as createPOST } from "./route";
 
@@ -48,7 +49,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-type Route = "create" | "join" | "state" | "answer" | "advance" | "remove";
+type Route = "create" | "join" | "state" | "answer" | "advance" | "remove" | "review";
 type SendOptions = { roomId?: string; body?: unknown; rawBody?: string; auth?: string };
 type Sent = { status: number; text: string; body: unknown };
 
@@ -58,7 +59,9 @@ const roomHandlers = {
   answer: answerPOST,
   advance: advancePOST,
   remove: removePOST,
+  review: reviewPOST,
 };
+const REVIEW_BODY = { roundIndex: 0, op: { type: "reject", playerId: UNKNOWN_PLAYER_ID } };
 
 async function send(route: Route, opts: SendOptions = {}): Promise<Sent> {
   const { roomId = UNKNOWN_ROOM_ID, body, rawBody, auth } = opts;
@@ -190,6 +193,9 @@ describe("body validation precedes auth and room lookup", () => {
     ["remove, not JSON", "remove", { rawBody: NOT_JSON }],
     ["remove, empty", "remove", { rawBody: "" }],
     ["remove, a malformed player id", "remove", { body: { playerId: "not-an-id" } }],
+    ["review, not JSON", "review", { rawBody: NOT_JSON }],
+    ["review, empty", "review", { rawBody: "" }],
+    ["review, a merge of one group", "review", { body: { roundIndex: 0, op: { type: "merge", groups: [0] } } }],
   ];
 
   it.each(rows)("%s gives 400 for an unknown room, an existing room, and no header", async (_name, route, bad) => {
@@ -220,8 +226,9 @@ describe("the password gate at the HTTP level", () => {
     ["state", undefined],
     ["answer", { roundIndex: 0, text: "Idaho" }],
     ["advance", { from: { phase: "lobby", roundIndex: null } }],
+    ["review", REVIEW_BODY],
   ];
-  type Room = Awaited<ReturnType<typeof newRoom>> & { ann: Awaited<ReturnType<typeof join>> };
+  type Room =Awaited<ReturnType<typeof newRoom>> & { ann: Awaited<ReturnType<typeof join>> };
   const credentials: [string, (r: Room) => string | undefined][] = [
     ["no header", () => undefined],
     ["Bearer abc", () => "Bearer abc"],
@@ -263,8 +270,9 @@ describe("room id handling stays in the service", () => {
     answer: { roundIndex: 0, text: "Idaho" },
     advance: { from: { phase: "lobby", roundIndex: null } },
     remove: { playerId: UNKNOWN_PLAYER_ID },
+    review: REVIEW_BODY,
   };
-  const rows = (["join", "state", "answer", "advance", "remove"] as const).flatMap((route) =>
+  const rows = (["join", "state", "answer", "advance", "remove", "review"] as const).flatMap((route) =>
     [
       ["an id that fails the pattern", "bad-id!"],
       ["a well-formed id with no room", UNKNOWN_ROOM_ID],
@@ -343,6 +351,7 @@ describe("failure paths", () => {
     ["answer", { roundIndex: 0, text: "Idaho" }, { roundIndex: -1, text: "Idaho" }],
     ["advance", { from: { phase: "lobby", roundIndex: null } }, { from: { phase: "ended" } }],
     ["remove", { playerId: UNKNOWN_PLAYER_ID }, { playerId: 42 }],
+    ["review", REVIEW_BODY, { roundIndex: 0, op: { type: "undo" } }],
   ];
   const host = bearer({ role: "host", token: "tok" });
 
@@ -461,6 +470,36 @@ describe("the remove endpoint", () => {
     ],
   ])("%s gives %s", async (_name, code, run) => {
     expectError(await run(), code);
+  });
+});
+
+describe("the review endpoint", () => {
+  type Started = Awaited<ReturnType<typeof startedRoom>>;
+  const reviewAs = (r: Started, auth: string, body: unknown) => send("review", { roomId: r.roomId, auth, body });
+
+  /** Ann and Ben give the same answer, which reveals round 0 with one schooled group. */
+  async function revealedRoom(): Promise<Started> {
+    const r = await startedRoom();
+    await send("answer", { roomId: r.roomId, auth: r.ann.auth, body: { roundIndex: 0, text: "Pizza" } });
+    const res = await send("answer", { roomId: r.roomId, auth: r.ben.auth, body: { roundIndex: 0, text: "pizza" } });
+    expect(view(res).phase).toBe("revealed");
+    return r;
+  }
+
+  it("returns 200 with the host's view showing the edit", async () => {
+    const r = await revealedRoom();
+    const v = view(await reviewAs(r, r.host, { roundIndex: 0, op: { type: "reject", playerId: r.ann.playerId } }));
+    expect(v.reveal?.entries.find((e) => e.playerId === r.ann.playerId)).toMatchObject({ rejected: true });
+  });
+
+  it.each<[string, ErrorCode, (r: Started) => Promise<Sent>]>([
+    ["a player's token", "not_host", (r) => reviewAs(r, r.ann.auth, { roundIndex: 0, op: { type: "reject", playerId: r.ann.playerId } })],
+    ["a stale round index", "stale_state", (r) => reviewAs(r, r.host, { roundIndex: 1, op: { type: "reject", playerId: r.ann.playerId } })],
+    ["a group that is no raw group", "invalid_request", (r) => reviewAs(r, r.host, { roundIndex: 0, op: { type: "split", group: 7 } })],
+    ["a player not in the reveal", "invalid_request", (r) => reviewAs(r, r.host, REVIEW_BODY)],
+  ])("%s gives %s", async (_name, code, run) => {
+    const r = await revealedRoom();
+    expectError(await run(r), code);
   });
 });
 

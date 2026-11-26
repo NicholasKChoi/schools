@@ -20,9 +20,11 @@ import {
 } from "./limits";
 import { computeReveal } from "./match";
 import { normalizeAnswer } from "./normalize";
+import { applyReview, nextReview } from "./review";
 import {
   buildRoomView,
   endGame,
+  lockDrinks,
   markRevealed,
   removedIds,
   removeFromRoom,
@@ -36,6 +38,7 @@ import {
   type CreateRoomRequest,
   type JoinRoomRequest,
   type RemovePlayerRequest,
+  type ReviewRequest,
   type SubmitAnswerRequest,
 } from "./schemas";
 import type {
@@ -61,7 +64,7 @@ type AuthedRoom = {
   viewer: Viewer;
 };
 
-/** Swap attempts per finalize step, advance, or removal before giving up. */
+/** Swap attempts per finalize step, advance, review edit, or removal before giving up. */
 const SWAP_ATTEMPTS = 3;
 
 const roomNotFound = () =>
@@ -207,32 +210,44 @@ async function answeringInput(
   };
 }
 
-async function revealInput(
+/** The stored raw reveal of the doc's round; a missing one is `internal`. */
+async function rawReveal(
   deps: GameDeps,
-  { roomId, doc }: AuthedRoom,
-): Promise<ViewInput["reveal"]> {
-  const round = doc.round;
-  if ((doc.phase !== "revealed" && doc.phase !== "ended") || round === null) {
-    return null;
-  }
-  const reveal = await deps.store.getReveal(roomId, round.index);
+  roomId: string,
+  doc: RoomDoc,
+): Promise<RoundReveal> {
+  const index = doc.round?.index;
+  const reveal =
+    index === undefined ? null : await deps.store.getReveal(roomId, index);
   if (reveal === null) {
     throw new GameError(
       "internal",
-      `Room ${roomId} is ${doc.phase} but has no reveal for round ${round.index}.`,
+      `Room ${roomId} is ${doc.phase} but has no reveal for round ${index}.`,
     );
   }
   return reveal;
 }
 
-/** `knownReveal`, when given, is the stored reveal of `room.doc`'s round, so it is not read again. */
+async function revealInput(
+  deps: GameDeps,
+  { roomId, doc }: AuthedRoom,
+): Promise<RoundReveal | null> {
+  if ((doc.phase !== "revealed" && doc.phase !== "ended") || doc.round === null) {
+    return null;
+  }
+  return rawReveal(deps, roomId, doc);
+}
+
+/** `knownReveal`, when given, is the stored raw reveal of `room.doc`'s round, so it is not read again. */
 async function buildView(
   deps: GameDeps,
   room: AuthedRoom,
   knownReveal: RoundReveal | null = null,
 ): Promise<RoomView> {
   const answering = await answeringInput(deps, room);
-  const reveal = knownReveal ?? (await revealInput(deps, room));
+  const raw = knownReveal ?? (await revealInput(deps, room));
+  const reveal =
+    raw === null ? null : applyReview(raw, room.doc.review ?? null, room.roomId);
   return buildRoomView({
     doc: room.doc,
     players: room.players,
@@ -382,15 +397,21 @@ function matchesFrom(from: AdvanceRequest["from"], doc: RoomDoc): boolean {
   );
 }
 
-/** The doc after the host's advance from `doc`, which is in `lobby` or `revealed`. */
+/**
+ * The doc after the host's advance from `doc`, which is in `lobby` or `revealed`. Leaving `revealed`
+ * locks the round's reviewed drinks in the same doc, before `startRound` clears the review.
+ */
 async function advancedDoc(
   deps: GameDeps,
   roomId: string,
   doc: RoomDoc,
   players: PlayerRecord[],
 ): Promise<RoomDoc> {
-  if (doc.phase === "revealed" && doc.round?.index === doc.promptCount - 1) {
-    return endGame(doc);
+  let from = doc;
+  if (doc.phase === "revealed") {
+    const raw = await rawReveal(deps, roomId, doc);
+    from = lockDrinks(doc, applyReview(raw, doc.review ?? null, roomId));
+    if (doc.round?.index === doc.promptCount - 1) return endGame(from);
   }
   const removed = removedIds(doc);
   const active = players.filter((p) => !removed.includes(p.playerId));
@@ -402,7 +423,7 @@ async function advancedDoc(
   }
   const index = doc.round === null ? 0 : doc.round.index + 1;
   const prompt = await loadPrompt(deps, roomId, index);
-  return startRound(doc, active, prompt, index, deps.now());
+  return startRound(from, active, prompt, index, deps.now());
 }
 
 export async function advanceRoom(
@@ -424,6 +445,43 @@ export async function advanceRoom(
     const swapped = { ...next, version: doc.version + 1 };
     if (await deps.store.swapRoom(roomId, doc.version, swapped)) {
       return buildView(deps, { ...room, doc: swapped, players });
+    }
+    doc = await loadRoom(deps, roomId);
+  }
+  throw staleState();
+}
+
+/**
+ * Applies one host edit to the review of the revealed round. An edit that changes nothing returns the
+ * host's view without a swap; a lost swap re-applies the edit to the fresh review.
+ */
+export async function reviewRound(
+  deps: GameDeps,
+  rawRoomId: string,
+  auth: AuthInput,
+  req: ReviewRequest,
+): Promise<RoomView> {
+  const room = await authenticate(deps, rawRoomId, auth);
+  if (room.viewer.role !== "host") {
+    throw new GameError("not_host", "Only the host can review the answers.");
+  }
+  const { roomId } = room;
+  let doc = (await finalizeRound(deps, roomId, room.doc)).doc;
+  for (let attempt = 0; attempt < SWAP_ATTEMPTS; attempt++) {
+    if (doc.phase !== "revealed" || doc.round?.index !== req.roundIndex) {
+      throw staleState();
+    }
+    const raw = await rawReveal(deps, roomId, doc);
+    const current = doc.review ?? null;
+    const review = nextReview(raw, current, req.op);
+    const empty = review.merges.length === 0 && review.rejected.length === 0;
+    // nextReview returns its starting review itself on a no-op: `current`, or a fresh empty one.
+    const unchanged =
+      review === current || (empty && current?.roundIndex !== raw.roundIndex);
+    if (unchanged) return buildView(deps, { ...room, doc }, raw);
+    const swapped = { ...doc, review, version: doc.version + 1 };
+    if (await deps.store.swapRoom(roomId, doc.version, swapped)) {
+      return buildView(deps, { ...room, doc: swapped }, raw);
     }
     doc = await loadRoom(deps, roomId);
   }
