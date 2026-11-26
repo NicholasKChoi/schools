@@ -1,4 +1,5 @@
 import { CreateRoomForm } from "@/components/create-room-form";
+import { HowToPlay } from "@/components/how-to-play";
 
 export default function Home() {
   return (
@@ -10,6 +11,7 @@ export default function Home() {
           phone; you are not a player.
         </p>
       </header>
+      <HowToPlay />
       <CreateRoomForm />
     </main>
   );

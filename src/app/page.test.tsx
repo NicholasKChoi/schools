@@ -20,3 +20,11 @@ it("home page renders the create-room form and no starter content", () => {
   expect(screen.queryAllByRole("link")).toEqual([]);
   expect(screen.queryAllByRole("img")).toEqual([]);
 });
+
+it("home page shows a collapsed How to play control that opens to the rules", () => {
+  render(<Home />);
+  const details = screen.getByText("How to play").closest("details");
+  expect(details).not.toBeNull();
+  expect(details?.hasAttribute("open")).toBe(false);
+  expect(details?.textContent).toMatch(/same prompt/i);
+});
