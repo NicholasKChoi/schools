@@ -118,8 +118,8 @@ describe("RoomScreen with a stored session", () => {
     fetchMock.mockResolvedValue({ ok: true, data: makeRoomView(overrides) });
 
     await renderScreen();
-    expect(passwordField()).not.toBeNull();
     expect(fetchMock).not.toHaveBeenCalled();
+    expect(passwordField()).not.toBeNull();
     cleanup();
 
     saveSession(ROOM_ID, session);

@@ -2746,7 +2746,7 @@ describe("a fresh request with the same session", () => {
     }
 
     const after = await storedDoc(r.env, r.roomId);
-    expect(after.version).toBe(before.version);
     expect(after.drinks).toEqual(before.drinks);
+    expect(after.version).toBe(before.version);
   });
 });
