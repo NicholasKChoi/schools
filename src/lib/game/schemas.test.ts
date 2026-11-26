@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   ANSWER_MAX_LEN,
   MAX_ACCEPTED_PER_PROMPT,
+  MAX_PLAYERS,
   MAX_PROMPTS,
   NAME_MAX_LEN,
   PASSWORD_MAX_LEN,
@@ -14,6 +15,7 @@ import {
   CreateRoomRequestSchema,
   JoinRoomRequestSchema,
   RemovePlayerRequestSchema,
+  ReviewRequestSchema,
   SubmitAnswerRequestSchema,
   normalizeName,
 } from "./schemas";
@@ -147,6 +149,30 @@ describe("RemovePlayerRequestSchema", () => {
     ["no player id", {}, false],
   ])("%s", (_name, input, accepted) => {
     expect(RemovePlayerRequestSchema.safeParse(input).success).toBe(accepted);
+  });
+});
+
+describe("ReviewRequestSchema", () => {
+  const groups = (n: number) => Array.from({ length: n }, (_, i) => i);
+  const req = (op: unknown, roundIndex: unknown = 0) => ({ roundIndex, op });
+  it.each<[string, unknown, boolean]>([
+    ["merge of two groups", req({ type: "merge", groups: [0, 3] }), true],
+    ["merge at the player limit", req({ type: "merge", groups: groups(MAX_PLAYERS) }), true],
+    ["split", req({ type: "split", group: 2 }), true],
+    ["reject", req({ type: "reject", playerId: "abcdefghjkmn" }), true],
+    ["unreject", req({ type: "unreject", playerId: "abcdefghjkmn" }), true],
+    ["no round index", { op: { type: "split", group: 0 } }, false],
+    ["a negative round index", req({ type: "split", group: 0 }, -1), false],
+    ["a fractional round index", req({ type: "split", group: 0 }, 0.5), false],
+    ["merge of one group", req({ type: "merge", groups: [1] }), false],
+    ["merge one past the player limit", req({ type: "merge", groups: groups(MAX_PLAYERS + 1) }), false],
+    ["a negative group", req({ type: "split", group: -1 }), false],
+    ["a fractional group", req({ type: "merge", groups: [0, 1.5] }), false],
+    ["an unknown op type", req({ type: "rename", group: 0 }), false],
+    ["a player id outside the pattern", req({ type: "reject", playerId: "ABCDEFGHJKMN" }), false],
+    ["an unreject player id outside the pattern", req({ type: "unreject", playerId: "abc" }), false],
+  ])("%s", (_name, input, accepted) => {
+    expect(ReviewRequestSchema.safeParse(input).success).toBe(accepted);
   });
 });
 

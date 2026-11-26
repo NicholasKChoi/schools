@@ -7,6 +7,7 @@ import {
   fetchRoomState,
   joinRoom,
   removePlayer,
+  reviewRound,
   submitAnswer,
   type ApiResult,
 } from "./api";
@@ -29,6 +30,10 @@ const advanceReq = {
   from: { phase: "lobby" as const, roundIndex: null },
 };
 const removeReq = { playerId: "pqrstuvwxyz2" };
+const reviewReq = {
+  roundIndex: 2,
+  op: { type: "merge" as const, groups: [0, 3] },
+};
 
 const fetchMock = vi.fn();
 
@@ -138,6 +143,14 @@ const calls: Call[] = [
     method: "POST",
     path: "/api/rooms/room1/remove",
     body: removeReq,
+    session: host,
+  },
+  {
+    name: "reviewRound (host)",
+    run: () => reviewRound("room1", host, reviewReq),
+    method: "POST",
+    path: "/api/rooms/room1/review",
+    body: reviewReq,
     session: host,
   },
   {
@@ -254,5 +267,22 @@ describe("network_error", () => {
     expect(result.status).toBe(0);
     expect(result.error.code).toBe("network_error");
     expect(result.error.message).not.toBe("");
+  });
+});
+
+describe("reviewRound", () => {
+  it("maps an error body to its code", async () => {
+    const error = { code: "stale_state", message: "Moved on." };
+    fetchMock.mockResolvedValue(jsonResponse({ error }, 409));
+    expect(await reviewRound("room1", host, reviewReq)).toEqual({ ok: false, status: 409, error });
+  });
+
+  it("resolves network_error when fetch rejects", async () => {
+    fetchMock.mockRejectedValue(new TypeError("Failed to fetch"));
+    expect(await reviewRound("room1", host, reviewReq)).toEqual({
+      ok: false,
+      status: 0,
+      error: { code: "network_error", message: "Failed to fetch" },
+    });
   });
 });

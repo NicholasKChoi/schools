@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   ANSWER_MAX_LEN,
   MAX_ACCEPTED_PER_PROMPT,
+  MAX_PLAYERS,
   MAX_PROMPTS,
   NAME_MAX_LEN,
   PASSWORD_MAX_LEN,
@@ -50,8 +51,26 @@ export const AdvanceRequestSchema = z.object({
 });
 export type AdvanceRequest = z.infer<typeof AdvanceRequestSchema>;
 
+const GroupNo = z.number().int().min(0);
+const PlayerIdSchema = z.string().regex(PLAYER_ID_PATTERN);
+
+export const ReviewRequestSchema = z.object({
+  roundIndex: z.number().int().min(0),
+  op: z.discriminatedUnion("type", [
+    z.object({
+      type: z.literal("merge"),
+      groups: z.array(GroupNo).min(2).max(MAX_PLAYERS),
+    }),
+    z.object({ type: z.literal("split"), group: GroupNo }),
+    z.object({ type: z.literal("reject"), playerId: PlayerIdSchema }),
+    z.object({ type: z.literal("unreject"), playerId: PlayerIdSchema }),
+  ]),
+});
+export type ReviewRequest = z.infer<typeof ReviewRequestSchema>;
+export type ReviewOp = ReviewRequest["op"];
+
 export const RemovePlayerRequestSchema = z.object({
-  playerId: z.string().regex(PLAYER_ID_PATTERN),
+  playerId: PlayerIdSchema,
 });
 export type RemovePlayerRequest = z.infer<typeof RemovePlayerRequestSchema>;
 
