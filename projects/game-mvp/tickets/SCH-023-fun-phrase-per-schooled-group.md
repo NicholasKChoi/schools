@@ -1,6 +1,6 @@
 # SCH-023: Give each schooled group on the reveal a fun phrase picked from a fixed list
 
-- **Type**: Chore
+- **Type**: Feature
 - **Component**: web-app
 - **Milestone**: M2
 - **Priority**: medium
@@ -10,7 +10,7 @@
 - **LOC estimate**: 60 (new server-only phrase module with the list and a seeded pick; called from `computeReveal` in `match.ts`, with the room id passed from `storeReveal` in `service.ts`; optional field on `RevealEntry` in `types.ts`; one line in the section markup of `reveal-view.tsx`; the list itself is data)
 - **Depends on**: SCH-022
 - **On merge**: none
-- **Source**: BACKLOG.md chore "Reveal: give each schooled group a fun phrase..." (owner via session, 2026-11-24); design/M2.md `phrases.ts` contract, criterion M2.1
+- **Source**: BACKLOG.md item "Reveal: give each schooled group a fun phrase..." (owner via session, 2026-11-24); design/M2.md `phrases.ts` contract, criterion M2.1
 
 ## Context
 
@@ -18,13 +18,13 @@ The owner wants each schooled group on the reveal to carry a light-hearted phras
 
 ## Scope
 
-End state of SCH-022 (not yet integrated), per the owner's answers Q23 and Q24 (2026-11-25): `computeReveal` in `src/lib/game/match.ts` computes, for every answered schooled group, a heading from the normalizer's readable form (spaces kept, plurals untouched, case, punctuation and whitespace tidied), which is shared by the group's members; matching still uses the strict normalized key. The heading is never the first player's typed text and never the host's accepted-answer list text, and no accepted-answer text from the host's list reaches players. SCH-022 sends that heading in the reveal contract in `src/lib/game/types.ts`. `RevealView` in `src/components/room/reveal-view.tsx` renders each schooled run (an answered group of 2+, or the run of no-answer entries, which SCH-021 makes schooled and `groupRuns` puts in one run) as one section: the heading emphasized at the top (the no-answer run's heading is client text saying the players gave no answer), then only the names, with the schooled marker once. This ticket does not read or depend on where SCH-022 places the heading field; the phrase has its own field, below.
+The base already has the reveal sections (SCH-022 is integrated), per the owner's answers Q23 and Q24 (2026-11-25): `computeReveal` in `src/lib/game/match.ts` computes, for every answered schooled group, a heading from the normalizer's readable form (spaces kept, plurals untouched, case, punctuation and whitespace tidied), which is shared by the group's members; matching still uses the strict normalized key. The heading is never the host's accepted-answer list text, and no accepted-answer text from the host's list reaches players. The heading travels as the optional `RevealEntry.heading` in `src/lib/game/types.ts`. `RevealView` in `src/components/room/reveal-view.tsx` renders each schooled run (an answered group of 2+, or the run of no-answer entries, which SCH-021 makes schooled and `groupRuns` puts in one run) as one section: the heading emphasized at the top (the no-answer run's heading is client text saying the players gave no answer), then only the names, with the schooled marker once. The phrase does not read the heading; it has its own field, below. This ticket adds a phrase the owner sees on the reveal, so it is a Feature and goes through acceptance-test.
 
 - New module under `src/lib/game/` (next to `match.ts`): the hand-written list of phrases (plain strings, more than one) and a pure function that picks one deterministically from a seed built from (room id, round index, group), where the group is the group number for an answered group and a fixed no-answer marker for the no-answer run. The module's exports are fixed by `design/M2.md`: `phraseSeed(roomId, roundIndex, group | "none" | "rejected")` (group is a group number, `"none"` the no-answer run, `"rejected"` the host-rejected run that a later ticket adds), `pickPhrase(seed, list)` (the list is an argument, so one pick serves every list), `SCHOOLED_PHRASES` (used for answered schooled groups and the no-answer run), and `REJECTED_PHRASES` (used by a later ticket for rejected entries; this ticket defines it, so the module has one defining ticket and one list test, and no code here reads it). A test reads the seed string directly. The seed is unambiguous: distinct triples never produce the same seed string (bare concatenation is not enough; the `"none"` and `"rejected"` markers never equal each other or any group number's form). Each list avoids any string containing `K2`, `Lhotse`, or `a:0` (the existing leak test in `match.test.ts` searches the reveal for them). The pick hashes the seed and takes it modulo the list length; no `Math.random`, no clock. It is the one place that decides the phrase. The module's first statement is `import "server-only"` (like `match.ts` and `normalize.ts`), and it is not added to the shared-file list in `eslint.config.mjs`.
 - `src/lib/game/server-only-boundary.test.ts`: add the new module to `MATCHING_MODULES`, so the marker check and the no-client-importer check cover it. Keep the list's name and the `describe` titles true for every member (rename to a server-only wording if "matching" no longer fits).
 - `src/lib/game/types.ts`, `RevealEntry`: add an optional `phrase` string. Every entry of a schooled run carries the same value (each member of an answered schooled group, and each no-answer entry); an unschooled answered entry has no `phrase`. Optional in the type because reveals already stored for open rooms lack it. State in a comment that it is picked on the server once per group and that clients only display it.
 - `src/lib/game/match.ts`, `computeReveal`: set `phrase` on every entry of every schooled group as above. `RevealInput` gains the room id; `storeReveal` in `src/lib/game/service.ts` is the production caller and passes its `roomId`. The phrase is a presentation extra: it is a fixed string from the list, never built from the heading, an answer, or a player name; matching, group numbers, `schooled`, headings, and entry order are unchanged.
-- `src/components/room/reveal-view.tsx`: show the run's phrase (read from the run's entries, which all carry the same value) once inside its section, visibly secondary to the heading (for example under it). The client never picks, hashes, or randomizes a phrase and never imports the phrase module; it renders the server's string as given. A section whose entries lack `phrase` (stored reveal) renders as it does after SCH-022, without throwing and without a placeholder. An unschooled entry's row shows no phrase.
+- `src/components/room/reveal-view.tsx`: show the run's phrase (read from the run's entries, which all carry the same value) once inside its section, visibly secondary to the heading (for example under it). The client never picks, hashes, or randomizes a phrase and never imports the phrase module; it renders the server's string as given. A section whose entries lack `phrase` (stored reveal) renders as it does at the base, without throwing and without a placeholder. An unschooled entry's row shows no phrase.
 - Existing tests: a test that pins the changed output gets the new expected value; any other test keeps its assertions. Found by search, as examples: `src/lib/game/match.test.ts` (every `computeReveal` call needs the room id; the "returns the round index and only RevealEntry fields" test pins whole entries with `toEqual`; the `rows` helper does not start asserting the phrase), `src/lib/game/service.test.ts` (`expectedReveal` calls `computeReveal` and needs the room id), `src/lib/game/server-only-boundary.test.ts` (the `MATCHING_MODULES` set, above), `src/components/room/reveal-view.test.tsx` and `src/components/room/room-screen.test.tsx` (reveal fixtures and section expectations). Fixtures that hand-build a reveal for store or rules tests (`src/lib/store/room-store.contract.ts`, `src/lib/store/*.test.ts`, `src/lib/game/rules.test.ts`) are stored data and need no phrase because the field is optional; leave them.
 - Docs and comments made untrue: `README.md`, `AGENTS.md`, and the code repo have no `docs/` description of the reveal layout (searched); none to edit in the code repo beyond the boundary test's list name above. The M1 design doc in the state dir (`RoundReveal`/`RevealEntry` contract, `computeReveal` Behavior, RevealView row) is outside the implementer's checkout; the manager updates it.
 - Reveals already stored for open rooms keep no phrase; rooms live 1 day, no migration.
@@ -79,3 +79,25 @@ none
 - Underspecified: the exported names were not fixed and the seed had no marker for the host-rejected run that design/M2.md adds; the list test covered one list; Milestone still `none`.
 - Changed: Milestone M2 (criterion M2.1); exports fixed as `phraseSeed`, `pickPhrase`, `SCHOOLED_PHRASES`, `REJECTED_PHRASES`; `"rejected"` marker in the seed-unambiguity criterion; `REJECTED_PHRASES` in the list test with the leak-string rule.
 - No branch exists for this ticket; no work to keep.
+
+## Re-spec 5 - 2026-11-26
+
+- Underspecified: the ticket was typed Chore, yet it adds a phrase the owner sees on the reveal and requires a pre-existing `toEqual` in `match.test.ts` to change, so acceptance-test would have been skipped; Scope still called SCH-022 not integrated.
+- Changed: Type is Feature, with Scope and criteria otherwise unchanged; the Scope opening now describes SCH-022's sections and `RevealEntry.heading` as the base.
+- Branch `sch-023-fun-phrase-per-schooled-group` at 6c84668 stands in full; review 11 found the code correct against every criterion.
+
+## Rework 1 - 2026-11-26 (review)
+
+Findings (review 11, `reports/SCH-023-review-11.md`; the code is correct, these are mutation-record gaps; branch tip passed review: 6c84668):
+
+- `src/lib/game/match.test.ts:294` "is identical across calls": no recorded break fails it.
+- `src/lib/game/match.test.ts:298` "differs between rooms and between rounds": no recorded break fails it.
+- `src/lib/game/phrases.test.ts:79` "rejects an empty list": no recorded break.
+- `src/lib/game/phrases.test.ts:10-22` list tests (run once per list): record does not name the list per break; no break for the `SCHOOLED_PHRASES` K2 row or a single-entry `SCHOOLED_PHRASES`.
+
+Required fixes:
+
+- [x] Record a break that fails "is identical across calls" (e.g. `Math.random` pick at `phrases.ts:55`), or delete the test.
+- [x] Record two breaks at `match.ts:95` that fail "differs between rooms and between rounds": a fixed room id, and a fixed round index.
+- [x] Remove the throw at `phrases.ts:54` and record that "rejects an empty list" fails.
+- [x] For the `phrases.test.ts` list tests, record one break per row naming the list, including the `SCHOOLED_PHRASES` K2 row and a single-entry `SCHOOLED_PHRASES`.

@@ -10,7 +10,7 @@ Statuses: `draft` → `spec_ready` → `ready` → `in_progress` → `needs_revi
 |----|-------|-----------|----------|-----------|------|-----------|-----------|--------|-----------|--------|-------------|----|--------|
 | SCH-021 | No answer counts as schooled | none | none | web-app | standard | none | | sch-021-no-answer-counts-as-schooled | 153df98d7e37a392b444cb722e8d2098a378ce0d | integrated | | 20 | tickets/SCH-021-no-answer-counts-as-schooled.md |
 | SCH-022 | Reveal groups as sections with answer heading | M2 | M2.1 | web-app | standard | SCH-021 | | sch-022-reveal-group-sections-with-answer-heading | 67652377104c587dfd49ac9806a8a07adf6455c0 | integrated | 1 | 22 | tickets/SCH-022-reveal-group-sections-with-answer-heading.md |
-| SCH-023 | Fun phrase per schooled group | M2 | M2.1 | web-app | standard | SCH-022 | | | | spec_ready | | | tickets/SCH-023-fun-phrase-per-schooled-group.md |
+| SCH-023 | Fun phrase per schooled group | M2 | M2.1 | web-app | standard | SCH-022 | | sch-023-fun-phrase-per-schooled-group | a18874f1fa5f57379c738f5630f0e17d80d24ed2 | integrated | 1 | 23 | tickets/SCH-023-fun-phrase-per-schooled-group.md |
 | SCH-026 | Remove player (server) | M2 | M2.4 | web-app | high | none | | | | needs_spec | | | tickets/SCH-026-remove-player-server.md |
 | SCH-025 | Host review core: reviewed reveal and round drinks | M2 | M2.2,M2.3 | web-app | high | SCH-023 | | | | needs_spec | | | tickets/SCH-025-host-review-core-reviewed-reveal-and-round-drinks.md |
 | SCH-027 | Review and drinks in the service | M2 | M2.2 | web-app | high | SCH-025,SCH-026 | | | | spec_ready | | | tickets/SCH-027-review-and-drinks-in-the-service.md |

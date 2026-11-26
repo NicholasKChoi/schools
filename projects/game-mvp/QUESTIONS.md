@@ -74,6 +74,7 @@ blocks: SCH-025 (Host review core: reviewed reveal and round drinks)
 options: A) Existing group order: simplest, no new data, update the design doc | B) Join order: matches the design doc, needs a join index per answer
 recommendation: A: least change; order is cosmetic
 thread: 1575597286493265993
+answered: 2026-11-26T20:16Z discord
 
 Only you can settle the ordering rule the host-review feature builds on; the work item waits on it.
 - When the host merges answers into one group or rejects an answer, the app must list the members in a stable order.
@@ -81,6 +82,7 @@ Only you can settle the ordering rule the host-review feature builds on; the wor
 - Keeping raw group order is simplest; join order needs one extra field recorded per answer.
 
 ### Answer
+A) Existing group order: simplest, no new data, update the design doc
 
 ## Q28: Should the host Merge/Reject buttons wait until the server side has merged?
 kind: decision
@@ -88,20 +90,25 @@ blocks: SCH-028 (Reveal review controls and rejected section)
 options: A) Yes, merge the server side first: safe, slightly later | B) No, ship the buttons first: they fail until the server lands
 recommendation: A: avoids shipping broken buttons
 thread: 1575597289991438460
+answered: 2026-11-26T20:16Z discord
 
 Only you can say whether a half-working host screen may ever reach production; the reveal-controls work item waits on it.
 - The Merge, Reject and Undo buttons need a server route that is built in a different work item (review and drinks in the service).
 - Without that item merged first, those taps would fail in production.
 
 ### Answer
+B) No, ship the buttons first: they fail until the server lands
 
 ## Q29: Append the SCH-026 Re-spec 1 section
 kind: handoff
 blocks: SCH-026 (Remove player (server))
 options: A) Done | B) Not now
+thread: 1575602256102031490
+answered: 2026-11-26T20:15Z discord
 
 SCH-026 (needs_spec) needs its Re-spec 1 section appended; the ticket agent's edit was denied by the classifier.
 - Text is in reports/SCH-026-ticket-3.md; append it to the end of tickets/SCH-026-*.md in the state dir (a normal shell), or tell me to do it.
 - SCH-023, 027, 029-032 proceed without it; SCH-025/028 wait on Q27/Q28 anyway.
 
 ### Answer
+Do the edit urself
