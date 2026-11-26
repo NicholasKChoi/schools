@@ -25,14 +25,14 @@ const columnCount = (n: number) => {
 
 describe("SummaryView", () => {
   it("sorts by drinks descending, with ties in the view's order", () => {
-    const players = withDrinks(["Ann", "Bob", "Cy", "Di", "Ed"], [1, 3, 1, 3, 0]);
+    const players = withDrinks(["Ann", "Bob", "Cy", "Di", "Eve"], [0, 3, 1, 3, 1]).reverse();
     render(<SummaryView view={endedView(players)} />);
     expect(rowTexts()).toEqual([
-      "Bob3 drinks",
       "Di3 drinks",
-      "Ann1 drink",
+      "Bob3 drinks",
+      "Eve1 drink",
       "Cy1 drink",
-      "Ed0 drinks",
+      "Ann0 drinks",
     ]);
   });
 
@@ -56,7 +56,15 @@ describe("SummaryView", () => {
   });
 
   it("renders only the players the view gives", () => {
-    render(<SummaryView view={endedView(withDrinks(["Ann", "Cy"], [1, 2]))} />);
+    const players = withDrinks(["Ann", "Cy"], [1, 2]);
+    const reveal = {
+      roundIndex: 0,
+      entries: [{ playerId: "player000009", name: "Bob", answer: "Ohio", group: 0, schooled: true }],
+    };
+    const view = { ...endedView(players), reveal };
+    expect(view.reveal.entries.some((e) => e.name === "Bob")).toBe(true);
+    expect(view.players.some((p) => p.name === "Bob")).toBe(false);
+    render(<SummaryView view={view} />);
     expect(screen.queryByText("Bob")).toBeNull();
     expect(rows()).toHaveLength(2);
   });
