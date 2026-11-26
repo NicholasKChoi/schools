@@ -228,7 +228,7 @@ describe("the password gate at the HTTP level", () => {
     ["advance", { from: { phase: "lobby", roundIndex: null } }],
     ["review", REVIEW_BODY],
   ];
-  type Room =Awaited<ReturnType<typeof newRoom>> & { ann: Awaited<ReturnType<typeof join>> };
+  type Room = Awaited<ReturnType<typeof newRoom>> & { ann: Awaited<ReturnType<typeof join>> };
   const credentials: [string, (r: Room) => string | undefined][] = [
     ["no header", () => undefined],
     ["Bearer abc", () => "Bearer abc"],
