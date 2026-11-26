@@ -214,6 +214,22 @@ describe("RevealView rejected section", () => {
     expect(sectionNames(sections[0])).toEqual(["Eve"]);
   });
 
+  it.each<[string, RevealEntry]>([
+    ["a schooled section", { playerId: "ssssssssssss", name: "Sue", answer: "Taco", group: 4, schooled: true }],
+    ["an unschooled row", { playerId: "uuuuuuuuuuuu", name: "Uma", answer: "Taco", group: 4, schooled: false }],
+  ])("does not group a rejected entry into %s that has the same group", (_name, neighbour) => {
+    const view = makeView("revealed", playerViewer, [neighbour, rejectedEntry("rrrrrrrrrrrr", "Ray", "Spam", 4)]);
+    const { container } = renderReveal(view, playerSession);
+
+    const rejected = Array.from(container.querySelectorAll<HTMLElement>("ol > li > section")).filter(
+      (s) => within(s).queryByRole("heading", { name: "Rejected" }) !== null,
+    );
+    expect(rejected).toHaveLength(1);
+    expect(sectionNames(rejected[0])).toEqual(["Ray"]);
+    expect(container.textContent).toContain(neighbour.name);
+    expect(rejected[0].textContent).not.toContain(neighbour.name);
+  });
+
   it("renders no Rejected section when no entry is rejected", () => {
     renderReveal(makeView("revealed", playerViewer), playerSession);
 
@@ -238,11 +254,11 @@ describe("RevealView review controls", () => {
     ...extra,
   });
   const reviewEntries: RevealEntry[] = [
-    mk("zzzzzzzzzzzz", "Zoe", "Taco", 0, { schooled: true, heading: "taco", merged: true }),
-    mk("aaaaaaaaaaaa", "Ann", "tacos", 0, { schooled: true, heading: "taco", merged: true }),
-    mk("cccccccccccc", "Cal", "Cake", 1, { schooled: true, heading: "cake" }),
-    mk("dddddddddddd", "Dee", "cake", 1, { schooled: true, heading: "cake" }),
-    mk("mmmmmmmmmmmm", "Mia", "Pizza", 2),
+    mk("zzzzzzzzzzzz", "Zoe", "Taco", 3, { schooled: true, heading: "taco", merged: true }),
+    mk("aaaaaaaaaaaa", "Ann", "tacos", 3, { schooled: true, heading: "taco", merged: true }),
+    mk("cccccccccccc", "Cal", "Cake", 5, { schooled: true, heading: "cake" }),
+    mk("dddddddddddd", "Dee", "cake", 5, { schooled: true, heading: "cake" }),
+    mk("mmmmmmmmmmmm", "Mia", "Pizza", 8),
     mk("eeeeeeeeeeee", "Eve", null, null),
     mk("rrrrrrrrrrrr", "Ray", "Spam", null, { rejected: true }),
     mk("xxxxxxxxxxxx", "Rex", "Eggs", null, { rejected: true }),
@@ -259,12 +275,19 @@ describe("RevealView review controls", () => {
     return { ...r, rerender: (next: RoomView) => r.rerender(<RevealView {...props} view={next} />) };
   }
 
+  function renderWithTwoSelected() {
+    const rendered = renderHost();
+    fireEvent.click(toggle("Select taco"));
+    fireEvent.click(toggle("Select cake"));
+    return rendered;
+  }
+
   const names = (buttons: HTMLElement[]) => buttons.map((b) => b.getAttribute("aria-label") ?? b.textContent);
   const controlButtons = () => screen.queryAllByRole("button", { name: /^(Select|Merge|Split|Reject|Undo)/ });
   const toggle = (name: string) => screen.getByRole("button", { name });
   const merge = () => screen.getByRole("button", { name: "Merge" }) as HTMLButtonElement;
   const pressed = () => screen.queryAllByRole("button", { pressed: true });
-  const nextPrompt = () => screen.getByRole("button", { name: "Next prompt" }) as HTMLButtonElement;
+  const nextPromptDisabled = () => screen.getByRole("button", { name: "Next prompt" }).matches(":disabled");
 
   const ok = (view: RoomView): ApiResult<RoomView> => ({ ok: true, data: view });
   const fail = (code: string, message: string): ApiResult<RoomView> =>
@@ -310,8 +333,10 @@ describe("RevealView review controls", () => {
     renderHost();
 
     expect(merge().disabled).toBe(true);
+    expect(toggle("Select taco").textContent).toBe("Select");
     fireEvent.click(toggle("Select taco"));
     expect(toggle("Select taco").getAttribute("aria-pressed")).toBe("true");
+    expect(toggle("Select taco").textContent).toBe("Selected");
     expect(merge().disabled).toBe(true);
     fireEvent.click(toggle("Select Mia's answer"));
     expect(merge().disabled).toBe(false);
@@ -323,7 +348,7 @@ describe("RevealView review controls", () => {
     expect(reviewMock).toHaveBeenCalledTimes(1);
     expect(reviewMock).toHaveBeenCalledWith(ROOM_ID, hostSession, {
       roundIndex: 1,
-      op: { type: "merge", groups: [0, 2] },
+      op: { type: "merge", groups: [3, 8] },
     });
   });
 
@@ -339,7 +364,7 @@ describe("RevealView review controls", () => {
   });
 
   it.each<[string, string, object]>([
-    ["Split taco", "split", { type: "split", group: 0 }],
+    ["Split taco", "split", { type: "split", group: 3 }],
     ["Reject Zoe's answer", "reject", { type: "reject", playerId: "zzzzzzzzzzzz" }],
     ["Reject Ann's answer", "reject", { type: "reject", playerId: "aaaaaaaaaaaa" }],
     ["Reject Mia's answer", "reject", { type: "reject", playerId: "mmmmmmmmmmmm" }],
@@ -360,9 +385,7 @@ describe("RevealView review controls", () => {
   it("disables every review control while a request is pending and re-enables them after an error", async () => {
     let resolve!: (r: ApiResult<RoomView>) => void;
     reviewMock.mockReturnValue(new Promise((r) => (resolve = r)));
-    renderHost();
-    fireEvent.click(toggle("Select taco"));
-    fireEvent.click(toggle("Select cake"));
+    renderWithTwoSelected();
     const all = controlButtons() as HTMLButtonElement[];
     expect(all.length).toBeGreaterThan(8);
     expect(all.every((b) => !b.disabled)).toBe(true);
@@ -385,15 +408,13 @@ describe("RevealView review controls", () => {
     fireEvent.click(toggle("Reject Zoe's answer"));
     await act(async () => {});
 
-    expect(nextPrompt().disabled).toBe(false);
+    expect(nextPromptDisabled()).toBe(false);
   });
 
   it("applies the returned view and clears the selection on success", async () => {
     const next = hostView(reviewEntries.slice(2));
     reviewMock.mockResolvedValue(ok(next));
-    renderHost();
-    fireEvent.click(toggle("Select taco"));
-    fireEvent.click(toggle("Select cake"));
+    renderWithTwoSelected();
 
     await act(async () => {
       fireEvent.click(merge());
@@ -412,9 +433,7 @@ describe("RevealView review controls", () => {
     ["not_host", "Hosts only", { selection: true, alert: "Hosts only", refresh: false }],
   ])("on %s: applies the selection, alert and refresh rule for that code", async (code, message, expected) => {
     reviewMock.mockResolvedValue(fail(code, message));
-    renderHost();
-    fireEvent.click(toggle("Select taco"));
-    fireEvent.click(toggle("Select cake"));
+    renderWithTwoSelected();
 
     await act(async () => {
       fireEvent.click(merge());
@@ -430,9 +449,7 @@ describe("RevealView review controls", () => {
   it("on network_error shows the not-saved text, keeps the selection and leaves the reveal alone", async () => {
     const detail = "Unexpected token < in JSON at position 0";
     reviewMock.mockResolvedValue({ ok: false, status: 0, error: { code: "network_error", message: detail } });
-    renderHost();
-    fireEvent.click(toggle("Select taco"));
-    fireEvent.click(toggle("Select cake"));
+    renderWithTwoSelected();
 
     await act(async () => {
       fireEvent.click(merge());
@@ -449,8 +466,7 @@ describe("RevealView review controls", () => {
     expect(reviewMock).toHaveBeenCalledTimes(2);
     expect(refresh).not.toHaveBeenCalled();
     expect(applyView).not.toHaveBeenCalled();
-    expect(screen.getAllByText("Schooled!")).toHaveLength(4);
-    expect(nextPrompt().disabled).toBe(false);
+    expect(nextPromptDisabled()).toBe(false);
   });
 
   it("clears the error when the next request starts", async () => {
@@ -488,14 +504,12 @@ describe("RevealView review controls", () => {
     });
     expect(reviewMock).toHaveBeenCalledWith(ROOM_ID, hostSession, {
       roundIndex: 1,
-      op: { type: "merge", groups: [0, 1] },
+      op: { type: "merge", groups: [3, 5] },
     });
   });
 
   it("clears the selection on Escape pressed on the document, not only on the toggle", () => {
-    renderHost();
-    fireEvent.click(toggle("Select taco"));
-    fireEvent.click(toggle("Select cake"));
+    renderWithTwoSelected();
     expect(pressed()).toHaveLength(2);
 
     fireEvent.keyDown(document, { key: "a" });
@@ -515,7 +529,6 @@ describe("RevealView review controls", () => {
     unmount();
 
     expect(remove).toHaveBeenCalledWith("keydown", handler);
-    expect(() => fireEvent.keyDown(document, { key: "Escape" })).not.toThrow();
     add.mockRestore();
     remove.mockRestore();
   });

@@ -125,17 +125,21 @@ function ReviewState({
   );
 }
 
+const PRESSED_CLASS =
+  "aria-pressed:border-zinc-800 aria-pressed:bg-zinc-800 aria-pressed:text-white dark:aria-pressed:border-zinc-200 dark:aria-pressed:bg-zinc-200 dark:aria-pressed:text-zinc-900";
+
 export function SelectToggle({ review, group, label }: { review: Review; group: number; label: string }) {
+  const isSelected = review.selected.has(group);
   return (
     <button
       type="button"
-      className={BUTTON_CLASS}
-      aria-pressed={review.selected.has(group)}
+      className={`${BUTTON_CLASS} ${PRESSED_CLASS}`}
+      aria-pressed={isSelected}
       aria-label={label}
       disabled={review.busy}
       onClick={() => review.toggle(group)}
     >
-      Select
+      {isSelected ? "Selected" : "Select"}
     </button>
   );
 }
