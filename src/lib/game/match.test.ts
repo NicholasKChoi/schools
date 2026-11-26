@@ -293,12 +293,13 @@ describe("computeReveal", () => {
       expect(compute()).toEqual(compute());
     });
 
-    it("differs between rooms and between rounds for some input", () => {
-      const phrasesOf = (entries: RevealEntry[]) => entries.map((e) => e.phrase);
-      const rooms = new Set(["k3m7pq2xya", "k3m7pq2xyb", "k3m7pq2xyc", "k3m7pq2xyd"].map((id) => phrasesOf(compute(id)).join("|")));
-      const rounds = new Set([0, 1, 2, 3].map((round) => phrasesOf(compute(ROOM_ID, round)).join("|")));
-      expect(rooms.size).toBeGreaterThan(1);
-      expect(rounds.size).toBeGreaterThan(1);
+    it.each([
+      ["room", (i: number) => compute(`k3m7pq2x${i}`, 1)],
+      ["round", (i: number) => compute(ROOM_ID, i)],
+    ])("differs between %ss for the group phrase and for the no-answer phrase", (_name, entriesFor) => {
+      const runs = Array.from({ length: 20 }, (_, i) => entriesFor(i));
+      expect(new Set(runs.map((entries) => entries[0].phrase)).size).toBeGreaterThan(1);
+      expect(new Set(runs.map((entries) => entries[5].phrase)).size).toBeGreaterThan(1);
     });
 
     it("is never text derived from the group's answers", () => {
