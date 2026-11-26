@@ -66,7 +66,7 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q29
+next: Q30
 
 ## Q27: In what order should merged and rejected answers be listed?
 kind: decision
@@ -92,5 +92,16 @@ thread: 1575597289991438460
 Only you can say whether a half-working host screen may ever reach production; the reveal-controls work item waits on it.
 - The Merge, Reject and Undo buttons need a server route that is built in a different work item (review and drinks in the service).
 - Without that item merged first, those taps would fail in production.
+
+### Answer
+
+## Q29: Append the SCH-026 Re-spec 1 section
+kind: handoff
+blocks: SCH-026 (Remove player (server))
+options: A) Done | B) Not now
+
+SCH-026 (needs_spec) needs its Re-spec 1 section appended; the ticket agent's edit was denied by the classifier.
+- Text is in reports/SCH-026-ticket-3.md; append it to the end of tickets/SCH-026-*.md in the state dir (a normal shell), or tell me to do it.
+- SCH-023, 027, 029-032 proceed without it; SCH-025/028 wait on Q27/Q28 anyway.
 
 ### Answer

@@ -45,3 +45,12 @@ Single-component change outside the core control loop; no diagram required.
 ## Open questions
 
 none
+
+## Rework 1 - 2026-11-26 (review)
+
+Findings (review-3, tip 16dbfebc):
+- `src/components/how-to-play.test.tsx:32-35`: "adds no link or image" asserts both, but the Mutation checks record a break only for the link; the image case has no failing break.
+
+Required fixes:
+- [ ] Break the component with an `<img alt="x">`, confirm the test fails on the img assertion, and record it in the report. If it cannot fail, rewrite the assertion so it can.
+- [ ] Reset the break; lint, typecheck, tests clean.

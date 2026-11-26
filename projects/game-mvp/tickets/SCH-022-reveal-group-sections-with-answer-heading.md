@@ -88,3 +88,14 @@ none
 - Underspecified: the header said Milestone M1; the work is now criterion M2.1 of the M2 design, which adds no contract change to this ticket (`readableAnswer`, `heading`, sections as specced).
 - Changed: Milestone M2 and the Source names M2.1; Scope and criteria are unchanged.
 - Branch work: 52ae3fe stands, with the Re-spec 4 rework items still to do.
+
+## Rework 1 - 2026-11-26 (review)
+
+Findings (review-15, tip 67652377; passed no other gate yet):
+- `src/lib/game/match.test.ts:218`: the reversed-order assertion (`tacos`/`Taco` -> `["tacos","tacos"]`) has no recorded break that fails on it; the only recorded break fails first on line 217.
+- `src/lib/game/match.test.ts:211-213`: the test name claims "not ... an n: key" but no key-form break is recorded against it.
+
+Required fixes:
+- [ ] Run a break setting each group's heading to the alphabetically lowest `readableAnswer` among its members; confirm line 217 still passes and line 218 fails (`["taco","taco"]`); record it against line 218 in the report.
+- [ ] Run a break replacing `match.ts:85` with `heading = answerKey(first, index)`; confirm it fails on line 213 (`"n:bigapple"`) and record it. If it does not fail there, remove "or an n: key" from the test name.
+- [ ] Reset each break; no production change. Lint, typecheck, tests clean.
