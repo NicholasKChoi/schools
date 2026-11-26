@@ -1,0 +1,54 @@
+# SCH-030: Show the drink tally in the player list and add the end-of-game summary
+
+- **Type**: Feature
+- **Component**: web-app
+- **Milestone**: M2
+- **Priority**: medium
+- **Risk**: standard
+- **Invariants**: No answer shown before the reveal; One server-side matching function; Prompts stay hidden until played
+- **Unverified assumptions**: none
+- **LOC estimate**: 120 (`player-list.tsx` drinks, new `summary-view.tsx`, `room-screen.tsx` `PhaseView`; UI logic only, tests excluded)
+- **Depends on**: SCH-027
+- **On merge**: none
+- **Source**: M2 criterion M2.3; design/M2.md (UI table, "Drinks", Criteria map M2.3, Caller table row "`RoomView.reveal` null in ended"); plans/M2.md outline F, design question 3 settled as proposed
+
+## Context
+
+Drinks are now computed and locked server-side and arrive in every view as `PlayerView.drinks` (SCH-027, required field, locked drinks plus the current round's while `revealed`), but no screen shows them. This ticket shows the running tally in the player list during play and replaces the end screen's raw reveal with a per-player summary a host can screenshot. It only renders the server's numbers: the client never counts schoolings or compares answers.
+
+## Scope
+
+Names from SCH-027 (not integrated yet) are its end state: `PlayerView.drinks: number`; `RoomView.players` already excludes removed players (SCH-026); `RoomView.reveal` is the reviewed reveal and is null in `ended` when the last round was discarded (design contract, set by a later ticket; this ticket only has to render a null `reveal` in `ended`).
+
+- `src/components/room/player-list.tsx` (`PlayerList`): each row also shows that player's `drinks`, after the name, in every phase except `lobby` (in the lobby every count is 0 and the rows stay name-only). A player with 0 drinks shows 0 outside the lobby. Rows stay in the order the view gives. The row's first element stays the name, so tests that read it keep working. Wording ("drinks", "1 drink") is left to the implementer; singular and plural must both read correctly.
+- New `src/components/room/summary-view.tsx` (`SummaryView`, takes the `RoomView`): lists every player in `view.players` with their `drinks`, sorted by `drinks` descending, ties in the order the view gives (join order); it does not mutate `view.players`. One column up to 15 players and two columns above 15 (16 and more), so 30 players fit a 390x844 phone; the column count is set where a test can read it from computed style (for example an inline `columnCount` style, since jsdom has no Tailwind stylesheet). Rows are compact. No player id, token, or password text is rendered. Marks the viewer's own row like `PlayerList` does ("you") when the viewer is a player.
+- `src/components/room/room-screen.tsx` `PhaseView`:
+  - `answering` and `revealed`: render `PlayerList` below the phase view (`RoundView` / `RevealView`), so the tally is live on every phone. `lobby` keeps its own `PlayerList` and `PhaseView` does not add a second one.
+  - `ended`: after the "Game over" heading render `SummaryView`, then `RevealView` only when `view.reveal` is non-null (a discarded last round has `reveal` null: the summary alone, no empty reveal block), then the "Create a new room" link. `PlayerList` is not rendered in `ended`.
+- `src/components/room/room-view-fixture.ts`: no change expected (SCH-027 adds `drinks` to `makePlayers`); tests here set specific `drinks` values by overriding it.
+- Existing tests that depend on the change (rule, not a closed list): a test of the changed behavior gets the new expected value; any other test keeps its assertions. Examples the search found: `room-screen.test.tsx` "maps ended to Game over, the last reveal, and a link home with no host controls" (the ended screen now also shows the summary; keeps its no-button and link assertions) and the `answering` / `revealed` mapping tests (player names now appear in the list as well as in the round or reveal, so a `getByText` of a name there may become ambiguous); `player-list.test.tsx` rows are name-first so `rowNames` style reads of `textContent` need updating where drinks now share the row; `lobby-view.test.tsx` reads `firstChild` of each row and stays valid because the lobby shows no counts. `round-view.test.tsx` and `reveal-view.test.tsx` render their views directly and are unaffected.
+- Docs and comments: `README.md` and `AGENTS.md` do not describe the screens (searched); no doc becomes untrue.
+
+**Out of scope:** computing, locking or reviewing drinks (SCH-025, SCH-027); the drink marker on the reveal sections and the review controls (SCH-028); Remove, Skip and End buttons and the removed-player notice (a later host-controls ticket, which edits `player-list.tsx` after this one); the discarded-round view itself (server-side, a later ticket); the 390x844 fit check, which jsdom cannot measure (M2.6 human check).
+
+## Diagrams
+
+Single-component change outside the core control loop; no diagram required.
+
+## Acceptance criteria
+
+- [ ] Outside the lobby, `PlayerList` shows each player's `drinks` next to their name, including 0; the same view with `phase: "lobby"` shows no counts. A test sets non-zero, distinct values for two players and fails if the list shows a count for the wrong player or shows counts in the lobby.
+- [ ] `PlayerList` keeps the view's order (not sorted by drinks) and still marks the viewer's own row; a test with an order that differs from the drinks order fails if the list is sorted.
+- [ ] `PhaseView` shows the player list with drinks in `answering` and in `revealed`, once per screen (a test fails if the list appears twice in the lobby, or is missing in either phase), and shows no player list in `ended`.
+- [ ] `SummaryView` lists every player with their drinks sorted by drinks descending, with ties in the view's order; a test uses unsorted input with at least one tie and fails if the order is by name, by input order only, or ties are reordered.
+- [ ] `SummaryView` does not mutate `view.players` (a test compares the input array's order before and after render).
+- [ ] `SummaryView` is one column at 15 players and two columns at 16 players, read from computed style, and fails if the threshold moves by one in either direction; at 30 players every player is rendered.
+- [ ] The ended screen shows "Game over", the summary, the reviewed last reveal when `reveal` is non-null, and the link to create a new room, in that order, with no buttons; with `reveal` null in `ended` it shows the summary and the link and no reveal section and does not throw. (`room-screen.test.tsx`)
+- [ ] A player who was removed (absent from `view.players`) does not appear in the list or the summary; the components render only the players the view gives.
+- [ ] Neither component renders a player id, token, or password text, and no component compares or counts answers or schoolings (the numbers come from `PlayerView.drinks` only).
+- [ ] Pre-existing tests keep their assertions apart from the edits the Scope rule lists.
+- [ ] No INVARIANTS.md regressions
+
+## Open questions
+
+none
