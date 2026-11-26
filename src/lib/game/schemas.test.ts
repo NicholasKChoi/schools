@@ -13,6 +13,7 @@ import {
   AdvanceRequestSchema,
   CreateRoomRequestSchema,
   JoinRoomRequestSchema,
+  RemovePlayerRequestSchema,
   SubmitAnswerRequestSchema,
   normalizeName,
 } from "./schemas";
@@ -132,6 +133,20 @@ describe("AdvanceRequestSchema", () => {
     ["revealed with a fraction", { from: { phase: "revealed", roundIndex: 0.5 } }, false],
   ])("%s", (_name, input, accepted) => {
     expect(AdvanceRequestSchema.safeParse(input).success).toBe(accepted);
+  });
+});
+
+describe("RemovePlayerRequestSchema", () => {
+  it.each<[string, unknown, boolean]>([
+    ["a 12-character player id", { playerId: "abcdefghjkmn" }, true],
+    ["11 characters", { playerId: "abcdefghjkm" }, false],
+    ["13 characters", { playerId: "abcdefghjkmnp" }, false],
+    ["an upper-case id", { playerId: "ABCDEFGHJKMN" }, false],
+    ["a letter outside the id alphabet", { playerId: "abcdefghjkml" }, false],
+    ["a number", { playerId: 123456789012 }, false],
+    ["no player id", {}, false],
+  ])("%s", (_name, input, accepted) => {
+    expect(RemovePlayerRequestSchema.safeParse(input).success).toBe(accepted);
   });
 });
 

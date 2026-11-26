@@ -5,6 +5,7 @@ import type {
   AdvanceRequest,
   CreateRoomRequest,
   JoinRoomRequest,
+  RemovePlayerRequest,
   SubmitAnswerRequest,
 } from "@/lib/game/schemas";
 import type {
@@ -102,4 +103,12 @@ export function advanceRoom(
   req: AdvanceRequest,
 ): Promise<ApiResult<RoomView>> {
   return request("POST", roomPath(roomId, "advance"), session, req);
+}
+
+export function removePlayer(
+  roomId: string,
+  session: Session,
+  req: RemovePlayerRequest,
+): Promise<ApiResult<RoomView>> {
+  return request("POST", roomPath(roomId, "remove"), session, req);
 }

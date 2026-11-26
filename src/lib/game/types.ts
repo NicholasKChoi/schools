@@ -12,7 +12,7 @@ export type RoundState = {
   startedAt: number;
   /** startedAt + timerSeconds * 1000 */
   deadline: number;
-  /** Players at round start, join order; never the host. */
+  /** Players at round start, join order, minus any removed during answering; never the host. */
   playerIds: string[];
 };
 
@@ -34,6 +34,8 @@ export type RoomDoc = {
   phase: GamePhase;
   /** Null iff phase === "lobby". */
   round: RoundState | null;
+  /** Removed players, in removal order. Absent until the first removal; absent = none. */
+  removedPlayerIds?: string[];
 };
 
 export type PlayerRecord = {
@@ -92,13 +94,13 @@ export type RevealEntry = {
 
 export type RoundReveal = { roundIndex: number; entries: RevealEntry[] };
 
-/** Body of every state, answer, and advance success. */
+/** Body of every state, answer, advance, and remove success. */
 export type RoomView = {
   roomId: string;
   /** Epoch ms when the view was built. */
   serverNow: number;
   viewer: Viewer;
-  /** Join order (joinedAt, then playerId); never contains the host. */
+  /** Join order (joinedAt, then playerId); never contains the host or a removed player. */
   players: PlayerView[];
   promptCount: number;
   timerSeconds: number;

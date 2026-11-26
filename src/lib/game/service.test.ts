@@ -23,6 +23,7 @@ import {
   createRoom,
   getRoomView,
   joinRoom,
+  removePlayer,
   submitAnswer,
   type AuthInput,
   type GameDeps,
@@ -1390,5 +1391,384 @@ describe("store failures", () => {
     expect(env.calls[method] - callsBefore).toBe(1);
     failing = false;
     expect((await call(r)).phase).toBe(phaseAfter);
+  });
+});
+
+type HostRoom = { env: Env; roomId: string; host: Session };
+const UNKNOWN_PLAYER_ID = "abcdefghjkmn";
+const remove = (r: HostRoom, id: string, auth: AuthInput = r.host) =>
+  removePlayer(r.env.deps, r.roomId, auth, { playerId: id });
+const idsOf = (v: RoomView) => v.players.map((p) => p.playerId);
+const ids = (sessions: Session[]) => sessions.map(playerId);
+
+/** Runs `hook.before`, once, ahead of the next swap, so another call's write lands between attempts. */
+function setupInterleaved() {
+  const hook: { before: (() => Promise<unknown>) | null } = { before: null };
+  const env = setup((inner) => ({
+    swapRoom: async (roomId, expected, next) => {
+      const run = hook.before;
+      hook.before = null;
+      if (run !== null) await run();
+      return inner.swapRoom(roomId, expected, next);
+    },
+  }));
+  return { env, hook };
+}
+
+describe("removePlayer by phase", () => {
+  type Prepared = { room: HostRoom; target: Session; others: Session[] };
+  it.each<[GamePhase, () => Promise<Prepared>]>([
+    [
+      "lobby",
+      async () => {
+        const l = await lobbyRoom(3);
+        return { room: l, target: l.players[1], others: [l.players[0], l.players[2]] };
+      },
+    ],
+    [
+      "answering",
+      async () => {
+        const r = await roundRoom();
+        return { room: r, target: r.bob, others: [r.ann, r.late] };
+      },
+    ],
+    [
+      "revealed",
+      async () => {
+        const r = await roundRoom();
+        await revealFirstRound(r);
+        return { room: r, target: r.bob, others: [r.ann, r.late] };
+      },
+    ],
+  ])("in %s records the removal, hides the player from every view, and bumps the version once", async (phase, prepare) => {
+    const { room, target, others } = await prepare();
+    const id = playerId(target);
+    const before = await storedDoc(room.env, room.roomId);
+    expect(before.phase).toBe(phase);
+    expect(idsOf(await getRoomView(room.env.deps, room.roomId, room.host))).toContain(id);
+
+    const hostView = await remove(room, id);
+
+    const after = await storedDoc(room.env, room.roomId);
+    expect(after.version).toBe(before.version + 1);
+    expect(after.removedPlayerIds).toEqual([id]);
+    const views = [hostView];
+    for (const s of others) views.push(await getRoomView(room.env.deps, room.roomId, s));
+    expect(views.map(idsOf).filter((listed) => listed.includes(id))).toEqual([]);
+  });
+
+  it("in revealed keeps the round, and the view shows the reveal seen before", async () => {
+    const r = await roundRoom();
+    await revealFirstRound(r);
+    const before = await snapshot(r);
+    const seen = await view(r, r.ann);
+    expect(seen.reveal?.entries.map((e) => e.playerId)).toContain(playerId(r.bob));
+
+    const removed = await remove(r, playerId(r.bob));
+
+    expect((await snapshot(r)).doc.round).toEqual(before.doc.round);
+    expect(removed.reveal).toEqual(seen.reveal);
+  });
+});
+
+describe("removePlayer while answering", () => {
+  it("drops the player from the round, which closes on the next request once the rest have answered", async () => {
+    const r = await roundRoom(setup(), ["Cy"]);
+    const [cy] = r.extra;
+    await answer(r, r.ann, "Utah");
+    await answer(r, cy, "Ohio");
+    expect((await view(r, r.host)).phase).toBe("answering");
+
+    await remove(r, playerId(r.bob));
+
+    const next = await view(r, r.ann);
+    expect(next.phase).toBe("revealed");
+    expect(next.reveal?.entries.map((e) => e.playerId)).toEqual(ids([r.ann, cy]));
+  });
+
+  it("leaves out an answer the removed player gave, so it schools no one", async () => {
+    const r = await roundRoom(setup(), ["Cy"]);
+    const [cy] = r.extra;
+    await answer(r, r.bob, "Pizza");
+    await answer(r, r.ann, "pizza");
+    expect((await view(r, r.host)).round?.answeredPlayerIds).toEqual(ids([r.ann, r.bob]));
+
+    const removed = await remove(r, playerId(r.bob));
+
+    expect(removed.round?.answeredPlayerIds).toEqual([playerId(r.ann)]);
+    expect(removed.round?.playerIds).toEqual(ids([r.ann, cy]));
+    const closed = await answer(r, cy, "Ohio");
+    expect(closed.phase).toBe("revealed");
+    expect(closed.reveal?.entries.map((e) => [e.playerId, e.answer, e.schooled])).toEqual([
+      [playerId(r.ann), "pizza", false],
+      [playerId(cy), "Ohio", false],
+    ]);
+  });
+
+  it.each<[string, (r: RoundRoom) => Session[], (r: RoundRoom) => Session[]]>([
+    ["one player", (r) => [r.ann, r.late], (r) => [r.bob]],
+    ["no player", (r) => [r.ann, r.bob, r.late], () => []],
+  ])("leaving %s still plays both rounds through their reveals to ended", async (_name, gone, left) => {
+    const r = await roundRoom();
+    for (const s of gone(r)) await remove(r, playerId(s));
+
+    for (const s of left(r)) await answer(r, s, "r0");
+    expect((await view(r, r.host)).phase).toBe("revealed");
+    const second = await advance(r, fromRevealed(0));
+    expect(second.round?.playerIds).toEqual(ids(left(r)));
+    for (const s of left(r)) await answer(r, s, "r1", 1);
+    expect((await advance(r, fromRevealed(1))).phase).toBe("ended");
+  });
+
+  it.each<[string, (r: RoundRoom) => Promise<void>, string | null]>([
+    [
+      "every round player answered",
+      async (r) => {
+        await storeAnswer(r, playerId(r.ann), "Utah");
+        await storeAnswer(r, playerId(r.bob), "Ohio");
+      },
+      "Ohio",
+    ],
+    [
+      "the deadline plus grace passed",
+      async (r) => {
+        await storeAnswer(r, playerId(r.ann), "Utah");
+        pastGrace(r);
+      },
+      null,
+    ],
+  ])("on a round already due because %s, reveals the round with the player in it first", async (_name, prepare, bobAnswer) => {
+    const r = await roundRoom();
+    await prepare(r);
+
+    await remove(r, playerId(r.bob));
+
+    const after = await snapshot(r);
+    expect(after.doc.phase).toBe("revealed");
+    expect(after.doc.removedPlayerIds).toEqual([playerId(r.bob)]);
+    const bobEntry = after.reveal?.entries.find((e) => e.playerId === playerId(r.bob));
+    expect(bobEntry).toMatchObject({ answer: bobAnswer, schooled: bobAnswer === null });
+  });
+});
+
+describe("removePlayer guards", () => {
+  it("returns the host's view without a swap for a repeat removal", async () => {
+    const r = await roundRoom();
+    await remove(r, playerId(r.bob));
+    const before = await snapshot(r);
+
+    await remove(r, playerId(r.bob));
+
+    expect(await snapshot(r)).toEqual(before);
+  });
+
+  /** Removes Late during round 1, then plays that round to the end of the game. */
+  async function endWithLateRemoved(r: RoundRoom) {
+    await revealFirstRound(r);
+    await advance(r, fromRevealed(0));
+    await remove(r, playerId(r.late));
+    for (const s of [r.ann, r.bob]) await answer(r, s, `${playerId(s)} 1`, 1);
+    await advance(r, fromRevealed(1));
+  }
+
+  it.each<[string, ErrorCode, (r: RoundRoom) => Promise<[AuthInput, string]>]>([
+    ["an id not in the room", "player_not_found", async (r) => [r.host, UNKNOWN_PLAYER_ID]],
+    ["a player's token", "not_host", async (r) => [r.ann, playerId(r.bob)]],
+    [
+      "ended, a player in the room",
+      "game_ended",
+      async (r) => {
+        await playToEnd(r);
+        return [r.host, playerId(r.bob)];
+      },
+    ],
+    [
+      "ended, an id not in the room",
+      "game_ended",
+      async (r) => {
+        await playToEnd(r);
+        return [r.host, UNKNOWN_PLAYER_ID];
+      },
+    ],
+    [
+      "ended, a player already removed",
+      "game_ended",
+      async (r) => {
+        await endWithLateRemoved(r);
+        expect((await storedDoc(r.env, r.roomId)).removedPlayerIds).toEqual([playerId(r.late)]);
+        return [r.host, playerId(r.late)];
+      },
+    ],
+  ])("%s gives %s and writes nothing", async (_name, code, prepare) => {
+    const r = await roundRoom();
+    const [auth, id] = await prepare(r);
+    const before = await snapshot(r);
+
+    await expectGameError(remove(r, id, auth), code);
+
+    expect(await snapshot(r)).toEqual(before);
+  });
+});
+
+describe("a removed player's token", () => {
+  const wrongToken = (r: RoundRoom): Session => ({ role: "player", playerId: playerId(r.bob), token: r.ann.token });
+
+  it.each<[string, ErrorCode, (r: RoundRoom) => Promise<unknown>]>([
+    ["state", "player_removed", (r) => view(r, r.bob)],
+    ["answer", "player_removed", (r) => answer(r, r.bob, "Utah")],
+    ["advance", "player_removed", (r) => advanceRoom(r.env.deps, r.roomId, r.bob, fromRevealed(0))],
+    ["remove", "player_removed", (r) => remove(r, playerId(r.ann), r.bob)],
+    ["state with a wrong token", "unauthorized", (r) => view(r, wrongToken(r))],
+  ])("on %s gives %s", async (_name, code, call) => {
+    const r = await roundRoom();
+    expect((await view(r, r.bob)).viewer).toMatchObject({ playerId: playerId(r.bob) });
+    await remove(r, playerId(r.bob));
+
+    await expectGameError(call(r), code);
+  });
+
+  it.each<[string, (r: RoundRoom) => Promise<RoomView>]>([
+    ["state", (r) => view(r, r.host)],
+    ["remove", (r) => remove(r, playerId(r.bob))],
+  ])("never applies to the host on %s, even with the host id in the removed list", async (_name, call) => {
+    const r = await roundRoom();
+    await swap(r.env, r.roomId, (doc) => ({ ...doc, removedPlayerIds: [HOST_AUTH_ID] }));
+
+    expect((await call(r)).viewer).toEqual({ role: "host" });
+  });
+});
+
+describe("removePlayer swap retries", () => {
+  it("lands two concurrent removals of different players", async () => {
+    const { env, hook } = setupInterleaved();
+    const r = await roundRoom(env);
+    hook.before = () => remove(r, playerId(r.ann));
+
+    await remove(r, playerId(r.bob));
+
+    expect(hook.before).toBeNull();
+    expect((await storedDoc(r.env, r.roomId)).removedPlayerIds).toEqual(ids([r.ann, r.bob]));
+  });
+
+  it("gives stale_state after as many lost swaps as advance, writing nothing", async () => {
+    let losing = false;
+    const env = setup((inner) => ({
+      swapRoom: async (roomId, expected, next) => (losing ? false : inner.swapRoom(roomId, expected, next)),
+    }));
+    const r = await roundRoom(env);
+    await revealFirstRound(r);
+    losing = true;
+
+    let swaps = env.calls.swapRoom;
+    await expectGameError(advance(r, fromRevealed(0)), "stale_state");
+    const advanceSwaps = env.calls.swapRoom - swaps;
+    swaps = env.calls.swapRoom;
+    await expectGameError(remove(r, playerId(r.bob)), "stale_state");
+
+    expect(advanceSwaps).toBeGreaterThan(1);
+    expect(env.calls.swapRoom - swaps).toBe(advanceSwaps);
+  });
+
+  it.each<[string, (r: RoundRoom) => Promise<void>, (r: RoundRoom) => Promise<unknown>, ErrorCode | null]>([
+    [
+      "the game ended",
+      async (r) => {
+        await revealFirstRound(r);
+        await advance(r, fromRevealed(0));
+        for (const s of [r.ann, r.bob, r.late]) await answer(r, s, `${playerId(s)} 1`, 1);
+      },
+      (r) => swap(r.env, r.roomId, endGame),
+      "game_ended",
+    ],
+    ["another call removed the player", async () => {}, (r) => remove(r, playerId(r.bob)), null],
+  ])("honors a guard that became true between attempts: %s", async (_name, prepare, between, code) => {
+    const { env, hook } = setupInterleaved();
+    const r = await roundRoom(env);
+    await prepare(r);
+    hook.before = () => between(r);
+
+    const result = await remove(r, playerId(r.bob)).catch((e: unknown) => e);
+
+    expect(hook.before).toBeNull();
+    if (code === null) expect(idsOf(result as RoomView)).not.toContain(playerId(r.bob));
+    else await expectGameError(Promise.reject(result), code);
+    const doc = await storedDoc(r.env, r.roomId);
+    expect(doc.removedPlayerIds).toEqual(code === null ? [playerId(r.bob)] : undefined);
+  });
+
+  it.each<[string, (r: RoundRoom) => Promise<unknown>, (r: RoundRoom) => Promise<unknown>]>([
+    ["advance lands first", (r) => advance(r, fromRevealed(0)), (r) => remove(r, playerId(r.bob))],
+    ["the removal lands first", (r) => remove(r, playerId(r.bob)), (r) => advance(r, fromRevealed(0))],
+  ])("racing with advance from revealed, %s, keeps the player out of the next round", async (_name, first, second) => {
+    const { env, hook } = setupInterleaved();
+    const r = await roundRoom(env);
+    await revealFirstRound(r);
+    hook.before = () => first(r);
+
+    await second(r);
+
+    expect(hook.before).toBeNull();
+    const doc = await storedDoc(r.env, r.roomId);
+    expect(doc).toMatchObject({ phase: "answering", removedPlayerIds: [playerId(r.bob)] });
+    expect(doc.round).toMatchObject({ index: 1, playerIds: ids([r.ann, r.late]) });
+    expect(idsOf(await view(r, r.host))).toEqual(ids([r.ann, r.late]));
+  });
+});
+
+describe("rounds and joins after a removal", () => {
+  it("starts the next round with the room's players minus the removed ones, in join order", async () => {
+    const r = await roundRoom(setup(), ["Cy"]);
+    const [cy] = r.extra;
+    for (const s of [r.ann, r.bob, cy]) await answer(r, s, `${playerId(s)} 0`);
+    r.env.clock.now += 1_000;
+    const mid = await join(r.env, r.roomId, "Mid");
+    await remove(r, playerId(cy));
+    await remove(r, playerId(r.bob));
+
+    const next = await advance(r, fromRevealed(0));
+
+    expect(next.round?.playerIds).toEqual(ids([r.ann, r.late, mid]));
+  });
+
+  it.each<[number, ErrorCode | null]>([
+    [2, "not_enough_players"],
+    [1, null],
+  ])("a lobby of 3 with %i removed gives %s on start", async (count, code) => {
+    const l = await lobbyRoom(3);
+    for (const s of l.players.slice(0, count)) await remove(l, playerId(s));
+
+    const attempt = advanceRoom(l.env.deps, l.roomId, l.host, fromLobby);
+
+    if (code !== null) {
+      await expectGameError(attempt, code);
+    } else {
+      expect((await attempt).round?.playerIds).toEqual(ids(l.players.slice(count)));
+    }
+  });
+
+  it("keeps a removed player's name taken, and another name joins as a new player", async () => {
+    const r = await roundRoom();
+    await revealFirstRound(r);
+    await remove(r, playerId(r.bob));
+
+    await expectGameError(joinRoom(r.env.deps, r.roomId, { password: "pizza", name: "Bob" }), "name_taken");
+    r.env.clock.now += 1_000;
+    const bobby = await join(r.env, r.roomId, "Bobby");
+
+    expect(idsOf(await view(r, bobby))).toEqual(ids([r.ann, r.late, bobby]));
+    expect((await advance(r, fromRevealed(0))).round?.playerIds).toEqual(ids([r.ann, r.late, bobby]));
+  });
+
+  it("treats a doc stored without the removed list as having none", async () => {
+    const r = await roundRoom();
+    expect(Object.hasOwn(await storedDoc(r.env, r.roomId), "removedPlayerIds")).toBe(false);
+
+    expect(idsOf(await view(r, r.ann))).toEqual(ids([r.ann, r.bob, r.late]));
+    await revealFirstRound(r);
+    await advance(r, fromRevealed(0));
+
+    await remove(r, playerId(r.late));
+
+    expect((await storedDoc(r.env, r.roomId)).removedPlayerIds).toEqual([playerId(r.late)]);
   });
 });

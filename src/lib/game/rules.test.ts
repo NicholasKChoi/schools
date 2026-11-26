@@ -5,6 +5,7 @@ import {
   buildRoomView,
   endGame,
   markRevealed,
+  removeFromRoom,
   shouldCloseRound,
   startRound,
   type ViewInput,
@@ -156,6 +157,23 @@ describe("markRevealed and endGame", () => {
     ["endGame from ended", endGame, doc({ phase: "ended", promptCount: 2, round: round({ index: 1 }) })],
   ])("%s throws", (_name, transition, from) => {
     expect(() => transition(from)).toThrow(Error);
+  });
+});
+
+describe("removeFromRoom", () => {
+  it.each<[string, RoomDoc, string[], string[] | null]>([
+    ["answering drops the player from the round", doc(), ["pb"], ["pa", "pc"]],
+    ["answering keeps earlier removals", doc({ removedPlayerIds: ["pd"] }), ["pd", "pb"], ["pa", "pc"]],
+    ["revealed leaves the round", doc({ phase: "revealed" }), ["pb"], ["pa", "pb", "pc"]],
+    ["lobby has no round", doc({ phase: "lobby", round: null }), ["pb"], null],
+  ])("%s", (_name, before, removed, roundIds) => {
+    const input = structuredClone(before);
+
+    const next = removeFromRoom(input, "pb");
+
+    const expectedRound = before.round && roundIds && { ...before.round, playerIds: roundIds };
+    expect(next).toEqual({ ...before, removedPlayerIds: removed, round: expectedRound });
+    expect(input).toEqual(before);
   });
 });
 
@@ -329,6 +347,16 @@ describe("buildRoomView per phase", () => {
       { playerId: "pc", name: "Cy" },
       { playerId: "pd", name: "Dee" },
     ]);
+  });
+
+  it("leaves removed players out of players but keeps the round's ids", () => {
+    const input = phaseInput("revealed", hostViewer);
+    const view = buildRoomView({ ...input, doc: { ...input.doc, removedPlayerIds: ["pd", "pb"] } });
+    expect(view.players).toEqual([
+      { playerId: "pa", name: "Ann" },
+      { playerId: "pc", name: "Cy" },
+    ]);
+    expect(view.round?.playerIds).toEqual(["pa", "pb", "pc"]);
   });
 
   it("stamps serverNow from the input clock", () => {

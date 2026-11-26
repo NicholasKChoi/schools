@@ -24,6 +24,7 @@ import {
   buildRoomView,
   endGame,
   markRevealed,
+  removeFromRoom,
   shouldCloseRound,
   startRound,
   type ViewInput,
@@ -33,6 +34,7 @@ import {
   type AdvanceRequest,
   type CreateRoomRequest,
   type JoinRoomRequest,
+  type RemovePlayerRequest,
   type SubmitAnswerRequest,
 } from "./schemas";
 import type {
@@ -58,7 +60,7 @@ type AuthedRoom = {
   viewer: Viewer;
 };
 
-/** Swap attempts per finalize step or advance before giving up. */
+/** Swap attempts per finalize step, advance, or removal before giving up. */
 const SWAP_ATTEMPTS = 3;
 
 const roomNotFound = () =>
@@ -76,6 +78,8 @@ function parseRoomId(rawRoomId: string): string {
   if (!ROOM_ID_PATTERN.test(roomId)) throw roomNotFound();
   return roomId;
 }
+
+const removedIds = (doc: RoomDoc): string[] => doc.removedPlayerIds ?? [];
 
 async function loadRoom(deps: GameDeps, roomId: string): Promise<RoomDoc> {
   const doc = await deps.store.getRoom(roomId);
@@ -100,6 +104,9 @@ async function authenticate(
   const player = players.find((p) => p.playerId === auth.playerId);
   if (player === undefined || !verifyToken(auth.token, player.tokenHash)) {
     throw unauthorized();
+  }
+  if (removedIds(doc).includes(player.playerId)) {
+    throw new GameError("player_removed", "The host removed you from this room.");
   }
   const viewer: Viewer = {
     role: "player",
@@ -386,7 +393,9 @@ async function advancedDoc(
   if (doc.phase === "revealed" && doc.round?.index === doc.promptCount - 1) {
     return endGame(doc);
   }
-  if (doc.phase === "lobby" && players.length < MIN_PLAYERS_TO_START) {
+  const removed = removedIds(doc);
+  const active = players.filter((p) => !removed.includes(p.playerId));
+  if (doc.phase === "lobby" && active.length < MIN_PLAYERS_TO_START) {
     throw new GameError(
       "not_enough_players",
       `At least ${MIN_PLAYERS_TO_START} players are needed to start.`,
@@ -394,7 +403,7 @@ async function advancedDoc(
   }
   const index = doc.round === null ? 0 : doc.round.index + 1;
   const prompt = await loadPrompt(deps, roomId, index);
-  return startRound(doc, players, prompt, index, deps.now());
+  return startRound(doc, active, prompt, index, deps.now());
 }
 
 export async function advanceRoom(
@@ -414,6 +423,40 @@ export async function advanceRoom(
     const players = await deps.store.listPlayers(roomId);
     const next = await advancedDoc(deps, roomId, doc, players);
     const swapped = { ...next, version: doc.version + 1 };
+    if (await deps.store.swapRoom(roomId, doc.version, swapped)) {
+      return buildView(deps, { ...room, doc: swapped, players });
+    }
+    doc = await loadRoom(deps, roomId);
+  }
+  throw staleState();
+}
+
+/** A repeat removal returns the host's view without a swap. */
+export async function removePlayer(
+  deps: GameDeps,
+  rawRoomId: string,
+  auth: AuthInput,
+  req: RemovePlayerRequest,
+): Promise<RoomView> {
+  const room = await authenticate(deps, rawRoomId, auth);
+  if (room.viewer.role !== "host") {
+    throw new GameError("not_host", "Only the host can remove a player.");
+  }
+  const { roomId } = room;
+  // Finalize before removing: a round already due must close with this player still in it.
+  let doc = (await finalizeRound(deps, roomId, room.doc)).doc;
+  for (let attempt = 0; attempt < SWAP_ATTEMPTS; attempt++) {
+    if (doc.phase === "ended") {
+      throw new GameError("game_ended", "This game has ended.");
+    }
+    const players = await deps.store.listPlayers(roomId);
+    if (!players.some((p) => p.playerId === req.playerId)) {
+      throw new GameError("player_not_found", "That player is not in this room.");
+    }
+    if (removedIds(doc).includes(req.playerId)) {
+      return buildView(deps, { ...room, doc, players });
+    }
+    const swapped = { ...removeFromRoom(doc, req.playerId), version: doc.version + 1 };
     if (await deps.store.swapRoom(roomId, doc.version, swapped)) {
       return buildView(deps, { ...room, doc: swapped, players });
     }
