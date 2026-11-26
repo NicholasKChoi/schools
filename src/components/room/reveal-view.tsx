@@ -46,6 +46,11 @@ export function RevealView(props: RevealViewProps) {
                     ? "No answer"
                     : (run[0].heading ?? run[0].answer)}
                 </h3>
+                {run[0].phrase !== undefined && (
+                  <p className="text-sm italic text-zinc-600 dark:text-zinc-400">
+                    {run[0].phrase}
+                  </p>
+                )}
                 <strong>Schooled!</strong>
                 <ul className="flex flex-wrap gap-2">
                   {run.map((entry) => (

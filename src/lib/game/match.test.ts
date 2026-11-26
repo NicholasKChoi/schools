@@ -1,7 +1,10 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { answerKey, buildAnswerIndex, computeReveal } from "./match";
+import { phraseSeed, pickPhrase, SCHOOLED_PHRASES } from "./phrases";
 import type { PlayerRecord, Prompt, RevealEntry } from "./types";
+
+const ROOM_ID = "k3m7pq2xya";
 
 const prompt = (...answers: string[]): Prompt => ({
   text: "Name a city",
@@ -120,6 +123,7 @@ describe("computeReveal", () => {
     ],
   ])("%s", (_name, accepted, ids, answers, expected) => {
     const reveal = computeReveal({
+      roomId: ROOM_ID,
       roundIndex: 0,
       prompt: prompt(...accepted),
       players: players(...ids),
@@ -130,6 +134,7 @@ describe("computeReveal", () => {
 
   it("orders schooled groups, then unschooled, then no-answer, numbering by first appearance, the same on a second call", () => {
     const input = {
+      roomId: ROOM_ID,
       roundIndex: 2,
       prompt: prompt("Pizza"),
       players: players("mia", "zoe", "lou", "ada", "eve", "bea"),
@@ -149,6 +154,7 @@ describe("computeReveal", () => {
 
   it("shows collapsed display text, groups it, and leaves the input unchanged", () => {
     const input = {
+      roomId: ROOM_ID,
       roundIndex: 0,
       prompt: prompt(),
       players: players("p1", "p2"),
@@ -164,6 +170,7 @@ describe("computeReveal", () => {
 
   it("ignores answers from ids not in the round", () => {
     const reveal = computeReveal({
+      roomId: ROOM_ID,
       roundIndex: 0,
       prompt: prompt(),
       players: players("p1"),
@@ -174,11 +181,13 @@ describe("computeReveal", () => {
 
   it("returns the round index and only RevealEntry fields, leaking no key or accepted answer", () => {
     const reveal = computeReveal({
+      roomId: ROOM_ID,
       roundIndex: 3,
       prompt: prompt("Mount Everest", "Lhotse", "K2"),
       players: players("p1", "p2", "p3"),
       answers: { p1: "Mount Everest", p2: "Kilimanjaro", p3: "kilimanjaro" },
     });
+    const groupOnePhrase = pickPhrase(phraseSeed(ROOM_ID, 3, 1), SCHOOLED_PHRASES);
     const json = JSON.stringify(reveal);
     for (const leak of ["a:0", "n:kilimanjaro", "mounteverest", "Lhotse", "K2"]) {
       expect(json).not.toContain(leak);
@@ -186,8 +195,8 @@ describe("computeReveal", () => {
     expect(reveal).toEqual({
       roundIndex: 3,
       entries: [
-        { playerId: "p2", name: "Name p2", answer: "Kilimanjaro", group: 1, schooled: true, heading: "kilimanjaro" },
-        { playerId: "p3", name: "Name p3", answer: "kilimanjaro", group: 1, schooled: true, heading: "kilimanjaro" },
+        { playerId: "p2", name: "Name p2", answer: "Kilimanjaro", group: 1, schooled: true, heading: "kilimanjaro", phrase: groupOnePhrase },
+        { playerId: "p3", name: "Name p3", answer: "kilimanjaro", group: 1, schooled: true, heading: "kilimanjaro", phrase: groupOnePhrase },
         { playerId: "p1", name: "Name p1", answer: "Mount Everest", group: 0, schooled: false },
       ],
     });
@@ -195,7 +204,7 @@ describe("computeReveal", () => {
 
   describe("heading", () => {
     const headings = (list: string[], ids: string[], answers: Record<string, string>) =>
-      computeReveal({ roundIndex: 0, prompt: prompt(...list), players: players(...ids), answers }).entries.map(
+      computeReveal({ roomId: ROOM_ID, roundIndex: 0, prompt: prompt(...list), players: players(...ids), answers }).entries.map(
         (e) => e.heading,
       );
 
@@ -224,6 +233,7 @@ describe("computeReveal", () => {
 
     it("is present only on schooled answered entries", () => {
       const { entries } = computeReveal({
+        roomId: ROOM_ID,
         roundIndex: 0,
         prompt: prompt(),
         players: players("p1", "p2", "p3", "p4", "p5", "p6"),
@@ -237,6 +247,7 @@ describe("computeReveal", () => {
     it("keeps accepted-answer text and keys out of the serialized reveal", () => {
       const listed = prompt("Mac and Cheese", "Boston", "Chicago");
       const reveal = computeReveal({
+        roomId: ROOM_ID,
         roundIndex: 0,
         prompt: listed,
         players: players("p1", "p2"),
@@ -249,6 +260,81 @@ describe("computeReveal", () => {
       ]);
       const json = JSON.stringify(reveal);
       for (const leak of ["Mac and Cheese", "mac and cheese\"", "macandchees", "Boston", "Chicago", "a:", "n:"]) {
+        expect(json).not.toContain(leak);
+      }
+    });
+  });
+
+  describe("phrase", () => {
+    const answers = { p1: "Taco", p2: "Pizza", p3: "taco", p4: "pizza", p5: "Sushi" };
+    const compute = (roomId = ROOM_ID, roundIndex = 1) =>
+      computeReveal({
+        roomId,
+        roundIndex,
+        prompt: prompt(),
+        players: players("p1", "p2", "p3", "p4", "p5", "p6", "p7"),
+        answers,
+      }).entries;
+
+    it("is the list pick for the group on schooled members, the same for the group, and absent on an unschooled entry", () => {
+      const entries = compute();
+      expect(entries.map((e) => [e.playerId, e.group])).toEqual([
+        ["p1", 0], ["p3", 0], ["p2", 1], ["p4", 1], ["p5", 2], ["p6", null], ["p7", null],
+      ]);
+      const tacos = pickPhrase(phraseSeed(ROOM_ID, 1, 0), SCHOOLED_PHRASES);
+      const pizzas = pickPhrase(phraseSeed(ROOM_ID, 1, 1), SCHOOLED_PHRASES);
+      const none = pickPhrase(phraseSeed(ROOM_ID, 1, "none"), SCHOOLED_PHRASES);
+      expect(new Set([tacos, pizzas, none]).size).toBeGreaterThan(1);
+      expect(entries.map((e) => e.phrase)).toEqual([tacos, tacos, pizzas, pizzas, undefined, none, none]);
+      expect(entries.map((e) => "phrase" in e)).toEqual([true, true, true, true, false, true, true]);
+    });
+
+    it("is identical across calls", () => {
+      expect(compute()).toEqual(compute());
+    });
+
+    it("differs between rooms and between rounds for some input", () => {
+      const phrasesOf = (entries: RevealEntry[]) => entries.map((e) => e.phrase);
+      const rooms = new Set(["k3m7pq2xya", "k3m7pq2xyb", "k3m7pq2xyc", "k3m7pq2xyd"].map((id) => phrasesOf(compute(id)).join("|")));
+      const rounds = new Set([0, 1, 2, 3].map((round) => phrasesOf(compute(ROOM_ID, round)).join("|")));
+      expect(rooms.size).toBeGreaterThan(1);
+      expect(rounds.size).toBeGreaterThan(1);
+    });
+
+    it("is never text derived from the group's answers", () => {
+      const raws = ["Taco", "taco", "Pizza", "pizza", "Sushi", "New York City", "New  York   City!"];
+      for (let round = 0; round < 12; round += 1) {
+        const entries = computeReveal({
+          roomId: ROOM_ID,
+          roundIndex: round,
+          prompt: prompt(),
+          players: players("p1", "p2", "p3", "p4"),
+          answers: { p1: raws[5], p2: raws[6], p3: raws[0], p4: raws[1] },
+        }).entries;
+        for (const { phrase } of entries) {
+          expect(SCHOOLED_PHRASES).toContain(phrase);
+          for (const raw of raws) expect(phrase?.toLowerCase()).not.toContain(raw.toLowerCase());
+        }
+      }
+    });
+
+    it("keeps accepted-answer text and keys out of the serialized reveal", () => {
+      const listed = prompt("Mac and Cheese", "Lhotse", "K2");
+      const reveal = computeReveal({
+        roomId: ROOM_ID,
+        roundIndex: 0,
+        prompt: listed,
+        players: players("p1", "p2", "p3"),
+        answers: { p1: "macs & cheese!", p2: "MAC AND CHEESES", p3: "Kilimanjaro" },
+      });
+      expect(reveal.entries.map((e) => [e.schooled, e.phrase !== undefined])).toEqual([
+        [true, true],
+        [true, true],
+        [false, false],
+      ]);
+      expect(answerKey("macs & cheese!", buildAnswerIndex(listed))).toBe("a:0");
+      const json = JSON.stringify(reveal);
+      for (const leak of ["Mac and Cheese", "Lhotse", "K2", "a:", "n:"]) {
         expect(json).not.toContain(leak);
       }
     });

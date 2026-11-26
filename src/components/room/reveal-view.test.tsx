@@ -95,6 +95,38 @@ describe("RevealView entries", () => {
   });
 });
 
+describe("RevealView phrases", () => {
+  const withPhrase = (entry: RevealEntry, phrase?: string): RevealEntry => ({ ...entry, phrase });
+  const phraseEntries = (): RevealEntry[] => [
+    withPhrase(defaultEntries[0], "Phrase for the tacos"),
+    withPhrase(defaultEntries[1], "Phrase for the tacos"),
+    withPhrase(defaultEntries[2], undefined),
+    withPhrase(defaultEntries[3], undefined),
+    withPhrase(defaultEntries[4], "Phrase for the quiet ones"),
+  ];
+
+  it("shows each group's server phrase once, inside its own section, and none in an unschooled row", () => {
+    const { container } = renderReveal(makeView("revealed", hostViewer, phraseEntries()), hostSession);
+
+    const [tacos, none] = Array.from(container.querySelectorAll<HTMLElement>("ol > li > section"));
+    expect(within(tacos).getAllByText("Phrase for the tacos")).toHaveLength(1);
+    expect(within(tacos).queryByText("Phrase for the quiet ones")).toBeNull();
+    expect(within(none).getAllByText("Phrase for the quiet ones")).toHaveLength(1);
+    expect(within(none).queryByText("Phrase for the tacos")).toBeNull();
+    expect(screen.getAllByText(/^Phrase for/)).toHaveLength(2);
+    expect(sectionNames(tacos)).toEqual(["Zoe", "Ann"]);
+    const rows = Array.from(container.querySelectorAll("ol > li"), (li) => li.textContent);
+    expect(rows.slice(1, 3)).toEqual(["MiaPizza", "BobPIZZA"]);
+  });
+
+  it("renders a stored reveal without a phrase with no phrase text and no extra paragraph", () => {
+    const { container } = renderReveal(makeView("revealed", hostViewer), hostSession);
+
+    expect(container.querySelectorAll("ol > li > section p")).toHaveLength(0);
+    expect(screen.queryByText(/phrase/i)).toBeNull();
+  });
+});
+
 describe("RevealView no-answer entries", () => {
   const noAnswer = (playerId: string, name: string): RevealEntry => ({
     playerId,

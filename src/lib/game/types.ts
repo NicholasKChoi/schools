@@ -82,6 +82,12 @@ export type RevealEntry = {
    * Absent on unschooled and no-answer entries, and on reveals stored before it existed.
    */
   heading?: string;
+  /**
+   * Picked on the server once per schooled group (the no-answer entries share one), and only
+   * displayed by clients; the same on every entry of the group. Absent on unschooled entries and
+   * on reveals stored before it existed.
+   */
+  phrase?: string;
 };
 
 export type RoundReveal = { roundIndex: number; entries: RevealEntry[] };

@@ -279,6 +279,7 @@ async function storeReveal(
   ]);
   const players = allPlayers.filter((p) => round.playerIds.includes(p.playerId));
   const reveal = computeReveal({
+    roomId,
     roundIndex: round.index,
     prompt,
     players,

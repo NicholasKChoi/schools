@@ -1,11 +1,13 @@
 import "server-only";
 import { normalizeAnswer, readableAnswer } from "./normalize";
+import { phraseSeed, pickPhrase, SCHOOLED_PHRASES } from "./phrases";
 import type { PlayerRecord, Prompt, RevealEntry, RoundReveal } from "./types";
 
 /** Normalized accepted-answer text to the lowest list index that normalizes to it. */
 export type AnswerIndex = ReadonlyMap<string, number>;
 
 export type RevealInput = {
+  roomId: string;
   roundIndex: number;
   prompt: Prompt;
   /** The round's players in join order. */
@@ -77,6 +79,7 @@ export function computeReveal(input: RevealInput): RoundReveal {
     (entry) => !entry.schooled && entry.answer !== null,
   );
   const headings = new Map<number, string>();
+  const phrases = new Map<number, string>();
   for (const entry of schooled) {
     const group = entry.group as number;
     let heading = headings.get(group);
@@ -86,8 +89,22 @@ export function computeReveal(input: RevealInput): RoundReveal {
       headings.set(group, heading);
     }
     entry.heading = heading;
+    let phrase = phrases.get(group);
+    if (phrase === undefined) {
+      phrase = pickPhrase(
+        phraseSeed(input.roomId, input.roundIndex, group),
+        SCHOOLED_PHRASES,
+      );
+      phrases.set(group, phrase);
+    }
+    entry.phrase = phrase;
   }
   const unanswered = entries.filter((entry) => entry.answer === null);
+  const noAnswerPhrase = pickPhrase(
+    phraseSeed(input.roomId, input.roundIndex, "none"),
+    SCHOOLED_PHRASES,
+  );
+  for (const entry of unanswered) entry.phrase = noAnswerPhrase;
 
   return {
     roundIndex: input.roundIndex,
