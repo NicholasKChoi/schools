@@ -69,6 +69,25 @@ export const ReviewRequestSchema = z.object({
 export type ReviewRequest = z.infer<typeof ReviewRequestSchema>;
 export type ReviewOp = ReviewRequest["op"];
 
+export const SkipRequestSchema = z.object({
+  roundIndex: z.number().int().min(0),
+});
+export type SkipRequest = z.infer<typeof SkipRequestSchema>;
+
+export const EndRequestSchema = z.object({
+  from: z.discriminatedUnion("phase", [
+    z.object({
+      phase: z.literal("answering"),
+      roundIndex: z.number().int().min(0),
+    }),
+    z.object({
+      phase: z.literal("revealed"),
+      roundIndex: z.number().int().min(0),
+    }),
+  ]),
+});
+export type EndRequest = z.infer<typeof EndRequestSchema>;
+
 export const RemovePlayerRequestSchema = z.object({
   playerId: PlayerIdSchema,
 });

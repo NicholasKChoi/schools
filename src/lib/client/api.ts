@@ -4,9 +4,11 @@ import { ERROR_STATUS, type ErrorCode } from "@/lib/game/errors";
 import type {
   AdvanceRequest,
   CreateRoomRequest,
+  EndRequest,
   JoinRoomRequest,
   RemovePlayerRequest,
   ReviewRequest,
+  SkipRequest,
   SubmitAnswerRequest,
 } from "@/lib/game/schemas";
 import type {
@@ -120,4 +122,20 @@ export function removePlayer(
   req: RemovePlayerRequest,
 ): Promise<ApiResult<RoomView>> {
   return request("POST", roomPath(roomId, "remove"), session, req);
+}
+
+export function skipPrompt(
+  roomId: string,
+  session: Session,
+  req: SkipRequest,
+): Promise<ApiResult<RoomView>> {
+  return request("POST", roomPath(roomId, "skip"), session, req);
+}
+
+export function endGame(
+  roomId: string,
+  session: Session,
+  req: EndRequest,
+): Promise<ApiResult<RoomView>> {
+  return request("POST", roomPath(roomId, "end"), session, req);
 }

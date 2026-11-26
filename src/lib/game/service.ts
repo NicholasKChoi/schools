@@ -23,12 +23,15 @@ import { normalizeAnswer } from "./normalize";
 import { applyReview, nextReview } from "./review";
 import {
   buildRoomView,
+  endEarly,
   endGame,
+  isDiscarded,
   lockDrinks,
   markRevealed,
   removedIds,
   removeFromRoom,
   shouldCloseRound,
+  skipRound,
   startRound,
   type ViewInput,
 } from "./rules";
@@ -36,9 +39,11 @@ import {
   normalizeName,
   type AdvanceRequest,
   type CreateRoomRequest,
+  type EndRequest,
   type JoinRoomRequest,
   type RemovePlayerRequest,
   type ReviewRequest,
+  type SkipRequest,
   type SubmitAnswerRequest,
 } from "./schemas";
 import type {
@@ -64,7 +69,7 @@ type AuthedRoom = {
   viewer: Viewer;
 };
 
-/** Swap attempts per finalize step, advance, review edit, or removal before giving up. */
+/** Swap attempts per finalize step, advance, review edit, removal, skip, or end before giving up. */
 const SWAP_ATTEMPTS = 3;
 
 const roomNotFound = () =>
@@ -235,6 +240,8 @@ async function revealInput(
   if ((doc.phase !== "revealed" && doc.phase !== "ended") || doc.round === null) {
     return null;
   }
+  // A finalize that lost to the end may have stored a reveal for a discarded round; it is never shown.
+  if (isDiscarded(doc)) return null;
   return rawReveal(deps, roomId, doc);
 }
 
@@ -391,7 +398,10 @@ export async function submitAnswer(
   return buildView(deps, { ...room, doc: finalized.doc }, finalized.reveal);
 }
 
-function matchesFrom(from: AdvanceRequest["from"], doc: RoomDoc): boolean {
+function matchesFrom(
+  from: AdvanceRequest["from"] | EndRequest["from"],
+  doc: RoomDoc,
+): boolean {
   return (
     from.phase === doc.phase && from.roundIndex === (doc.round?.index ?? null)
   );
@@ -516,6 +526,80 @@ export async function removePlayer(
     const swapped = { ...removeFromRoom(doc, req.playerId), version: doc.version + 1 };
     if (await deps.store.swapRoom(roomId, doc.version, swapped)) {
       return buildView(deps, { ...room, doc: swapped, players });
+    }
+    doc = await loadRoom(deps, roomId);
+  }
+  throw staleState();
+}
+
+/**
+ * Leaves the answering round with no reveal and no drinks: to the next round, or on the last prompt
+ * to `ended` with the round discarded. The round is closed before the swap, so no answer lands once
+ * the room has moved on; after lost swaps it stays closed and `answering`, and a retry can still skip it.
+ */
+export async function skipPrompt(
+  deps: GameDeps,
+  rawRoomId: string,
+  auth: AuthInput,
+  req: SkipRequest,
+): Promise<RoomView> {
+  const room = await authenticate(deps, rawRoomId, auth);
+  if (room.viewer.role !== "host") {
+    throw new GameError("not_host", "Only the host can skip the prompt.");
+  }
+  const { roomId } = room;
+  let doc = (await finalizeRound(deps, roomId, room.doc)).doc;
+  for (let attempt = 0; attempt < SWAP_ATTEMPTS; attempt++) {
+    if (doc.phase !== "answering" || doc.round?.index !== req.roundIndex) {
+      throw staleState();
+    }
+    const index = req.roundIndex + 1;
+    const nextPrompt =
+      index < doc.promptCount ? await loadPrompt(deps, roomId, index) : null;
+    const players = await deps.store.listPlayers(roomId);
+    const removed = removedIds(doc);
+    const active = players.filter((p) => !removed.includes(p.playerId));
+    await deps.store.closeRound(roomId, req.roundIndex, doc.expiresAt);
+    const next = skipRound(doc, active, nextPrompt, deps.now());
+    const swapped = { ...next, version: doc.version + 1 };
+    if (await deps.store.swapRoom(roomId, doc.version, swapped)) {
+      return buildView(deps, { ...room, doc: swapped, players });
+    }
+    doc = await loadRoom(deps, roomId);
+  }
+  throw staleState();
+}
+
+/**
+ * Ends the game from `answering` (the round is closed, then discarded with no drinks) or from
+ * `revealed` (the round's reviewed drinks are locked in the same swap, and the review is kept).
+ */
+export async function endGameEarly(
+  deps: GameDeps,
+  rawRoomId: string,
+  auth: AuthInput,
+  req: EndRequest,
+): Promise<RoomView> {
+  const room = await authenticate(deps, rawRoomId, auth);
+  if (room.viewer.role !== "host") {
+    throw new GameError("not_host", "Only the host can end the game.");
+  }
+  const { roomId } = room;
+  let doc = (await finalizeRound(deps, roomId, room.doc)).doc;
+  for (let attempt = 0; attempt < SWAP_ATTEMPTS; attempt++) {
+    if (!matchesFrom(req.from, doc)) throw staleState();
+    let raw: RoundReveal | null = null;
+    let next: RoomDoc;
+    if (req.from.phase === "answering") {
+      await deps.store.closeRound(roomId, req.from.roundIndex, doc.expiresAt);
+      next = endEarly(doc);
+    } else {
+      raw = await rawReveal(deps, roomId, doc);
+      next = endEarly(lockDrinks(doc, applyReview(raw, doc.review ?? null, roomId)));
+    }
+    const swapped = { ...next, version: doc.version + 1 };
+    if (await deps.store.swapRoom(roomId, doc.version, swapped)) {
+      return buildView(deps, { ...room, doc: swapped }, raw);
     }
     doc = await loadRoom(deps, roomId);
   }

@@ -3,11 +3,13 @@ import { describe, expect, it } from "vitest";
 import { ROUND_GRACE_MS } from "./limits";
 import {
   buildRoomView,
+  endEarly,
   endGame,
   lockDrinks,
   markRevealed,
   removeFromRoom,
   shouldCloseRound,
+  skipRound,
   startRound,
   type ViewInput,
 } from "./rules";
@@ -174,6 +176,75 @@ describe("markRevealed and endGame", () => {
     ["endGame from ended", endGame, doc({ phase: "ended", promptCount: 2, round: round({ index: 1 }) })],
   ])("%s throws", (_name, transition, from) => {
     expect(() => transition(from)).toThrow(Error);
+  });
+});
+
+describe("skipRound", () => {
+  const answeringDoc = (over: Partial<RoomDoc> = {}) =>
+    doc({ promptCount: 3, round: round({ index: 1, prompt: "skipped-prompt-secret" }), drinks: { pa: 2 }, ...over });
+
+  it("starts the next round from answering with the prompt, the clock, and the players given", () => {
+    const before = answeringDoc({ timerSeconds: 30 });
+    const input = structuredClone(before);
+
+    const next = skipRound(input, [dee, bob, ann], prompt, 90_000);
+
+    expect(JSON.stringify(next)).not.toContain("skipped-prompt-secret");
+    expect(next).toEqual({
+      ...before,
+      phase: "answering",
+      review: null,
+      round: { index: 2, prompt: "Name a colour", startedAt: 90_000, deadline: 120_000, playerIds: ["pa", "pb", "pd"] },
+    });
+    expect(input).toEqual(before);
+  });
+
+  it("ends the game with the round discarded on the last prompt, reading no prompt", () => {
+    const before = answeringDoc({ promptCount: 2 });
+
+    const next = skipRound(before, [ann, bob], null, 90_000);
+
+    expect(next).toEqual({ ...before, phase: "ended", round: { ...before.round, discarded: true } });
+  });
+
+  it.each<[string, RoomDoc]>([
+    ["lobby", lobbyDoc],
+    ["revealed", answeringDoc({ phase: "revealed" })],
+    ["ended", answeringDoc({ phase: "ended" })],
+  ])("throws from %s", (_name, from) => {
+    expect(() => skipRound(from, [ann, bob], prompt, 0)).toThrow(/^skipRound:/);
+  });
+
+  it("throws when a next round has no prompt", () => {
+    expect(() => skipRound(answeringDoc(), [ann], null, 0)).toThrow(/needs its prompt/);
+  });
+});
+
+describe("endEarly", () => {
+  const review = { roundIndex: 1, merges: [[0, 1]], rejected: ["pa"] };
+
+  it.each<[string, RoomDoc, RoundState]>([
+    ["from answering discards the round", doc({ drinks: { pa: 1 }, review: null }), { ...round(), discarded: true }],
+    ["from revealed keeps the round and the review", doc({ phase: "revealed", drinks: { pa: 1 }, review }), round()],
+  ])("%s", (_name, before, endedRound) => {
+    const input = structuredClone(before);
+
+    const next = endEarly(input);
+
+    expect(next).toEqual({ ...before, phase: "ended", round: endedRound });
+    expect(input).toEqual(before);
+  });
+
+  it("leaves discarded absent from revealed, not undefined-valued", () => {
+    const next = endEarly(doc({ phase: "revealed" }));
+    expect(next.round !== null && Object.hasOwn(next.round, "discarded")).toBe(false);
+  });
+
+  it.each<[string, RoomDoc]>([
+    ["lobby", lobbyDoc],
+    ["ended", doc({ phase: "ended" })],
+  ])("throws from %s", (_name, from) => {
+    expect(() => endEarly(from)).toThrow(/^endEarly:/);
   });
 });
 
@@ -463,9 +534,28 @@ describe("buildRoomView per phase", () => {
     expect(view.serverNow).toBe(999_999);
   });
 
+  const discardedDoc = doc({ phase: "ended", round: round({ discarded: true }) });
+
+  it.each<[string, Viewer]>([
+    ["the host", hostViewer],
+    ["a round player", viewerFor(ann)],
+  ])("ended with a discarded round keeps the round with no answers and no reveal for %s", (_name, viewer) => {
+    const view = buildRoomView(viewInput({ doc: discardedDoc, viewer, answering: null }));
+
+    expect(view.round).toEqual({
+      index: 1,
+      prompt: "Name a fruit",
+      deadline: 65_000,
+      playerIds: ["pa", "pb", "pc"],
+      answeredPlayerIds: [],
+      myAnswer: null,
+    });
+  });
+
   const answeringInput = { answeredPlayerIds: [], myAnswer: null };
 
   it.each<[string, ViewInput, RegExp]>([
+    ["a reveal for a discarded round", viewInput({ doc: discardedDoc, answering: null, reveal }), /reveal given for a discarded round/],
     ["answering without answering input", viewInput({ answering: null }), /needs its answering input/],
     ["answering input in the lobby", viewInput({ doc: lobbyDoc, answering: answeringInput }), /answering input given/],
     ["answering input in revealed", viewInput({ doc: doc({ phase: "revealed" }), answering: answeringInput, reveal }), /answering input given/],

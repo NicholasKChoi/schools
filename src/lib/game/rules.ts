@@ -19,7 +19,10 @@ export type ViewInput = {
   viewer: Viewer;
   /** Non-null iff doc.phase === "answering". */
   answering: { answeredPlayerIds: string[]; myAnswer: string | null } | null;
-  /** Non-null iff doc.phase is "revealed" or "ended"; already reviewed. */
+  /**
+   * Non-null iff doc.phase is "revealed", or "ended" with a round that was not discarded; already
+   * reviewed. A reveal given for a discarded round is an input error.
+   */
   reveal: RoundReveal | null;
   /** Becomes serverNow. */
   now: number;
@@ -53,6 +56,16 @@ export function startRound(
   if (!follows || index >= doc.promptCount) {
     throw new Error(`startRound: round ${index} cannot start from phase ${doc.phase}`);
   }
+  return answeringRound(doc, players, prompt, index, now);
+}
+
+function answeringRound(
+  doc: RoomDoc,
+  players: PlayerRecord[],
+  prompt: Prompt,
+  index: number,
+  now: number,
+): RoomDoc {
   return {
     ...doc,
     phase: "answering",
@@ -66,6 +79,43 @@ export function startRound(
     },
   };
 }
+
+/**
+ * From `answering`, the next round; on the last prompt, the `ended` doc with the round discarded.
+ * `nextPrompt` is read only when there is a next round, so it is null on the last prompt.
+ */
+export function skipRound(
+  doc: RoomDoc,
+  players: PlayerRecord[],
+  nextPrompt: Prompt | null,
+  now: number,
+): RoomDoc {
+  if (doc.phase !== "answering" || doc.round === null) {
+    throw new Error(`skipRound: phase ${doc.phase} is not answering`);
+  }
+  const index = doc.round.index + 1;
+  if (index >= doc.promptCount) return endEarly(doc);
+  if (nextPrompt === null) {
+    throw new Error(`skipRound: round ${index} needs its prompt`);
+  }
+  return answeringRound(doc, players, nextPrompt, index, now);
+}
+
+/**
+ * From `answering`, ends with the round discarded; from `revealed`, ends with the round and review
+ * kept (the caller locks the round's drinks first).
+ */
+export function endEarly(doc: RoomDoc): RoomDoc {
+  const round = doc.round;
+  if (round === null || (doc.phase !== "answering" && doc.phase !== "revealed")) {
+    throw new Error(`endEarly: phase ${doc.phase} cannot end early`);
+  }
+  if (doc.phase === "revealed") return { ...doc, phase: "ended" };
+  return { ...doc, phase: "ended", round: { ...round, discarded: true } };
+}
+
+export const isDiscarded = (doc: RoomDoc): boolean =>
+  doc.phase === "ended" && doc.round?.discarded === true;
 
 export function markRevealed(doc: RoomDoc): RoomDoc {
   if (doc.phase !== "answering") {
@@ -154,6 +204,7 @@ function roundAnswers(input: ViewInput, round: RoundState): RoundAnswers {
       myAnswer: answering.myAnswer,
     };
   }
+  if (isDiscarded(doc)) return { answeredPlayerIds: [], myAnswer: null };
   if (reveal === null) {
     throw new Error(`buildRoomView: a ${doc.phase} room needs its reveal`);
   }
@@ -191,6 +242,9 @@ export function buildRoomView(input: ViewInput): RoomView {
   const revealPhase = doc.phase === "revealed" || doc.phase === "ended";
   if (input.reveal !== null && !revealPhase) {
     throw new Error(`buildRoomView: reveal given in phase ${doc.phase}`);
+  }
+  if (input.reveal !== null && isDiscarded(doc)) {
+    throw new Error("buildRoomView: reveal given for a discarded round");
   }
   const removed = new Set(removedIds(doc));
   const locked = doc.drinks ?? {};
