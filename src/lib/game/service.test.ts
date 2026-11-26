@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createMemoryRoomStore } from "@/lib/store/memory";
 import type { RoomStore } from "@/lib/store/types";
 import { hashToken, verifyPassword } from "./auth";
@@ -28,6 +28,12 @@ import {
   type GameDeps,
 } from "./service";
 import type { GamePhase, Prompt, RoomDoc, RoomView, RoundReveal, Session } from "./types";
+
+const nextRoomIds = vi.hoisted(() => ({ queue: [] as string[] }));
+vi.mock("./auth", async (importOriginal) => {
+  const original = await importOriginal<typeof import("./auth")>();
+  return { ...original, newRoomId: () => nextRoomIds.queue.shift() ?? original.newRoomId() };
+});
 
 const T0 = 1_800_000_000_000;
 
@@ -625,14 +631,14 @@ const pastGrace = (r: RoundRoom) => {
 };
 
 /** What computeReveal gives for the current round's stored answers, round players, and prompt. */
-async function expectedReveal(r: RoundRoom): Promise<RoundReveal> {
+async function expectedReveal(r: RoundRoom, computeRoomId = r.roomId): Promise<RoundReveal> {
   const round = (await storedDoc(r.env, r.roomId)).round;
   if (round === null) throw new Error("the room has no round");
   const players = (await r.env.inner.listPlayers(r.roomId)).filter((p) => round.playerIds.includes(p.playerId));
   const roundPrompt = await r.env.inner.getPrompt(r.roomId, round.index);
   if (roundPrompt === null) throw new Error(`no prompt ${round.index}`);
   const answers = await r.env.inner.listAnswers(r.roomId, round.index);
-  return computeReveal({ roundIndex: round.index, prompt: roundPrompt, players, answers });
+  return computeReveal({ roomId: computeRoomId, roundIndex: round.index, prompt: roundPrompt, players, answers });
 }
 
 async function snapshot(r: RoundRoom) {
@@ -815,6 +821,48 @@ describe("reveal content", () => {
       expect(reveal?.entries.filter((e) => e.schooled).map((e) => e.playerId)).toEqual([playerId(r.ann), playerId(r.bob)]);
       expect(reveal?.entries.find((e) => e.playerId === playerId(cy))).toMatchObject({ answer: texts.at(-1), schooled: false });
     }
+  });
+});
+
+describe("reveal phrases", () => {
+  const ROOM_A = "k3m7pq2xya";
+  const ROOM_B = "k3m7pq2xyb";
+
+  async function closedRoom(roomId: string) {
+    nextRoomIds.queue.push(roomId);
+    const r = await roundRoom();
+    expect(r.roomId).toBe(roomId);
+    await answer(r, r.ann, "Pizza");
+    await answer(r, r.bob, "pizza");
+    return r;
+  }
+
+  const phrasesOf = (reveal: RoundReveal | null) => reveal?.entries.map((e) => e.phrase);
+
+  it("passes the room's own id to computeReveal", async () => {
+    const a = await closedRoom(ROOM_A);
+    const b = await closedRoom(ROOM_B);
+
+    const asRoom = async (r: RoundRoom, roomId: string) => phrasesOf(await expectedReveal(r, roomId));
+    expect(await asRoom(a, ROOM_A)).not.toEqual(await asRoom(a, ROOM_B));
+
+    const storedA = (await snapshot(a)).reveal;
+    const storedB = (await snapshot(b)).reveal;
+    expect(phrasesOf(storedA)).toEqual(await asRoom(a, ROOM_A));
+    expect(phrasesOf(storedB)).toEqual(await asRoom(b, ROOM_B));
+    expect(phrasesOf(storedA)).not.toEqual(phrasesOf(storedB));
+  });
+
+  it("gives the host and a player the same stored phrases on every read, without recomputing", async () => {
+    const r = await closedRoom(ROOM_A);
+    const listed = r.env.calls.listAnswers;
+    const stored = (await snapshot(r)).reveal;
+    expect(stored?.entries.every((e) => typeof e.phrase === "string")).toBe(true);
+
+    for (const auth of [r.host, r.ann, r.host, r.bob, r.ann]) {
+      expect(phrasesOf((await view(r, auth)).reveal)).toEqual(phrasesOf(stored));
+    }
+    expect(r.env.calls.listAnswers).toBe(listed);
   });
 });
 

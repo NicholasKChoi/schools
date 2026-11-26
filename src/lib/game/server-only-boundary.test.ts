@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 
 // Vitest aliases "server-only" to a stub, so no other test notices a dropped marker or a client import; `next build` catches a client import only when a route's module graph reaches it.
 const REPO_ROOT = fileURLToPath(new URL("../../../", import.meta.url));
-const MATCHING_MODULES = ["src/lib/game/normalize", "src/lib/game/match"];
+const SERVER_ONLY_MODULES = ["src/lib/game/normalize", "src/lib/game/match", "src/lib/game/phrases"];
 
 const LEADING_TRIVIA = /^(?:\s+|\/\/[^\n]*|\/\*[\s\S]*?\*\/)*/;
 const SERVER_ONLY_IMPORT = /^import\s*(["'])server-only\1\s*(?:;|\n|$)/;
@@ -24,13 +24,13 @@ function resolveSpecifier(fromPath: string, specifier: string): string | null {
   return target.replace(/\.(?:ts|tsx|js)$/, "");
 }
 
-function clientImportersOfMatching(files: [string, string][]): string[] {
+function clientImportersOfServerOnly(files: [string, string][]): string[] {
   return files
     .filter(([, source]) => USE_CLIENT.test(firstStatement(source)))
     .filter(([file, source]) =>
       [...source.matchAll(MODULE_SPECIFIER)].some((m) => {
         const target = resolveSpecifier(file, m[2]);
-        return target !== null && MATCHING_MODULES.includes(target);
+        return target !== null && SERVER_ONLY_MODULES.includes(target);
       }),
     )
     .map(([file]) => file);
@@ -46,14 +46,14 @@ function sourceFilesOnDisk(): [string, string][] {
     });
 }
 
-describe("matching modules are server-only", () => {
-  it.each(MATCHING_MODULES)("%s starts with import \"server-only\"", (module) => {
+describe("game modules are server-only", () => {
+  it.each(SERVER_ONLY_MODULES)("%s starts with import \"server-only\"", (module) => {
     const source = readFileSync(path.join(REPO_ROOT, `${module}.ts`), "utf8");
     expect(firstStatement(source)).toMatch(SERVER_ONLY_IMPORT);
   });
 });
 
-describe("clientImportersOfMatching", () => {
+describe("clientImportersOfServerOnly", () => {
   it.each<[string, string, string, boolean]>([
     [
       "client importing the normalizer by alias",
@@ -77,6 +77,12 @@ describe("clientImportersOfMatching", () => {
       "client importing the matcher from the same directory",
       "src/lib/game/a.ts",
       `"use client";\nimport { answerKey } from "./match";\n`,
+      true,
+    ],
+    [
+      "client importing the phrase module by alias",
+      "src/components/a.tsx",
+      `"use client";\nimport { pickPhrase } from "@/lib/game/phrases";\n`,
       true,
     ],
     [
@@ -104,14 +110,14 @@ describe("clientImportersOfMatching", () => {
       false,
     ],
   ])("%s", (_name, file, source, flagged) => {
-    expect(clientImportersOfMatching([[file, source]])).toEqual(flagged ? [file] : []);
+    expect(clientImportersOfServerOnly([[file, source]])).toEqual(flagged ? [file] : []);
   });
 });
 
 describe("source tree", () => {
-  it("has no client file importing the matching modules", () => {
+  it("has no client file importing the server-only modules", () => {
     const files = sourceFilesOnDisk();
     expect(files.map(([file]) => file)).toContain("src/lib/game/match.ts");
-    expect(clientImportersOfMatching(files)).toEqual([]);
+    expect(clientImportersOfServerOnly(files)).toEqual([]);
   });
 });
