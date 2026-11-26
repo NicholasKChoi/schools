@@ -1,5 +1,5 @@
 import "server-only";
-import { normalizeAnswer } from "./normalize";
+import { normalizeAnswer, readableAnswer } from "./normalize";
 import type { PlayerRecord, Prompt, RevealEntry, RoundReveal } from "./types";
 
 /** Normalized accepted-answer text to the lowest list index that normalizes to it. */
@@ -76,6 +76,17 @@ export function computeReveal(input: RevealInput): RoundReveal {
   const unschooled = entries.filter(
     (entry) => !entry.schooled && entry.answer !== null,
   );
+  const headings = new Map<number, string>();
+  for (const entry of schooled) {
+    const group = entry.group as number;
+    let heading = headings.get(group);
+    if (heading === undefined) {
+      const first = entry.answer as string;
+      heading = readableAnswer(first) || first;
+      headings.set(group, heading);
+    }
+    entry.heading = heading;
+  }
   const unanswered = entries.filter((entry) => entry.answer === null);
 
   return {

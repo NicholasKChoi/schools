@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { GamePhase, RevealEntry, RoomView, Session } from "@/lib/game/types";
 import { RevealView } from "./reveal-view";
@@ -11,11 +11,12 @@ const playerSession: Session = { role: "player", playerId: "aaaaaaaaaaaa", token
 
 /**
  * Server order: the schooled group first, then unschooled answers, then no answer. Regrouping by
- * displayed text would split "Taco"/"tacos" and join "Pizza"/"PIZZA".
+ * displayed text would split "Taco"/"tacos" and join "Pizza"/"PIZZA". The group's heading is
+ * "taco", the first member's readable form, which matches neither member's answer text.
  */
 const defaultEntries: RevealEntry[] = [
-  { playerId: "zzzzzzzzzzzz", name: "Zoe", answer: "Taco", group: 0, schooled: true },
-  { playerId: "aaaaaaaaaaaa", name: "Ann", answer: "tacos", group: 0, schooled: true },
+  { playerId: "zzzzzzzzzzzz", name: "Zoe", answer: "Taco", group: 0, schooled: true, heading: "taco" },
+  { playerId: "aaaaaaaaaaaa", name: "Ann", answer: "tacos", group: 0, schooled: true, heading: "taco" },
   { playerId: "mmmmmmmmmmmm", name: "Mia", answer: "Pizza", group: 1, schooled: false },
   { playerId: "bbbbbbbbbbbb", name: "Bob", answer: "PIZZA", group: 2, schooled: false },
   { playerId: "eeeeeeeeeeee", name: "Eve", answer: null, group: null, schooled: true },
@@ -55,28 +56,42 @@ afterEach(() => {
   cleanup();
 });
 
+const sectionNames = (section: HTMLElement) =>
+  Array.from(section.querySelectorAll("li"), (li) => li.textContent);
+
 describe("RevealView entries", () => {
-  it("renders entries in server order, grouped and marked as sent", () => {
+  it("renders one section per schooled group in server order, with a heading, names and one marker", () => {
     const { container } = renderReveal(makeView("revealed", hostViewer), hostSession);
 
-    expect(screen.getByText("Name a food")).toBeTruthy();
-    const rows = Array.from(container.querySelectorAll("li li"), (li) => ({
-      name: li.children[0].textContent,
-      answer: li.children[1].textContent,
-      schooled: /schooled/i.test(li.textContent ?? ""),
-    }));
-    expect(rows).toEqual([
-      { name: "Zoe", answer: "Taco", schooled: true },
-      { name: "Ann", answer: "tacos", schooled: true },
-      { name: "Mia", answer: "Pizza", schooled: false },
-      { name: "Bob", answer: "PIZZA", schooled: false },
-      { name: "Eve", answer: "no answer", schooled: true },
-    ]);
+    expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("Name a food");
+    const sections = Array.from(container.querySelectorAll("ol > li > section"), (s) => s as HTMLElement);
+    expect(sections).toHaveLength(2);
 
-    const groups = Array.from(container.querySelectorAll("ol > li"), (group) =>
-      Array.from(group.querySelectorAll("li"), (li) => li.children[0].textContent),
-    );
-    expect(groups).toEqual([["Zoe", "Ann"], ["Mia"], ["Bob"], ["Eve"]]);
+    const [tacos, none] = sections;
+    expect(within(tacos).getAllByRole("heading").map((h) => [h.tagName, h.textContent])).toEqual([["H3", "taco"]]);
+    expect(sectionNames(tacos)).toEqual(["Zoe", "Ann"]);
+    expect(within(tacos).getAllByText("Schooled!")).toHaveLength(1);
+    expect(tacos.textContent).not.toMatch(/tacos|Taco/);
+
+    expect(within(none).getByRole("heading").textContent).toBe("No answer");
+    expect(sectionNames(none)).toEqual(["Eve"]);
+    expect(within(none).getAllByText("Schooled!")).toHaveLength(1);
+  });
+
+  it("renders an unschooled entry as name and answer with no marker or section heading", () => {
+    const { container } = renderReveal(makeView("revealed", hostViewer), hostSession);
+
+    const rows = Array.from(container.querySelectorAll("ol > li"), (li) => li.textContent);
+    expect(rows.slice(1, 3)).toEqual(["MiaPizza", "BobPIZZA"]);
+    expect(screen.getAllByRole("heading").map((h) => h.textContent)).toEqual(["Name a food", "taco", "No answer"]);
+    expect(screen.getAllByText("Schooled!")).toHaveLength(2);
+  });
+
+  it("falls back to the first entry's answer as the heading when a stored reveal has no heading", () => {
+    const stored = defaultEntries.map((entry) => ({ ...entry, heading: undefined }));
+    renderReveal(makeView("revealed", hostViewer, stored), hostSession);
+
+    expect(screen.getByRole("heading", { level: 3, name: "Taco" })).toBeTruthy();
   });
 });
 
@@ -90,22 +105,23 @@ describe("RevealView no-answer entries", () => {
   });
   const taco = { playerId: "tttttttttttt", name: "Tom", answer: "Taco", group: 0, schooled: false };
 
-  it("shows neighbouring no-answer entries as one group", () => {
+  it("shows neighbouring no-answer entries as one section", () => {
     const view = makeView("revealed", hostViewer, [taco, noAnswer("n1n1n1n1n1n1", "Nia"), noAnswer("n2n2n2n2n2n2", "Ned")]);
     const { container } = renderReveal(view, hostSession);
 
-    const groups = Array.from(container.querySelectorAll("ol > li"), (group) =>
-      Array.from(group.querySelectorAll("li"), (li) => li.children[0].textContent),
-    );
-    expect(groups).toEqual([["Tom"], ["Nia", "Ned"]]);
+    const sections = container.querySelectorAll<HTMLElement>("ol > li > section");
+    expect(sections).toHaveLength(1);
+    expect(sectionNames(sections[0])).toEqual(["Nia", "Ned"]);
   });
 
-  it("marks a lone no-answer entry as schooled", () => {
+  it("shows a lone no-answer entry as a section headed no answer with one marker", () => {
     const view = makeView("revealed", hostViewer, [taco, noAnswer("n1n1n1n1n1n1", "Nia")]);
     const { container } = renderReveal(view, hostSession);
 
-    const rows = Array.from(container.querySelectorAll("li li"), (li) => li.textContent);
-    expect(rows[1]).toMatch(/no answer.*Schooled!/);
+    const section = container.querySelector<HTMLElement>("ol > li > section")!;
+    expect(within(section).getByRole("heading", { level: 3 }).textContent).toBe("No answer");
+    expect(sectionNames(section)).toEqual(["Nia"]);
+    expect(within(section).getAllByText("Schooled!")).toHaveLength(1);
   });
 });
 

@@ -75,6 +75,13 @@ export type RevealEntry = {
   group: number | null;
   /** True iff the answer is null, or another entry has the same group. */
   schooled: boolean;
+  /**
+   * Set by the server, and only displayed by clients, iff the entry has an answer and is schooled:
+   * the readable form of the group's first member's answer, or that member's answer text when the
+   * readable form is empty; the same on every entry of the group.
+   * Absent on unschooled and no-answer entries, and on reveals stored before it existed.
+   */
+  heading?: string;
 };
 
 export type RoundReveal = { roundIndex: number; entries: RevealEntry[] };

@@ -186,10 +186,71 @@ describe("computeReveal", () => {
     expect(reveal).toEqual({
       roundIndex: 3,
       entries: [
-        { playerId: "p2", name: "Name p2", answer: "Kilimanjaro", group: 1, schooled: true },
-        { playerId: "p3", name: "Name p3", answer: "kilimanjaro", group: 1, schooled: true },
+        { playerId: "p2", name: "Name p2", answer: "Kilimanjaro", group: 1, schooled: true, heading: "kilimanjaro" },
+        { playerId: "p3", name: "Name p3", answer: "kilimanjaro", group: 1, schooled: true, heading: "kilimanjaro" },
         { playerId: "p1", name: "Name p1", answer: "Mount Everest", group: 0, schooled: false },
       ],
+    });
+  });
+
+  describe("heading", () => {
+    const headings = (list: string[], ids: string[], answers: Record<string, string>) =>
+      computeReveal({ roundIndex: 0, prompt: prompt(...list), players: players(...ids), answers }).entries.map(
+        (e) => e.heading,
+      );
+
+    it("is the readable form of the first member's answer for a listed group, not the listed text or a key", () => {
+      const result = headings(["Mac and Cheese"], ["p1", "p2", "p3"], {
+        p1: "mac & cheese!!",
+        p2: "MAC AND  CHEESE",
+        p3: "Mac and cheese",
+      });
+      expect(result).toEqual(["mac and cheese", "mac and cheese", "mac and cheese"]);
+    });
+
+    it("is the first member's readable form for an unlisted group, not raw text, the strict value or an n: key", () => {
+      const result = headings(["Boston"], ["p1", "p2"], { p1: "  The  Big   Apple! ", p2: "big apple" });
+      expect(result).toEqual(["the big apple", "the big apple"]);
+    });
+
+    it("gives every member the first member's form when readable forms differ", () => {
+      expect(headings([], ["p1", "p2"], { p1: "Taco", p2: "tacos" })).toEqual(["taco", "taco"]);
+      expect(headings([], ["p1", "p2"], { p1: "tacos", p2: "Taco" })).toEqual(["tacos", "tacos"]);
+    });
+
+    it("falls back to the first member's display text when the readable form is empty", () => {
+      expect(headings([], ["p1", "p2"], { p1: " ?!  ", p2: "!?" })).toEqual(["?!", "?!"]);
+    });
+
+    it("is present only on schooled answered entries", () => {
+      const { entries } = computeReveal({
+        roundIndex: 0,
+        prompt: prompt(),
+        players: players("p1", "p2", "p3", "p4", "p5", "p6"),
+        answers: { p1: "Taco", p2: "Pizza", p3: "taco", p4: "pizza", p5: "Sushi" },
+      });
+      expect(entries.map((e) => e.playerId)).toEqual(["p1", "p3", "p2", "p4", "p5", "p6"]);
+      expect(entries.map((e) => "heading" in e)).toEqual([true, true, true, true, false, false]);
+      expect(entries.map((e) => e.heading)).toEqual(["taco", "taco", "pizza", "pizza", undefined, undefined]);
+    });
+
+    it("keeps accepted-answer text and keys out of the serialized reveal", () => {
+      const listed = prompt("Mac and Cheese", "Boston", "Chicago");
+      const reveal = computeReveal({
+        roundIndex: 0,
+        prompt: listed,
+        players: players("p1", "p2"),
+        answers: { p1: "Macs & Cheeses!", p2: "mac and cheeses" },
+      });
+      expect(answerKey("Macs & Cheeses!", buildAnswerIndex(listed))).toBe("a:0");
+      expect(reveal.entries.map((e) => [e.schooled, e.group])).toEqual([
+        [true, 0],
+        [true, 0],
+      ]);
+      const json = JSON.stringify(reveal);
+      for (const leak of ["Mac and Cheese", "mac and cheese\"", "macandchees", "Boston", "Chicago", "a:", "n:"]) {
+        expect(json).not.toContain(leak);
+      }
     });
   });
 });

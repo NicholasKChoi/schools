@@ -301,7 +301,7 @@ describe("RoomScreen phases", () => {
     setHook({ view: views.revealed });
     await renderScreen();
     expect(screen.getByText("Name a revealed state")).toBeTruthy();
-    expect(screen.getAllByText("Schooled!")).toHaveLength(2);
+    expect(screen.getAllByText("Schooled!")).toHaveLength(1);
     expect(screen.getByRole("button", { name: /^(Next prompt|End game)$/ })).toBeTruthy();
     expect(screen.queryByText("Game over")).toBeNull();
   });
@@ -311,7 +311,7 @@ describe("RoomScreen phases", () => {
     await renderScreen();
     expect(screen.getByRole("heading", { name: "Game over" })).toBeTruthy();
     expect(screen.getByText("Name an ended state")).toBeTruthy();
-    expect(screen.getAllByText("Schooled!")).toHaveLength(2);
+    expect(screen.getAllByText("Schooled!")).toHaveLength(1);
     expect(homeLink(/new room/i)).toBe("/");
     expect(screen.queryByRole("button")).toBeNull();
   });
