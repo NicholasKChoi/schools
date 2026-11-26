@@ -6,7 +6,12 @@ import { describe, expect, it } from "vitest";
 
 // Vitest aliases "server-only" to a stub, so no other test notices a dropped marker or a client import; `next build` catches a client import only when a route's module graph reaches it.
 const REPO_ROOT = fileURLToPath(new URL("../../../", import.meta.url));
-const SERVER_ONLY_MODULES = ["src/lib/game/normalize", "src/lib/game/match", "src/lib/game/phrases"];
+const SERVER_ONLY_MODULES = [
+  "src/lib/game/normalize",
+  "src/lib/game/match",
+  "src/lib/game/phrases",
+  "src/lib/game/review",
+];
 
 const LEADING_TRIVIA = /^(?:\s+|\/\/[^\n]*|\/\*[\s\S]*?\*\/)*/;
 const SERVER_ONLY_IMPORT = /^import\s*(["'])server-only\1\s*(?:;|\n|$)/;
@@ -83,6 +88,12 @@ describe("clientImportersOfServerOnly", () => {
       "client importing the phrase module by alias",
       "src/components/a.tsx",
       `"use client";\nimport { pickPhrase } from "@/lib/game/phrases";\n`,
+      true,
+    ],
+    [
+      "client importing the review module by alias",
+      "src/components/a.tsx",
+      `"use client";\nimport { applyReview } from "@/lib/game/review";\n`,
       true,
     ],
     [
