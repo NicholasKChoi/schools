@@ -67,15 +67,3 @@ An example, one of three items split from a backlog triage:
     - A deleted build's link shows a blank page instead of "not found". Low.
 
 next: Q27
-
-## Q26: Plan M2 so SCH-022/SCH-023 (reveal sections, fun phrases) get criteria
-kind: handoff
-blocks: SCH-022 (Reveal groups as sections with answer heading), SCH-023 (Fun phrase per schooled group)
-options: A) Done | B) Not now
-recommendation: A: run /code-factory:manage game-mvp milestone M2 in an interactive session; M2 stage 0 (criteria) runs in chat
-thread: 1575366517510373500
-
-Q25 answered B: SCH-022 and SCH-023 belong to M2. M2 has no exit criteria yet and PROJECT.md designQuestions is chat, so a drive cannot start it. SCH-022 and SCH-023 are blocked until then; everything else is drained.
-- Run in a terminal in the code repo: /code-factory:manage game-mvp milestone M2
-
-### Answer

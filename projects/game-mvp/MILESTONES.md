@@ -39,9 +39,10 @@ Each criterion gets an id so tickets and evidence can point at it. Mark the kind
 
 ## M2: A full evening of play
 
-**Outcome:** A room runs smoothly for a couple of hours with ~30 players: fuzzy answer matching,
-drink counting with a screenshot-able summary, host controls (skip prompt, kick player, end game),
-rejoining after a dropped connection, and rooms expiring after 1 day.
+**Outcome:** A room runs smoothly for a couple of hours with ~30 players: a readable reveal, host
+review of answers, drink counting with a screenshot-able summary, host controls (skip prompt, kick
+player, end game), and rejoining after a dropped connection. Rooms already expire after 1 day (M1).
+Fuzzy matching moved to M3 (owner, 2026-11-25).
 
 **Host review on reveal (owner request, 2026-11-24):** on the reveal, the host's phone can **merge**
 two answer groups (e.g. `NYC` + `New York`, schooling those players) and **reject** an off-topic
@@ -54,14 +55,39 @@ rejected answer cost a drink.
 
 | id | criterion | kind | covered by | status |
 |----|-----------|------|------------|--------|
+| M2.1 | The reveal shows each schooled group as one section headed by its answer, with the players' names under it and a fun phrase for the group; no-answer players form their own section; unschooled answers show as before. | code | | open |
+| M2.2 | On the reveal, the host can merge two answer groups (the merged players are schooled) and reject an answer (it counts as no answer); every phone shows the result. | code | | open |
+| M2.3 | Each schooling adds to the player's drink tally, which lasts the whole game; the reveal shows the round's drinks, and the end screen shows every player's total as a summary that fits one phone screen for a screenshot. | code | | open |
+| M2.4 | The host can skip the current prompt, remove a player, and end the game early; every phone updates. | code | | open |
+| M2.5 | A player whose phone closed the tab or lost connection reopens the room link on the same phone and is back as the same player with their tally, also mid-round (the stored session already does this; tests prove it). | code | | open |
+| M2.6 | A game of at least 10 prompts with at least 5 phones is played on a Vercel preview deployment, with the host using merge, reject, and remove player at least once each. | evidence | | open |
 
 ### Delivery sequence
 
-1. Drink counting and summary.
-2. Host controls, including host review on reveal (merge / reject answers).
-3. Fuzzy matching.
-4. Rejoin and room expiry.
+1. Readable reveal (sections, headings, fun phrases).
+2. Host review on reveal (merge / reject answers).
+3. Drink counting and summary.
+4. Host controls (skip, remove player, end game) and rejoin.
 
 ### Safety and contracts
 
 - Score must survive reconnects for the whole evening.
+
+## M3: Fuzzy answer matching
+
+**Outcome:** Close but not identical answers are caught without the host spotting each one, building
+on M2's host merge.
+
+### Exit criteria
+
+| id | criterion | kind | covered by | status |
+|----|-----------|------|------------|--------|
+| M3.1 | When two answers do not match exactly but are close (fuzzy match), the host sees a suggested merge on the reveal to confirm or ignore. | code | | open |
+
+### Delivery sequence
+
+1. Fuzzy suggestions on the reveal, confirmed through M2's merge.
+
+### Safety and contracts
+
+- Matching stays programmatic, never AI (PROJECT.md Decisions).

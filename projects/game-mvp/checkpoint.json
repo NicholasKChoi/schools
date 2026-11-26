@@ -1,5 +1,10 @@
 {
  "openPRs": {},
  "retro": {},
- "lastBaseSha": "ccac5004f5eaf9b525ecd7943ace6aee6f9a4608"
+ "lastBaseSha": "ccac5004f5eaf9b525ecd7943ace6aee6f9a4608",
+ "milestone": {
+  "id": "M2",
+  "step": "1 design",
+  "waiting": []
+ }
 }
