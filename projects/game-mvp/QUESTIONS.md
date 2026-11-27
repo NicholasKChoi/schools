@@ -66,7 +66,7 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q31
+next: Q33
 
 ## Q30: Amend the 'one server-side matching function' invariant for host merge?
 kind: handoff
@@ -78,5 +78,32 @@ thread: 1575621251232170175
 
 SCH-025 (host review core) is spec_ready, but INVARIANTS.md 'One server-side matching function' will read oddly once host merge is a second source of sameness.
 - Spec-gate suggests an owner-approved wording amendment; nothing blocks without it.
+
+### Answer
+
+## Q31: SCH-027 follow-ups: 1 item (design doc text out of date)
+kind: decision
+blocks: none
+options: A) Keep defects only: none is a defect, so this drops it | B) Triage each | C) Drop all
+recommendation: C: a doc-text mismatch that changes no behavior
+priority: low
+thread: 1575666296421359626
+
+Follow-up from SCH-027 (host review core); not yet triaged.
+- design/M2.md says PlayerView.drinks only counts up and createRoom writes review/drinks/removedPlayerIds; the code does neither (reject/split lowers the live count; readers tolerate missing fields).
+- Design text is wrong, not the code; no behavior is affected (a nit).
+
+### Answer
+
+## Q32: SCH-029 follow-ups: 1 item (incomplete code comment)
+kind: decision
+blocks: none
+options: A) Keep defects only: none is a defect, so this drops it | B) Triage each | C) Drop all
+recommendation: C: a comment gap that changes no behavior
+priority: low
+thread: 1575666299424608256
+
+Follow-up from SCH-029 (skip prompt); not yet triaged.
+- RoomDoc.review comment in src/lib/game/types.ts says 'Reset to null by startRound' but skipRound also resets it (a nit: comment incomplete, no behavior change).
 
 ### Answer
