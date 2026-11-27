@@ -8,11 +8,15 @@
 - **Web app** (`src/app/**`): a single Next.js 16 App Router app (React 19, TypeScript, Tailwind CSS 4
   via the Turbopack loader). `next.config.ts` enables `cacheComponents` and `partialPrefetching`.
   - Pages: the home page (`src/app/page.tsx`, create-room form in `src/components/create-room-form.tsx`)
-    and the room page (`src/app/r/[roomId]/page.tsx`, rendered by `src/components/room/*`).
+    and the room page (`src/app/r/[roomId]/page.tsx`, rendered by `src/components/room/*`). Room views for
+    host actions and the end of the game: `src/components/room/host-controls.tsx` (host advance, skip
+    prompt, end game), `src/components/room/review-controls.tsx` (host reveal review),
+    `src/components/room/player-list.tsx` (host removes a player), and `src/components/room/summary-view.tsx`
+    (ended screen). `src/components/how-to-play.tsx` is the explainer on the home and room pages.
   - HTTP API (route handlers, no server actions): `src/app/api/rooms/route.ts` (create) and
-    `src/app/api/rooms/[roomId]/{join,state,answer,advance,review}/route.ts`, sharing `src/app/api/rooms/http.ts`.
+    `src/app/api/rooms/[roomId]/{join,state,answer,advance,review,remove,skip,end}/route.ts`, sharing `src/app/api/rooms/http.ts`.
   - Game service (`src/lib/game/service.ts`, server-only): `createRoom`, `joinRoom`, `getRoomView`,
-    `submitAnswer`, `advanceRoom`, `reviewRound`, over `GameDeps` (`store`, `now`).
+    `submitAnswer`, `advanceRoom`, `reviewRound`, `removePlayer`, `skipPrompt`, `endGameEarly`, over `GameDeps` (`store`, `now`).
   - Room store (`src/lib/store/*`, server-only): the `RoomStore` seam (`types.ts`), with Upstash Redis
     (`redis.ts`) and in-memory (`memory.ts`) implementations; `getRoomStore()` (`index.ts`) picks Redis
     when the store env is set, memory otherwise, and throws `store_unavailable` in production without it.
