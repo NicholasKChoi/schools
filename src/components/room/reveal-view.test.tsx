@@ -3,10 +3,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { reviewRound, type ApiResult } from "@/lib/client/api";
 import type { GamePhase, RevealEntry, RoomView, Session } from "@/lib/game/types";
 import { RevealView } from "./reveal-view";
+import { makeRoomView, ROOM_ID } from "./room-view-fixture";
 
 vi.mock("@/lib/client/api", () => ({ advanceRoom: vi.fn(), reviewRound: vi.fn(), skipPrompt: vi.fn(), endGame: vi.fn() }));
 
-const ROOM_ID = "k3m7pq2xya";
 const hostSession: Session = { role: "host", token: "host-token" };
 const playerSession: Session = { role: "player", playerId: "aaaaaaaaaaaa", token: "t" };
 
@@ -29,13 +29,10 @@ function makeView(
   entries: RevealEntry[] = defaultEntries,
   roundIndex = 1,
 ): RoomView {
-  return {
-    roomId: ROOM_ID,
-    serverNow: 1_700_000_000_000,
+  return makeRoomView({
     viewer,
     players: entries.map(({ playerId, name }) => ({ playerId, name, drinks: 0 })),
     promptCount: 5,
-    timerSeconds: 60,
     phase,
     round: {
       index: roundIndex,
@@ -46,7 +43,7 @@ function makeView(
       myAnswer: null,
     },
     reveal: { roundIndex: 1, entries },
-  };
+  });
 }
 
 const hostViewer: RoomView["viewer"] = { role: "host" };

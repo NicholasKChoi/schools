@@ -2,15 +2,15 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { submitAnswer, type ApiResult } from "@/lib/client/api";
 import { ANSWER_MAX_LEN } from "@/lib/game/limits";
-import type { RoomView, Session } from "@/lib/game/types";
+import type { PlayerView, RoomView, Session } from "@/lib/game/types";
 import { RoundView } from "./round-view";
+import { makeRoomView, ROOM_ID } from "./room-view-fixture";
 
 vi.mock("@/lib/client/api", () => ({ submitAnswer: vi.fn(), skipPrompt: vi.fn(), endGame: vi.fn() }));
 
 const submitMock = vi.mocked(submitAnswer);
 
 const NOW = 1_700_000_000_000;
-const ROOM_ID = "k3m7pq2xya";
 const ANN = "aaaaaaaaaaaa";
 const BEN = "bbbbbbbbbbbb";
 const CAT = "cccccccccccc";
@@ -18,6 +18,13 @@ const DAN = "dddddddddddd";
 
 const hostSession: Session = { role: "host", token: "host-token" };
 const annSession: Session = { role: "player", playerId: ANN, token: "ann-token" };
+
+const players: PlayerView[] = [
+  { playerId: ANN, name: "Annika", drinks: 0 },
+  { playerId: BEN, name: "Benedikt", drinks: 0 },
+  { playerId: CAT, name: "Cosima", drinks: 0 },
+  { playerId: DAN, name: "Dashiell", drinks: 0 },
+];
 
 type Viewer = RoomView["viewer"];
 const hostViewer: Viewer = { role: "host" };
@@ -30,18 +37,11 @@ function makeView(
   > = {},
 ): RoomView {
   const { viewer = annViewer, index = 2, deadline = NOW + 60_000, ...round } = overrides;
-  return {
-    roomId: ROOM_ID,
+  return makeRoomView({
     serverNow: NOW,
     viewer,
-    players: [
-      { playerId: ANN, name: "Annika", drinks: 0 },
-      { playerId: BEN, name: "Benedikt", drinks: 0 },
-      { playerId: CAT, name: "Cosima", drinks: 0 },
-      { playerId: DAN, name: "Dashiell", drinks: 0 },
-    ],
+    players,
     promptCount: 5,
-    timerSeconds: 60,
     phase: "answering",
     round: {
       index,
@@ -52,8 +52,7 @@ function makeView(
       myAnswer: null,
       ...round,
     },
-    reveal: null,
-  };
+  });
 }
 
 const applyView = vi.fn();
