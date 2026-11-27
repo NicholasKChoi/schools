@@ -66,28 +66,18 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q35
+next: Q36
 
-## Q33: SCH-034 (CONTEXT.md host actions): close it as done with no PR?
-kind: handoff
-blocks: SCH-034 (CONTEXT component model lists host actions)
-options: A) Close: mark integrated, edit stands | B) Discard: revert the CONTEXT.md edit
-recommendation: A: the edit matches origin/main and no PR can carry it
-thread: 1575675794188017756
+## Q35: SCH-035 follow-up: dev page on 127.0.0.1 never hydrates. How to triage?
+kind: decision
+blocks: none
+options: A) Standalone bug: investigate and fix (e.g. allowedDevOrigins) | B) Drop: use localhost, document nothing | C) Docs: note it in the repo notes
+recommendation: B: it only hits local dev checks and has a trivial workaround
+priority: low
+thread: 1575756024080633898
 
-The docs agent already edited the state-dir CONTEXT.md (committed), so SCH-034 has no code-branch diff and no PR is possible; the row is stuck in_progress.
-- Closing it as integrated (no PR) records the edit as done; the gates cannot run on a state-dir file.
-
-### Answer
-
-## Q34: M2.6: have you played the 10-prompt, 5-phone preview game yet?
-kind: handoff
-blocks: M2.6 (A game of at least 10 prompts with at least 5 phones is pla…)
-options: A) Done, passed | B) Not yet
-recommendation: B: nothing else can proceed until it is played
-thread: 1575675797623275591
-
-All M2 code criteria are done; only M2.6 (evidence) is open, and it blocks the M2 retro and M3.
-- Play 10+ prompts with 5+ phones on a Vercel preview; host uses merge, reject and remove player at least once each.
+SCH-035's browser check found that a Next dev server page opened as http://127.0.0.1:<port> never hydrates (stuck on "Loading room..."); localhost works.
+- Only affects local browser checks on commands.preview, not the deployed app.
+- Evidence: reports/SCH-035-implementer-5.md
 
 ### Answer

@@ -60,7 +60,7 @@ rejected answer cost a drink.
 | M2.3 | Each schooling adds to the player's drink tally, which lasts the whole game; the reveal shows the round's drinks, and the end screen shows every player's total as a summary that fits one phone screen for a screenshot. | code | SCH-025, SCH-027, SCH-030 | done |
 | M2.4 | The host can skip the current prompt, remove a player, and end the game early; every phone updates. | code | SCH-026, SCH-029, SCH-032 | done |
 | M2.5 | A player whose phone closed the tab or lost connection reopens the room link on the same phone and is back as the same player with their tally, also mid-round (the stored session already does this; tests prove it). | code | SCH-031 | done |
-| M2.6 | A game of at least 10 prompts with at least 5 phones is played on a Vercel preview deployment, with the host using merge, reject, and remove player at least once each. | evidence | | open |
+| M2.6 | A game of at least 10 prompts with at least 5 phones is played on a Vercel preview deployment, with the host using merge, reject, and remove player at least once each. | evidence | | done |
 
 ### Delivery sequence
 
