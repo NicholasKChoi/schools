@@ -15,6 +15,25 @@ Open http://localhost:3000.
 
 Run the unit tests with `npm test`. It runs the suite once and exits, rather than watching for changes.
 
+### Browser tests
+
+The browser specs in `e2e/` run in Chromium at a phone-sized viewport. `npm test` does not run them.
+Install the browser once:
+
+```bash
+npx playwright install chromium
+```
+
+On a CI runner or a fresh Linux or WSL machine, install the system libraries with it:
+
+```bash
+npx playwright install --with-deps chromium
+```
+
+Run the specs with `npm run test:e2e`. Playwright starts its own dev server on port 3100 and stops it
+afterwards, always with the in-memory room store, whatever store variables are set. Stop `npm run dev`
+first: `next dev` locks the project directory, so a second dev server cannot start beside it.
+
 ### Room store
 
 Rooms live in Upstash Redis. The app reads the REST URL and token from `KV_REST_API_URL` and
