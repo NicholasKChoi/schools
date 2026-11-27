@@ -1741,6 +1741,7 @@ describe("removePlayer swap retries", () => {
     const r = await roundRoom(env, ["Cy"]);
     const [cy] = r.extra;
     await storeAnswer(r, playerId(r.ann), "Utah");
+    expect((await view(r, r.host)).phase).toBe("answering");
     hook.before = async () => {
       await remove(r, playerId(cy));
       pastGrace(r);
