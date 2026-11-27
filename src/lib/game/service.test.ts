@@ -1672,6 +1672,88 @@ describe("removePlayer swap retries", () => {
     expect(env.calls.swapRoom - swaps).toBe(advanceSwaps);
   });
 
+  /** Once armed, loses the next `losses` swaps; logs the doc of every swap offered and won since arming. */
+  function setupLosingLogged() {
+    const state = { left: 0 };
+    const offered: RoomDoc[] = [];
+    const won: RoomDoc[] = [];
+    const env = setup((inner) => ({
+      swapRoom: async (roomId, expected, next) => {
+        offered.push(next);
+        if (state.left > 0) {
+          state.left -= 1;
+          return false;
+        }
+        const swapped = await inner.swapRoom(roomId, expected, next);
+        if (swapped) won.push(next);
+        return swapped;
+      },
+    }));
+    const arm = (losses: number) => {
+      state.left = losses;
+      offered.length = 0;
+      won.length = 0;
+    };
+    return { env, offered, won, arm };
+  }
+
+  /** Round 0 is due because the deadline plus grace passed, with Bob its only player not answered. */
+  async function dueWithBobUnanswered(env: Env) {
+    const r = await roundRoom(env);
+    await storeAnswer(r, playerId(r.ann), "Utah");
+    pastGrace(r);
+    expect((await storedDoc(env, r.roomId)).round?.playerIds).toEqual(ids([r.ann, r.bob]));
+    return r;
+  }
+
+  const removalsWhileAnswering = (docs: RoomDoc[], id: string) =>
+    docs.filter((d) => d.phase === "answering" && (d.removedPlayerIds ?? []).includes(id));
+  const entryOf = (reveal: RoundReveal | null, s: Session) => reveal?.entries.find((e) => e.playerId === playerId(s));
+
+  it("on a due round whose finalize loses all its swaps, closes the round before any removal lands", async () => {
+    const { env, won, arm } = setupLosingLogged();
+    const r = await dueWithBobUnanswered(env);
+    arm(3);
+
+    const result = await remove(r, playerId(r.bob)).catch((e: unknown) => e);
+
+    if (result instanceof Error) await expectGameError(Promise.reject(result), "stale_state");
+    expect(removalsWhileAnswering(won, playerId(r.bob))).toEqual([]);
+    await view(r, r.host);
+    expect(entryOf((await snapshot(r)).reveal, r.bob)).toMatchObject({ answer: null, schooled: true });
+    await remove(r, playerId(r.bob));
+    expect(await storedDoc(env, r.roomId)).toMatchObject({ phase: "revealed", removedPlayerIds: [playerId(r.bob)] });
+  });
+
+  it("on a due round where every swap is lost, gives stale_state without offering the removal while answering", async () => {
+    const { env, offered, arm } = setupLosingLogged();
+    const r = await dueWithBobUnanswered(env);
+    arm(Number.POSITIVE_INFINITY);
+
+    await expectGameError(remove(r, playerId(r.bob)), "stale_state");
+
+    expect(offered.length).toBeGreaterThan(0);
+    expect(removalsWhileAnswering(offered, playerId(r.bob))).toEqual([]);
+  });
+
+  it("finalizes a round that turned due during a lost swap before retrying the removal", async () => {
+    const { env, hook } = setupInterleaved();
+    const r = await roundRoom(env, ["Cy"]);
+    const [cy] = r.extra;
+    await storeAnswer(r, playerId(r.ann), "Utah");
+    hook.before = async () => {
+      await remove(r, playerId(cy));
+      pastGrace(r);
+    };
+
+    await remove(r, playerId(r.bob));
+
+    expect(hook.before).toBeNull();
+    const after = await snapshot(r);
+    expect(after.doc).toMatchObject({ phase: "revealed", removedPlayerIds: ids([cy, r.bob]) });
+    expect(entryOf(after.reveal, r.bob)).toMatchObject({ answer: null, schooled: true });
+  });
+
   it.each<[string, (r: RoundRoom) => Promise<void>, (r: RoundRoom) => Promise<unknown>, ErrorCode | null]>([
     [
       "the game ended",
