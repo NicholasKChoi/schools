@@ -36,6 +36,12 @@ same thing as someone else got "schooled" and drinks.
 Game contracts under `src/lib/game/` (shared client/server: no `server-only`, `node:*`, or `"use client"`;
 `eslint.config.mjs` enforces it per file, so a new server-only module there must import `server-only`):
 
+Vitest aliases `server-only` to a stub, so no ordinary unit test sees a dropped marker or a client import. A
+module that must stay server-only starts with `import "server-only"` and is listed in `SERVER_ONLY_MODULES` in
+`src/lib/game/server-only-boundary.test.ts`, which checks the first statement and that no `"use client"` file
+reaches it; `npm run build` catches a client import only when a route reaches it. A ticket proves the boundary
+by adding the module to that list, never by a review-reads-the-diff criterion.
+
 - `types.ts`: `GamePhase`, `Prompt`, `RoomDoc`, `PlayerRecord`, `Session`, `Viewer`, `RoomView`,
   `RoundView`, `RoundReveal`, `CreateRoomResponse` (`roomId`, `hostToken`), `JoinRoomResponse`
   (`playerId`, `token`); `RoomDoc.removedPlayerIds`, `RoomDoc.review`, `RoomDoc.drinks` (optional); `PlayerView.drinks` (required). `RoundReview` (host edits to one round's reveal); `RevealEntry.rejected`/`merged` (optional).

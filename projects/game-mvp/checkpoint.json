@@ -1,5 +1,8 @@
 {
  "openPRs": {},
- "retro": {},
+ "retro": {
+  "lastRun": "2026-11-26",
+  "stateSha": "7d7b9fbc13cd14c82705fa4f87c2f0a4599c5535"
+ },
  "lastBaseSha": "9a0bb4cb309e752a2643f59c4e0a3607f9b05603"
 }

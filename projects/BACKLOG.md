@@ -1,3 +1,0 @@
-- [follow-up SCH-026] design/M2.md says all three new RoomDoc fields are always written, but `createRoom` (src/lib/game/service.ts) does not write `removedPlayerIds` and a test pins the doc shape; reconcile design or code.
-- [follow-up SCH-026] `removePlayer` in src/lib/game/service.ts: if the finalize step loses all three swaps, the removal applies to an already-due round and the next reveal leaves the player out.
-- [follow-up SCH-026] Tests that join players on the same clock tick and assert join order depend on a random id tie-break (flaky); the new rejoin test was fixed, older ones not audited.

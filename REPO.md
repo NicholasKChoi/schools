@@ -29,7 +29,17 @@ styleSources:
   - eslint.config.mjs
   - tsconfig.json
 
-exemplars: []
+exemplars:
+  - path: "src/components/room/room-view-fixture.ts"
+    shows: shared RoomView/PlayerView builders (ROOM_ID, makePlayers, makeRoomView); component tests import these, never a local makeView
+  - path: "src/components/room/round-view.test.tsx"
+    shows: component test with an action helper (startSubmit) for setup three or more tests share, and an it.each error-code table
+  - path: "src/lib/client/api.test.ts"
+    shows: one it.each `calls` table over every client wrapper; a new wrapper is a row, not a copied test
+  - path: "src/lib/game/service.test.ts"
+    shows: setup() deps builder and room-phase helpers (roundRoom, revealFirstRound, playToEnd) new service tests reuse
+  - path: "src/lib/store/room-store.contract.ts"
+    shows: store contract suite run by every RoomStore implementation
 
 schemaLibrary: zod
 
