@@ -4,6 +4,7 @@ import { advanceRoom, endGame, skipPrompt, type ApiResult } from "@/lib/client/a
 import { MIN_PLAYERS_TO_START } from "@/lib/game/limits";
 import type { GamePhase, RoomView, Session } from "@/lib/game/types";
 import { HostControls } from "./host-controls";
+import { makePlayers, makeRoomView, ROOM_ID } from "./room-view-fixture";
 
 vi.mock("@/lib/client/api", () => ({ advanceRoom: vi.fn(), skipPrompt: vi.fn(), endGame: vi.fn() }));
 
@@ -11,16 +12,7 @@ const advanceMock = vi.mocked(advanceRoom);
 const skipMock = vi.mocked(skipPrompt);
 const endMock = vi.mocked(endGame);
 
-const ROOM_ID = "k3m7pq2xya";
 const hostSession: Session = { role: "host", token: "host-token" };
-
-function players(count: number): RoomView["players"] {
-  return Array.from({ length: count }, (_, i) => ({
-    playerId: `player${String(i).padStart(6, "0")}`,
-    name: `Player ${i + 1}`,
-    drinks: 0,
-  }));
-}
 
 function makeView(
   phase: GamePhase,
@@ -31,13 +23,10 @@ function makeView(
     viewer = { role: "host" },
   }: { promptCount?: number; playerCount?: number; viewer?: RoomView["viewer"] } = {},
 ): RoomView {
-  return {
-    roomId: ROOM_ID,
-    serverNow: 1_700_000_000_000,
+  return makeRoomView({
     viewer,
-    players: players(playerCount),
+    players: makePlayers(Array.from({ length: playerCount }, (_, i) => `Player ${i + 1}`)),
     promptCount,
-    timerSeconds: 60,
     phase,
     round:
       index === null
@@ -50,8 +39,7 @@ function makeView(
             answeredPlayerIds: [],
             myAnswer: null,
           },
-    reveal: null,
-  };
+  });
 }
 
 const applyView = vi.fn();
