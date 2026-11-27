@@ -49,6 +49,43 @@ describe("SummaryView", () => {
     expect(columnCount(16)).toBe("2");
   });
 
+  it("separates the two columns by at least 16px", () => {
+    const names = Array.from({ length: 16 }, (_, i) => `P${i}`);
+    const { container } = render(<SummaryView view={endedView(withDrinks(names, names.map(() => 0)))} />);
+    const gap = getComputedStyle(container.querySelector("ul")!).columnGap;
+    expect(parseFloat(gap)).toBeGreaterThanOrEqual(16);
+  });
+
+  describe("long names in two columns", () => {
+    const unbroken = "A".repeat(20);
+    const spaced = "Alexandra Bartholome";
+    const setup = () => {
+      const names = Array.from({ length: 16 }, (_, i) => `P${i}`);
+      names[0] = unbroken;
+      names[1] = spaced;
+      const players = withDrinks(names, names.map((_, i) => 100 - i));
+      const viewer = { role: "player" as const, playerId: players[0].playerId, name: unbroken };
+      render(<SummaryView view={{ ...endedView(players), viewer }} />);
+    };
+
+    it.each([unbroken, spaced])("renders %s in full and lets it shrink and break", (name) => {
+      expect(name).toHaveLength(20);
+      setup();
+      const style = getComputedStyle(screen.getByText(name));
+      expect(style.minWidth).toBe("0px");
+      expect(style.overflowWrap).toBe("anywhere");
+      expect(style.whiteSpace).not.toBe("nowrap");
+      expect(style.flexShrink).not.toBe("0");
+    });
+
+    it.each(["you", "100 drinks"])("keeps %s on one line at full size", (text) => {
+      setup();
+      const style = getComputedStyle(screen.getByText(text));
+      expect(style.whiteSpace).toBe("nowrap");
+      expect(style.flexShrink).toBe("0");
+    });
+  });
+
   it("renders all 30 players", () => {
     const names = Array.from({ length: 30 }, (_, i) => `P${i}`);
     render(<SummaryView view={endedView(withDrinks(names, names.map((_, i) => i % 4)))} />);
