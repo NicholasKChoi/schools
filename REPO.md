@@ -18,11 +18,11 @@ commands:
   lint: "npm run lint && npm run typecheck"
   unit: "npm test"
   codegen: ""
-  acceptance: ""                  # no harness yet (BACKLOG.md)
-  acceptanceSetup: ""
+  acceptance: "npm run test:e2e"
+  acceptanceSetup: "npx playwright install chromium"
   preview: "npm run dev -- --port {port}"
 
-acceptanceHarness: ""
+acceptanceHarness: "Playwright (chromium, 375x667); specs under e2e/; playwright.config.ts boots its own dev server on port 3100 with the in-memory store (stop any other `next dev` first)"
 
 styleSources:
   - AGENTS.md

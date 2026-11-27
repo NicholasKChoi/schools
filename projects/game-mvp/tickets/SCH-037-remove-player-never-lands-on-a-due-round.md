@@ -73,3 +73,16 @@ none
 - Underspecified: the exhausted case (finalize gives up, every swap lost) had no criterion; criterion 1's setup named the up-front finalize only.
 - Changed: added the all-swaps-lost `stale_state` criterion; criterion 1 now loses the first `SWAP_ATTEMPTS` swaps; process tags dropped; Docs line is plain `none`.
 - No branch work exists yet.
+
+## Rework 1 - 2026-11-27 (review)
+
+Review (reports/SCH-037-review-8.md) bounced tip 6b14313; no other gate had passed it.
+
+### Findings
+
+- `src/lib/game/service.test.ts:1739-1749`: test "finalizes a round that turned due during a lost swap before retrying the removal" never checks the round is not due when the removal starts, which criterion 4 and the test name depend on. A change making the round due beforehand would still pass the test, and the base code would too.
+
+### Required fixes
+
+- [x] In that test, after line 1743 and before `hook.before = ...`, add `expect((await view(r, r.host)).phase).toBe("answering");` (same pattern as line 1483).
+- [x] Record a failing break for the new assertion (for example service.ts:291 always returning true turns "answering" into "revealed"), then restore.
