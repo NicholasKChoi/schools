@@ -49,7 +49,7 @@ describe("SummaryView", () => {
     expect(columnCount(16)).toBe("2");
   });
 
-  it("separates the two columns by at least 16px, not the base's 4px", () => {
+  it("separates the two columns by at least 16px", () => {
     const names = Array.from({ length: 16 }, (_, i) => `P${i}`);
     const { container } = render(<SummaryView view={endedView(withDrinks(names, names.map(() => 0)))} />);
     const gap = getComputedStyle(container.querySelector("ul")!).columnGap;
