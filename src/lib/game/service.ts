@@ -510,9 +510,12 @@ export async function removePlayer(
     throw new GameError("not_host", "Only the host can remove a player.");
   }
   const { roomId } = room;
-  // Finalize before removing: a round already due must close with this player still in it.
-  let doc = (await finalizeRound(deps, roomId, room.doc)).doc;
+  let doc = room.doc;
   for (let attempt = 0; attempt < SWAP_ATTEMPTS; attempt++) {
+    // Finalize before each removal swap: a round found due must close with this player still in it.
+    // A round that turns due without a version bump after this check is not caught by the swap.
+    doc = (await finalizeRound(deps, roomId, doc)).doc;
+    if (await roundIsDue(deps, roomId, doc)) continue;
     if (doc.phase === "ended") {
       throw new GameError("game_ended", "This game has ended.");
     }
