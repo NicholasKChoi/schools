@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { removePlayer } from "@/lib/client/api";
+import { removePlayer, type ClientErrorCode } from "@/lib/client/api";
 import { useMounted } from "@/lib/client/use-mounted";
 import type { RoomStateHook } from "@/lib/client/use-room-state";
 import type { RoomView, Session } from "@/lib/game/types";
@@ -9,7 +9,7 @@ import { ConfirmAction } from "./confirm-action";
 
 export const drinkLabel = (drinks: number) => `${drinks} ${drinks === 1 ? "drink" : "drinks"}`;
 
-const REFRESH_WITHOUT_ERROR = new Set(["stale_state", "game_ended", "player_not_found"]);
+const REFRESH_WITHOUT_ERROR: ReadonlySet<ClientErrorCode> = new Set(["stale_state", "game_ended", "player_not_found"]);
 
 type PlayerListProps = Pick<RoomStateHook, "applyView" | "refresh"> & {
   view: RoomView;

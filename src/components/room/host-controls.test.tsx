@@ -97,20 +97,24 @@ afterEach(() => {
 });
 
 describe("HostControls label", () => {
-  it.each<[string, RoomView, string | null]>([
-    ["lobby", makeView("lobby", null), "Start game"],
-    ["revealed, not the last prompt", makeView("revealed", 3), "Next prompt"],
-    ["revealed, the last prompt", makeView("revealed", 4), "End game"],
-    ["ended", makeView("ended", 4), null],
+  it.each<[string, RoomView, string | null, boolean]>([
+    ["lobby", makeView("lobby", null), "Start game", false],
+    ["revealed, not the last prompt", makeView("revealed", 3), "Next prompt", false],
+    ["revealed, the last prompt", makeView("revealed", 4), "End game", false],
+    ["answering", makeView("answering", 2), null, false],
+    ["ended", makeView("ended", 4), null, true],
     [
       "player viewer in revealed",
       makeView("revealed", 2, { viewer: { role: "player", playerId: "player000000", name: "Player 1" } }),
       null,
+      true,
     ],
-  ])("%s", (_name, view, label) => {
-    renderControls(view);
-    if (label === null) expect(button()).toBeNull();
-    else expect(button()!.textContent).toBe(label);
+  ])("%s", (_name, view, label, rendersNothing) => {
+    const { container } = renderControls(view);
+    const advance = view.phase === "answering" ? named("Start game") ?? named("Next prompt") : button();
+    if (label === null) expect(advance).toBeNull();
+    else expect(advance!.textContent).toBe(label);
+    expect(container.innerHTML === "").toBe(rendersNothing);
   });
 
   const player = { role: "player", playerId: "player000000", name: "Player 1" } as const;
