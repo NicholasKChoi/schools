@@ -67,17 +67,3 @@ An example, one of three items split from a backlog triage:
     - A deleted build's link shows a blank page instead of "not found". Low.
 
 next: Q36
-
-## Q35: SCH-035 follow-up: dev page on 127.0.0.1 never hydrates. How to triage?
-kind: decision
-blocks: none
-options: A) Standalone bug: investigate and fix (e.g. allowedDevOrigins) | B) Drop: use localhost, document nothing | C) Docs: note it in the repo notes
-recommendation: B: it only hits local dev checks and has a trivial workaround
-priority: low
-thread: 1575756024080633898
-
-SCH-035's browser check found that a Next dev server page opened as http://127.0.0.1:<port> never hydrates (stuck on "Loading room..."); localhost works.
-- Only affects local browser checks on commands.preview, not the deployed app.
-- Evidence: reports/SCH-035-implementer-5.md
-
-### Answer

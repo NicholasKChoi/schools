@@ -25,3 +25,4 @@ Retired task-graph rows. The ready-set scan ignores this file.
 | SCH-020 | Mark accepted-answers field optional and unused | none | none | | low | | | sch-020-accepted-answers-optional | 78cf8ceb89b670877c274e13bfb8e7fbcb0e0800 | integrated | 1 | 19 | tickets/SCH-020-accepted-answers-optional-label.md |
 | SCH-035 | End summary column gutter | none | none | | standard | | | sch-035-end-summary-column-gutter | 0df7252f72b4ae0f1ffe1a90acf4a82e5de0e612 | integrated | 1 | 32 | tickets/SCH-035-end-summary-column-gutter.md |
 | SCH-034 | CONTEXT component model lists host actions | none | none | | standard | none | | sch-034-context-component-model-host-actions | | integrated | | | tickets/SCH-034-context-component-model-host-actions.md |
+| SCH-036 | Document the end-of-game summary layout | none | none | | standard | none | | sch-036-document-end-summary-layout | | integrated | | | tickets/SCH-036-document-end-summary-layout.md |
