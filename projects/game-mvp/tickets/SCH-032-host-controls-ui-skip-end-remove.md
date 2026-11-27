@@ -67,3 +67,35 @@ none
 - Underspecified: `PlayerList` late-result rule, two existing-test dependencies (`reveal-view.test.tsx`, `player-list.test.tsx` row text), api mock additions, independent pending state and Escape placement.
 - Changed: Scope and the Remove criterion (tagged respec 1).
 - Branch work: none exists yet.
+
+## Rework 1 - 2026-11-26 (review)
+
+Review report: reports/SCH-032-review-6.md (tip 2fce78b5a374bf9611411f64272c1a08bd4932b1). No production-code defect; both findings are in tests.
+
+### Findings
+
+1. `src/components/room/host-controls.test.tsx:110-113`: the "HostControls label" table's null rows (`ended`, player viewer in `revealed`) used to assert nothing renders (`container.innerHTML === ""`); they now only assert no advance button. The `answering` row was deleted instead of kept. No scope rule allows weakening these.
+2. Mutation record in `reports/SCH-032-implementer-5.md` is incomplete: new or changed test items with no recorded failing break: HostControls (label `ended` row; "buttons in %s" rows for lobby, answering, answering on the last prompt, ended; "sends endGame once from answering"; "closes the confirmation when the phase changes"; the Cancel row); PlayerList (Remove rows for a host in lobby, answering, revealed; the cross-row Escape test, break = a `document` keydown listener; "drops an open confirmation", break = keying rows by index); RoundView (host-viewer button assertion; player-viewer test); LobbyView (Remove assertions); use-room-state (`player_removed` row of "drops %s without stopping": removing the code from the terminal set does not fail it).
+
+### Required fixes
+
+- [ ] Restore the `container.innerHTML === ""` check for the `ended` and player-viewer-in-`revealed` rows of the label table (for example an extra table column), and restore the `answering` row with the advance-button-is-null check (rework 1)
+- [ ] For each test item listed in finding 2, run a concrete break in a scratch checkout and record in the implementer report that it fails that test; where a test does not fail any break, strengthen it; for the `use-room-state` `player_removed` "drops without stopping" row, either record a break that fails it or delete the row
+- [ ] Optional, non-blocking: type the refresh-code set at `player-list.tsx:12` as `ReadonlySet<ClientErrorCode>` like its neighbors
+
+## Rework 2 - 2026-11-26 (review)
+
+Review report: reports/SCH-032-review-8.md (tip c5e39991ca9833d945dfe538ac1067fa552df587). Rework 1 landed in full; no production-code defect. Five more test items lack a failing break in the implementer reports.
+
+### Findings
+
+1. `src/components/room/player-list.test.tsx`, refresh-codes table, `stale_state` row: break = drop `stale_state` from `REFRESH_WITHOUT_ERROR` (`player-list.tsx:12`).
+2. `player-list.test.tsx`, "settling after unmount" table, failure row: the recorded "no mounted guard" break does not fail it; break = call `refresh()` unconditionally in the unmounted branch (`player-list.tsx:33`).
+3. `src/components/room/host-controls.test.tsx`, "a %s on Skip" table, `store_unavailable` row: break = refresh on every failure (`host-controls.tsx:94-95`).
+4. `src/components/room/room-screen.test.tsx`, removed-notice test, case "above the join form": break = render the notice below `JoinForm` (`room-screen.tsx:71-76`).
+5. Same test, case "clears after joining again": break = keep `removed` in its own state never cleared on join, notice rendered outside the gate switch.
+
+### Required fixes
+
+- [ ] For each of findings 1 to 5, run the named break in the `mutate-SCH-032` scratch and record in the implementer report that it fails that test on its own assertion; where it does not fail, strengthen the test until it does (rework 2)
+- [ ] Optional, non-blocking: in the label table of `host-controls.test.tsx` (line ~117), check `innerHTML === ""` only when the expected label is null
