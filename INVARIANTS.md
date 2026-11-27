@@ -20,8 +20,9 @@ Paths: src/app/**, src/components/**
 Likely break: a lobby or progress view that renders submitted answers instead of only who has answered.
 
 ## One server-side matching function
-Whether two answers are the same is decided on the server by one shared function, applied
-identically to every pair; no client computes sameness.
+Whether two answers are the same is decided on the server only: by one shared matching function,
+applied identically to every pair, plus the host's explicit merge and split ops, which the server
+applies when it builds the reveal. No client computes or infers sameness.
 Paths: src/**
 Likely break: a component that re-normalizes or compares answers itself to highlight matches.
 
