@@ -82,17 +82,18 @@ on M2's host merge.
 
 | id | criterion | kind | covered by | status |
 |----|-----------|------|------------|--------|
-| M3.1 | When two answers do not match exactly but are close (fuzzy match), the host sees a suggested merge on the reveal to confirm or ignore. | code | | open |
+| M3.1 | On the reveal, two answer groups whose answers are not on the accepted list and do not match exactly but are close (fuzzy match) appear as a suggested merge the host confirms (through M2's merge) or ignores. | code | | open |
 | M3.2 | An accepted answer can list aliases that count as the same answer (e.g. `New York \| NYC \| NY`); answers matching any alias of one entry form one group. Today each list line is its own group (`src/lib/game/match.ts`). | code | | open |
-| M3.3 | While creating a room, the host can have Claude Sonnet 5.5 (`claude-sonnet-5-5`) draft each prompt's accepted answers with aliases, then edit them before starting. The call runs server-side only; the result for a normalized prompt text is cached in Redis and reused across rooms. | code | | open |
-| M3.4 | On the reveal, two answer groups that fall under the same accepted entry (including drafted aliases) appear as a suggested merge for the host to confirm through M2's merge. | code | | open |
+| M3.3 | When a player taps Submit, the server checks the answer: when it hits an entry's alias exactly, or is close (fuzzy match) to an entry's name or any of its aliases, nothing is submitted and the phone shows `<typed> -> <entry name>`; tapping Submit again submits the entry name, and editing the text checks again. An answer equal to an entry name, or close to none, submits at once. The accepted-answer list never reaches the phone. | code | | open |
+| M3.4 | While creating a room, the host can have Claude Sonnet 5.5 (`claude-sonnet-5-5`) draft each prompt's accepted answers with aliases, then edit them before starting. The call runs server-side only; the result for a normalized prompt text is cached in Redis and reused across rooms. | code | | open |
 | M3.5 | `ANTHROPIC_API_KEY` is set as a server-only Vercel env var, and a monthly spend limit (e.g. $20) is set in the Anthropic Console. | ops | | open |
 
 ### Delivery sequence
 
 1. Alias format in the accepted-answer list and the matcher.
-2. Claude-drafted answer lists at room creation, cached by prompt text.
-3. Fuzzy and alias-based merge suggestions on the reveal, confirmed through M2's merge.
+2. Submit-time correction: the server suggests the entry for an alias or close answer, and the player's second Submit sends it.
+3. Claude-drafted answer lists at room creation, cached by prompt text.
+4. Fuzzy merge suggestions on the reveal for close unlisted answers, confirmed through M2's merge.
 
 ### Safety and contracts
 

@@ -67,16 +67,3 @@ An example, one of three items split from a backlog triage:
     - A deleted build's link shows a blank page instead of "not found". Low.
 
 next: Q39
-
-## Q38: Start M3 design in an interactive session
-kind: handoff
-blocks: M3 (Fuzzy answer matching)
-options: A) Done | B) Not now
-recommendation: A: nothing else can move
-thread: 1576011001642356796
-
-M2 is closed and retro'd; every graph row is integrated. M3 (fuzzy answer matching) has no tickets yet, and designQuestions is chat, so its criteria, design, and plan stages need an interactive session.
-- Run in a terminal in the code repo: /code-factory:manage game-mvp milestone M3
-- Waits on it: all M3 work. Proceeds without it: nothing else is queued; the only backlog item is the (milestone) pack idea.
-
-### Answer
