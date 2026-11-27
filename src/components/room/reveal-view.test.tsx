@@ -4,7 +4,7 @@ import { reviewRound, type ApiResult } from "@/lib/client/api";
 import type { GamePhase, RevealEntry, RoomView, Session } from "@/lib/game/types";
 import { RevealView } from "./reveal-view";
 
-vi.mock("@/lib/client/api", () => ({ advanceRoom: vi.fn(), reviewRound: vi.fn() }));
+vi.mock("@/lib/client/api", () => ({ advanceRoom: vi.fn(), reviewRound: vi.fn(), skipPrompt: vi.fn(), endGame: vi.fn() }));
 
 const ROOM_ID = "k3m7pq2xya";
 const hostSession: Session = { role: "host", token: "host-token" };

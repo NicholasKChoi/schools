@@ -1,13 +1,15 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { advanceRoom, type ApiResult } from "@/lib/client/api";
+import { advanceRoom, endGame, skipPrompt, type ApiResult } from "@/lib/client/api";
 import { MIN_PLAYERS_TO_START } from "@/lib/game/limits";
 import type { GamePhase, RoomView, Session } from "@/lib/game/types";
 import { HostControls } from "./host-controls";
 
-vi.mock("@/lib/client/api", () => ({ advanceRoom: vi.fn() }));
+vi.mock("@/lib/client/api", () => ({ advanceRoom: vi.fn(), skipPrompt: vi.fn(), endGame: vi.fn() }));
 
 const advanceMock = vi.mocked(advanceRoom);
+const skipMock = vi.mocked(skipPrompt);
+const endMock = vi.mocked(endGame);
 
 const ROOM_ID = "k3m7pq2xya";
 const hostSession: Session = { role: "host", token: "host-token" };
@@ -61,9 +63,9 @@ function renderControls(view: RoomView) {
   return { ...r, rerender: (next: RoomView) => r.rerender(<HostControls {...props} view={next} />) };
 }
 
-function pending() {
+function pending(mock: { mockReturnValueOnce(v: Promise<ApiResult<RoomView>>): unknown } = advanceMock) {
   let settle!: (r: ApiResult<RoomView>) => void;
-  advanceMock.mockReturnValueOnce(new Promise((resolve) => (settle = resolve)));
+  mock.mockReturnValueOnce(new Promise((resolve) => (settle = resolve)));
   return { settle: (r: ApiResult<RoomView>) => act(async () => settle(r)) };
 }
 
@@ -75,7 +77,10 @@ function failure(code: "stale_state" | "not_enough_players" | "store_unavailable
   };
 }
 
-const button = () => screen.queryByRole("button") as HTMLButtonElement | null;
+const button = () =>
+  screen.queryByRole("button", { name: /^(Start game|Next prompt|End game)$/ }) as HTMLButtonElement | null;
+const named = (name: string) => screen.queryByRole("button", { name }) as HTMLButtonElement | null;
+const buttonNames = () => screen.queryAllByRole("button").map((b) => b.textContent);
 const alertText = () => screen.queryByRole("alert")?.textContent ?? null;
 
 function startAdvance(view: RoomView, beforeClick?: () => void) {
@@ -92,21 +97,39 @@ afterEach(() => {
 });
 
 describe("HostControls label", () => {
-  it.each<[string, RoomView, string | null]>([
-    ["lobby", makeView("lobby", null), "Start game"],
-    ["revealed, not the last prompt", makeView("revealed", 3), "Next prompt"],
-    ["revealed, the last prompt", makeView("revealed", 4), "End game"],
-    ["answering", makeView("answering", 2), null],
-    ["ended", makeView("ended", 4), null],
+  it.each<[string, RoomView, string | null, boolean]>([
+    ["lobby", makeView("lobby", null), "Start game", false],
+    ["revealed, not the last prompt", makeView("revealed", 3), "Next prompt", false],
+    ["revealed, the last prompt", makeView("revealed", 4), "End game", false],
+    ["answering", makeView("answering", 2), null, false],
+    ["ended", makeView("ended", 4), null, true],
     [
       "player viewer in revealed",
       makeView("revealed", 2, { viewer: { role: "player", playerId: "player000000", name: "Player 1" } }),
       null,
+      true,
     ],
-  ])("%s", (_name, view, label) => {
+  ])("%s", (_name, view, label, rendersNothing) => {
     const { container } = renderControls(view);
-    if (label === null) expect(container.innerHTML).toBe("");
-    else expect(button()!.textContent).toBe(label);
+    const advance = view.phase === "answering" ? named("Start game") ?? named("Next prompt") : button();
+    if (label === null) expect(advance).toBeNull();
+    else expect(advance!.textContent).toBe(label);
+    expect(container.innerHTML === "").toBe(rendersNothing);
+  });
+
+  const player = { role: "player", playerId: "player000000", name: "Player 1" } as const;
+  it.each<[string, RoomView, string[]]>([
+    ["lobby", makeView("lobby", null), ["Start game"]],
+    ["answering", makeView("answering", 2), ["Skip prompt", "End game"]],
+    ["answering, the last prompt", makeView("answering", 4), ["Skip prompt", "End game"]],
+    ["revealed, not the last prompt", makeView("revealed", 3), ["Next prompt", "End game early"]],
+    ["revealed, the last prompt", makeView("revealed", 4), ["End game"]],
+    ["ended", makeView("ended", 4), []],
+    ["player in answering", makeView("answering", 2, { viewer: player }), []],
+    ["player in revealed", makeView("revealed", 2, { viewer: player }), []],
+  ])("buttons in %s", (_name, view, names) => {
+    renderControls(view);
+    expect(buttonNames()).toEqual(names);
   });
 
   it.each<[number, boolean]>([
@@ -188,6 +211,161 @@ describe("HostControls late results", () => {
     await call.settle({ ok: true, data: makeView("answering", 3) });
 
     expect(button()!.disabled).toBe(false);
+    expect(applyView).not.toHaveBeenCalled();
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("HostControls skip and end", () => {
+  const answering = () => makeView("answering", 2);
+  const click = (name: string) => fireEvent.click(named(name)!);
+
+  it("skips once with the round index and no confirmation, and applies the view", async () => {
+    const call = pending(skipMock);
+    renderControls(answering());
+    click("Skip prompt");
+
+    expect(skipMock).toHaveBeenCalledTimes(1);
+    expect(skipMock).toHaveBeenCalledWith(ROOM_ID, hostSession, { roundIndex: 2 });
+    expect(named("Confirm")).toBeNull();
+    const next = makeView("revealed", 2);
+    await call.settle({ ok: true, data: next });
+    expect(applyView.mock.calls).toEqual([[next]]);
+  });
+
+  it("asks before ending: nothing is sent until Confirm, which has focus", () => {
+    renderControls(answering());
+    click("End game");
+
+    expect(endMock).not.toHaveBeenCalled();
+    expect(named("End game")).toBeNull();
+    expect(named("Cancel")).not.toBeNull();
+    expect(document.activeElement).toBe(named("Confirm"));
+  });
+
+  it("sends endGame once from answering on Confirm", () => {
+    pending(endMock);
+    renderControls(answering());
+    click("End game");
+    click("Confirm");
+
+    expect(endMock).toHaveBeenCalledTimes(1);
+    expect(endMock).toHaveBeenCalledWith(ROOM_ID, hostSession, {
+      from: { phase: "answering", roundIndex: 2 },
+    });
+  });
+
+  it("sends endGame from a non-last reveal on Confirm", () => {
+    pending(endMock);
+    renderControls(makeView("revealed", 3));
+    click("End game early");
+    click("Confirm");
+
+    expect(endMock).toHaveBeenCalledWith(ROOM_ID, hostSession, {
+      from: { phase: "revealed", roundIndex: 3 },
+    });
+  });
+
+  it.each<[string, () => void]>([
+    ["Escape", () => fireEvent.keyDown(named("Confirm")!, { key: "Escape" })],
+    ["Cancel", () => fireEvent.click(named("Cancel")!)],
+  ])("%s closes the confirmation and sends nothing", (_name, close) => {
+    renderControls(answering());
+    click("End game");
+    expect(named("Confirm")).not.toBeNull();
+
+    close();
+
+    expect(named("Confirm")).toBeNull();
+    expect(named("End game")).not.toBeNull();
+    expect(endMock).not.toHaveBeenCalled();
+  });
+
+  it("closes the confirmation when the round index changes", () => {
+    const { rerender } = renderControls(answering());
+    click("End game");
+    expect(named("Confirm")).not.toBeNull();
+
+    rerender(makeView("answering", 3));
+
+    expect(named("Confirm")).toBeNull();
+    expect(named("End game")).not.toBeNull();
+  });
+
+  it("closes the confirmation when the phase changes", () => {
+    const { rerender } = renderControls(makeView("answering", 2));
+    click("End game");
+
+    rerender(makeView("revealed", 2));
+
+    expect(named("Confirm")).toBeNull();
+  });
+
+  it.each<[string, () => RoomView, string]>([
+    ["Skip", () => makeView("answering", 2), "Skip prompt"],
+    ["End", () => makeView("answering", 2), "End game"],
+    ["advance", () => makeView("revealed", 2), "Next prompt"],
+  ])("%s pending disables every control and a second click sends nothing", async (which, view, name) => {
+    const mock = which === "Skip" ? skipMock : which === "End" ? endMock : advanceMock;
+    const call = pending(mock);
+    renderControls(view());
+    const all = () => screen.queryAllByRole("button") as HTMLButtonElement[];
+    expect(all().length).toBeGreaterThan(1);
+    expect(all().every((b) => !b.disabled)).toBe(true);
+
+    click(name);
+    if (which === "End") click("Confirm");
+
+    expect(all().every((b) => b.disabled)).toBe(true);
+    for (const b of all()) fireEvent.click(b);
+    expect(skipMock.mock.calls.length + endMock.mock.calls.length + advanceMock.mock.calls.length).toBe(1);
+
+    await call.settle(failure("store_unavailable"));
+    expect(all().every((b) => !b.disabled)).toBe(true);
+    expect(alertText()).toBe("Message for store_unavailable");
+  });
+
+  it.each<[string, ReturnType<typeof failure>, boolean]>([
+    ["stale_state", failure("stale_state"), false],
+    ["store_unavailable", failure("store_unavailable"), true],
+  ])("a %s on Skip refreshes only for stale_state and shows an error only otherwise", async (_n, result, shown) => {
+    const call = pending(skipMock);
+    renderControls(answering());
+    click("Skip prompt");
+    await call.settle(result);
+
+    expect(refresh).toHaveBeenCalledTimes(shown ? 0 : 1);
+    expect(alertText()).toBe(shown ? result.error.message : null);
+  });
+
+  it("a stale_state on End confirm refreshes without an error", async () => {
+    const call = pending(endMock);
+    renderControls(answering());
+    click("End game");
+    click("Confirm");
+    await call.settle(failure("stale_state"));
+
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(alertText()).toBeNull();
+    expect(named("End game")!.disabled).toBe(false);
+  });
+
+  it("drops a failure and refreshes an ok that settle after the round changed", async () => {
+    const dropped = pending(skipMock);
+    const { rerender, unmount } = renderControls(answering());
+    click("Skip prompt");
+    rerender(makeView("answering", 3));
+    await dropped.settle(failure("store_unavailable"));
+    expect(alertText()).toBeNull();
+    expect(refresh).not.toHaveBeenCalled();
+    unmount();
+
+    const late = pending(endMock);
+    const second = renderControls(answering());
+    click("End game");
+    click("Confirm");
+    second.unmount();
+    await late.settle({ ok: true, data: makeView("ended", 2) });
     expect(applyView).not.toHaveBeenCalled();
     expect(refresh).toHaveBeenCalledTimes(1);
   });

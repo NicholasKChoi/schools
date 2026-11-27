@@ -16,11 +16,11 @@ import { SummaryView } from "./summary-view";
 
 type Gate =
   | { kind: "loading" }
-  | { kind: "join" }
+  | { kind: "join"; removed: boolean }
   | { kind: "active"; session: Session }
   | { kind: "gone" };
 
-type TerminalCode = "unauthorized" | "room_not_found";
+type TerminalCode = "unauthorized" | "room_not_found" | "player_removed";
 
 const linkClass = "font-medium underline";
 
@@ -52,11 +52,12 @@ function RoomGate({ roomId }: { roomId: string }) {
     const session = loadSession(roomId);
     // localStorage exists only in the browser, so reading it during render would not match the server HTML.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setGate(session === null ? { kind: "join" } : { kind: "active", session });
+    setGate(session === null ? { kind: "join", removed: false } : { kind: "active", session });
   }, [roomId]);
 
   const onTerminal = useCallback((code: TerminalCode) => {
-    setGate(code === "unauthorized" ? { kind: "join" } : { kind: "gone" });
+    if (code === "room_not_found") setGate({ kind: "gone" });
+    else setGate({ kind: "join", removed: code === "player_removed" });
   }, []);
 
   switch (gate.kind) {
@@ -67,6 +68,11 @@ function RoomGate({ roomId }: { roomId: string }) {
     case "join":
       return (
         <div className="flex flex-col gap-4">
+          {gate.removed && (
+            <p role="status" className="font-medium">
+              The host removed you from this room. You can join again with a new name.
+            </p>
+          )}
           <JoinForm
             roomId={roomId}
             onJoined={(session) => setGate({ kind: "active", session })}
@@ -94,7 +100,10 @@ function ActiveRoom({
   onTerminal(code: TerminalCode): void;
 }) {
   const { view, error, clockOffsetMs, applyView, refresh } = useRoomState(roomId, session);
-  const terminal = error === "unauthorized" || error === "room_not_found" ? error : null;
+  const terminal =
+    error === "unauthorized" || error === "room_not_found" || error === "player_removed"
+      ? error
+      : null;
 
   useEffect(() => {
     if (terminal === null) return;
@@ -137,14 +146,14 @@ function PhaseView(props: PhaseViewProps) {
       return (
         <div className="flex flex-col gap-4">
           <RoundView {...props} />
-          <PlayerList view={props.view} />
+          <PlayerList {...props} />
         </div>
       );
     case "revealed":
       return (
         <div className="flex flex-col gap-4">
           <RevealView {...props} />
-          <PlayerList view={props.view} />
+          <PlayerList {...props} />
         </div>
       );
     case "ended":

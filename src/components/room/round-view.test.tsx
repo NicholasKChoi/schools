@@ -5,7 +5,7 @@ import { ANSWER_MAX_LEN } from "@/lib/game/limits";
 import type { RoomView, Session } from "@/lib/game/types";
 import { RoundView } from "./round-view";
 
-vi.mock("@/lib/client/api", () => ({ submitAnswer: vi.fn() }));
+vi.mock("@/lib/client/api", () => ({ submitAnswer: vi.fn(), skipPrompt: vi.fn(), endGame: vi.fn() }));
 
 const submitMock = vi.mocked(submitAnswer);
 
@@ -78,7 +78,7 @@ function pending() {
   return { settle: (r: ApiResult<RoomView>) => settle(r) };
 }
 
-const STATUS = { already_answered: 409, answer_empty: 400, round_closed: 409, store_unavailable: 503 };
+const STATUS = { already_answered: 409, answer_empty: 400, round_closed: 409, player_removed: 403, store_unavailable: 503 };
 
 function failure(code: keyof typeof STATUS) {
   return { ok: false as const, status: STATUS[code], error: { code, message: `Message for ${code}` } };
@@ -139,6 +139,7 @@ describe("RoundView host viewer", () => {
     renderRound(makeView({ viewer: hostViewer, answeredPlayerIds: [BEN] }), hostSession);
 
     expect(input()).toBeNull();
+    expect(screen.queryAllByRole("button").map((b) => b.textContent)).toEqual(["Skip prompt", "End game"]);
     expect(screen.getByText("Prompt 3 of 5")).toBeTruthy();
     expect(screen.getByRole("timer").textContent).toBe("60");
     expect(progressRows()).toEqual([
@@ -151,6 +152,14 @@ describe("RoundView host viewer", () => {
     advance(60_000);
     expect(screen.getByRole("timer").textContent).toBe("0");
     expect(timesUp()).not.toBeNull();
+  });
+});
+
+describe("RoundView player viewer", () => {
+  it("has no host controls", () => {
+    renderRound(makeView({ viewer: annViewer }));
+    expect(screen.queryByRole("button", { name: "Skip prompt" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "End game" })).toBeNull();
   });
 });
 
@@ -242,6 +251,7 @@ describe("RoundView answering", () => {
     ["already_answered", failure("already_answered"), { refresh: true, error: false, keepsText: false }],
     ["answer_empty", failure("answer_empty"), { refresh: false, error: true, keepsText: true }],
     ["round_closed", failure("round_closed"), { refresh: true, error: true, keepsText: false }],
+    ["player_removed", failure("player_removed"), { refresh: true, error: true, keepsText: true }],
     ["store_unavailable", failure("store_unavailable"), { refresh: false, error: true, keepsText: true }],
   ])("%s result", async (_name, result, expected) => {
     const { call } = startSubmit(makeView(), "?!");

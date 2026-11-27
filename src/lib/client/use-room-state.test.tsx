@@ -21,6 +21,7 @@ const PLAYER: Session = { role: "player", playerId: "abcdefghjkmn", token: "play
 const TERMINAL_FAILURES: [ClientErrorCode, number][] = [
   ["unauthorized", 401],
   ["room_not_found", 404],
+  ["player_removed", 403],
 ];
 const DEADLINE_LAG_MS = ROUND_GRACE_MS + 250;
 
@@ -256,7 +257,10 @@ describe("ordering: a poll pending, then applyView, then the poll settling", () 
     expect(calls).toHaveLength(3);
   });
 
-  it.each(TERMINAL_FAILURES)("drops %s without stopping", async (code, status) => {
+  it.each<[ClientErrorCode, number]>([
+    ["unauthorized", 401],
+    ["room_not_found", 404],
+  ])("drops %s without stopping", async (code, status) => {
     const { result, applied } = await applyDuringPoll();
     await settle(0, fail(code, status));
     expect(result.current.error).toBeNull();

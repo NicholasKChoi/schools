@@ -4,7 +4,7 @@ import type { RoomView, Session } from "@/lib/game/types";
 import { LobbyView } from "./lobby-view";
 import { makePlayers, makeRoomView, ROOM_ID } from "./room-view-fixture";
 
-vi.mock("@/lib/client/api", () => ({ advanceRoom: vi.fn() }));
+vi.mock("@/lib/client/api", () => ({ advanceRoom: vi.fn(), removePlayer: vi.fn() }));
 
 const hostSession: Session = { role: "host", token: "host-token" };
 
@@ -75,6 +75,8 @@ describe("LobbyView roles", () => {
     expect(screen.getByRole("button", { name: "Start game" })).toBeTruthy();
     expect(screen.queryByText("you")).toBeNull();
     expect(screen.queryByText("Waiting for the host to start")).toBeNull();
+    expect(screen.getByRole("button", { name: "Remove Ann" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Remove Bob" })).toBeTruthy();
   });
 });
 
