@@ -86,3 +86,15 @@ none
 - Underspecified: the card button on a not-drafted card with typed answers was an open owner question, and the ticket was typed Chore although it changes what the host sees (new button, unlimited retries, overwrite of typed text).
 - Changed: folded Q42 (the card button overwrites typed text, including text edited while its request is in flight; the top button keeps blank-answers targets and its ignore-late-result rule); retyped to Feature in M3 (covers M3.4) with an On merge for the stale M3 design and milestone lines; added accessible-name collision rules, the wrap and 375 px checks, the shellSetup note, and e2e coverage of the overwrite.
 - No branch exists yet; no work to keep or discard.
+
+## Rework 1 - 2026-11-28 (review)
+
+Bounced at tip 83bf394be5990cd2b5251220fef82d1a20116601 (review REQUEST_CHANGES, not text-only; no other gate had run).
+
+### Findings
+
+- `src/components/create-room-form.test.tsx:1002` (assertion at :1008): the table's "a disabled click sends nothing" claim cannot fail in the disabled rows, since React fires no click on a disabled button; the enabled-only mutation record leaves it unproven.
+
+### Required fixes
+
+- [x] src/components/create-room-form.test.tsx:1002 - Retitle the table to `"with %s prompt text: enabled is %s"` and replace lines 1007-1009 (`await pressCard(1); expect(drafts).toHaveLength(enabled ? 1 : 0); if (enabled) return;`) with `if (enabled) { await pressCard(1); expect(drafts).toHaveLength(1); return; }`. The disabled rows' "a disabled click sends nothing" claim cannot fail, because React fires no click on a disabled button. The enabled rows' length check then fails when `draftCard` (create-room-form.tsx:261) never sends the request: 0 before the press, 1 expected after.
