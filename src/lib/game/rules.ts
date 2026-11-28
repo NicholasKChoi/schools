@@ -2,6 +2,7 @@ import "server-only";
 import { ROUND_GRACE_MS } from "./limits";
 import { roundDrinks } from "./review";
 import type {
+  MergeSuggestion,
   PlayerRecord,
   Prompt,
   RoomDoc,
@@ -21,9 +22,15 @@ export type ViewInput = {
   answering: { answeredPlayerIds: string[]; myAnswer: string | null } | null;
   /**
    * Non-null iff doc.phase is "revealed", or "ended" with a round that was not discarded; already
-   * reviewed. A reveal given for a discarded round is an input error.
+   * reviewed. A reveal given for a discarded round is an input error. Its `suggestions` are ignored:
+   * the view's come from `rawReveal`.
    */
   reveal: RoundReveal | null;
+  /**
+   * The stored raw reveal `reveal` was reviewed from; non-null whenever `reveal` is. Read for its
+   * `suggestions` and for raw group membership only.
+   */
+  rawReveal: RoundReveal | null;
   /** Becomes serverNow. */
   now: number;
 };
@@ -234,6 +241,40 @@ function buildRoundView(input: ViewInput): RoundView | null {
   };
 }
 
+/**
+ * The stored pairs the host still has to decide: minus pairs already in one review cluster and pairs
+ * with a group whose every member is rejected. Membership is by raw group, from `rawReveal`.
+ */
+function hostSuggestions(input: ViewInput): MergeSuggestion[] {
+  const { doc, rawReveal } = input;
+  if (input.viewer.role !== "host" || doc.phase !== "revealed" || rawReveal === null) return [];
+  const stored = rawReveal.suggestions ?? [];
+  const review = doc.review?.roundIndex === doc.round?.index ? (doc.review ?? null) : null;
+  const clusterOf = new Map<number, number>();
+  for (const cluster of review?.merges ?? []) {
+    for (const group of cluster) clusterOf.set(group, cluster[0]);
+  }
+  const rejected = new Set(review?.rejected ?? []);
+  const liveGroups = new Set<number>();
+  for (const entry of rawReveal.entries) {
+    if (entry.group !== null && !rejected.has(entry.playerId)) liveGroups.add(entry.group);
+  }
+  return stored.filter(
+    ({ groups: [a, b] }) =>
+      liveGroups.has(a) &&
+      liveGroups.has(b) &&
+      (clusterOf.get(a) ?? a) !== (clusterOf.get(b) ?? b),
+  );
+}
+
+function viewReveal(input: ViewInput): RoundReveal | null {
+  if (input.reveal === null) return null;
+  const reveal = { ...input.reveal };
+  delete reveal.suggestions;
+  const suggestions = hostSuggestions(input);
+  return suggestions.length > 0 ? { ...reveal, suggestions } : reveal;
+}
+
 export function buildRoomView(input: ViewInput): RoomView {
   const { doc } = input;
   if (input.answering !== null && doc.phase !== "answering") {
@@ -265,6 +306,6 @@ export function buildRoomView(input: ViewInput): RoomView {
     timerSeconds: doc.timerSeconds,
     phase: doc.phase,
     round: buildRoundView(input),
-    reveal: input.reveal,
+    reveal: viewReveal(input),
   };
 }

@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { ROUND_GRACE_MS } from "./limits";
+import { applyReview } from "./review";
 import {
   buildRoomView,
   endEarly,
@@ -15,11 +16,13 @@ import {
 } from "./rules";
 import type {
   GamePhase,
+  MergeSuggestion,
   PlayerRecord,
   Prompt,
   RoomDoc,
   RoomView,
   RoundReveal,
+  RoundReview,
   RoundState,
   Viewer,
 } from "./types";
@@ -342,12 +345,14 @@ const viewerFor = (p: PlayerRecord): Viewer => ({
   name: p.name,
 });
 
+/** `rawReveal` defaults to the given `reveal`, as it is when the doc has no review. */
 const viewInput = (over: Partial<ViewInput> = {}): ViewInput => ({
   doc: doc(),
   players: unsortedPlayers,
   viewer: viewerFor(ann),
   answering: { answeredPlayerIds: ["pa", "pc"], myAnswer: "banana" },
   reveal: null,
+  rawReveal: over.reveal ?? null,
   now: 123_456,
   ...over,
 });
@@ -568,5 +573,83 @@ describe("buildRoomView per phase", () => {
     ["revealed with no round", viewInput({ doc: doc({ phase: "revealed", round: null }), answering: null, reveal }), /has no round/],
   ])("throws for %s", (_name, input, message) => {
     expect(() => buildRoomView(input)).toThrow(message);
+  });
+});
+
+describe("buildRoomView suggestions", () => {
+  const pair = (a: number, b: number, answers: [string, string]): MergeSuggestion => ({ groups: [a, b], answers });
+  const krillin = pair(0, 1, ["krillion", "krillin"]);
+  const vegeta = pair(2, 3, ["vegeta", "vegetta"]);
+  // Group 2 has two members, so rejecting one of them leaves the group in play.
+  const raw: RoundReveal = {
+    roundIndex: 1,
+    entries: [
+      { playerId: "pc", name: "Cy", answer: "Vegeta", group: 2, schooled: true, heading: "vegeta" },
+      { playerId: "pd", name: "Dee", answer: "vegeta", group: 2, schooled: true, heading: "vegeta" },
+      { playerId: "pa", name: "Ann", answer: "Krillion", group: 0, schooled: false },
+      { playerId: "pb", name: "Bob", answer: "Krillin", group: 1, schooled: false },
+      { playerId: "pe", name: "Eve", answer: "Vegetta", group: 3, schooled: false },
+    ],
+    suggestions: [krillin, vegeta],
+  };
+  const review = (over: Partial<RoundReview>): RoundReview => ({ roundIndex: 1, merges: [], rejected: [], ...over });
+  const suggestionsInput = (over: Partial<ViewInput> & { review?: RoundReview }): ViewInput => {
+    const { review: given = null, ...rest } = over;
+    const d = doc({ phase: "revealed", review: given });
+    const stored = structuredClone(raw);
+    return viewInput({
+      doc: d,
+      viewer: hostViewer,
+      answering: null,
+      reveal: applyReview(stored, given, d.roomId),
+      rawReveal: stored,
+      ...rest,
+    });
+  };
+
+  it.each<[string, ViewInput, MergeSuggestion[] | null]>([
+    ["the host in revealed with no review gets every stored pair", suggestionsInput({}), [krillin, vegeta]],
+    ["a player in revealed gets none, though the reveal given carries them", suggestionsInput({ viewer: viewerFor(ann) }), null],
+    ["the host in ended gets none", suggestionsInput({ doc: doc({ phase: "ended" }) }), null],
+    ["the host with no raw reveal gets none", suggestionsInput({ rawReveal: null }), null],
+    ["a raw reveal stored without suggestions gives none", suggestionsInput({ rawReveal: { ...raw, suggestions: undefined } }), null],
+    ["a merge of the pair's two groups drops it", suggestionsInput({ review: review({ merges: [[0, 1]] }) }), [vegeta]],
+    ["a cluster of three that holds both groups drops the pair", suggestionsInput({ review: review({ merges: [[0, 2, 3]] }) }), [krillin]],
+    ["every member of one group rejected drops the pair", suggestionsInput({ review: review({ rejected: ["pe"] }) }), [krillin]],
+    ["every member of a two-member group rejected drops the pair", suggestionsInput({ review: review({ rejected: ["pc", "pd"] }) }), [krillin]],
+    ["one member of each group not rejected keeps the pair", suggestionsInput({ review: review({ rejected: ["pc"] }) }), [krillin, vegeta]],
+    [
+      "a review for another round drops nothing",
+      suggestionsInput({ review: review({ roundIndex: 0, merges: [[0, 1]], rejected: ["pe"] }) }),
+      [krillin, vegeta],
+    ],
+    [
+      "a merge that renumbers the reviewed groups keeps pairs that still join different raw groups",
+      suggestionsInput({ review: review({ merges: [[1, 2]] }) }),
+      [krillin, vegeta],
+    ],
+    ["no pair left gives no suggestions key", suggestionsInput({ review: review({ merges: [[0, 1], [2, 3]] }) }), null],
+  ])("%s", (_name, input, expected) => {
+    const view = buildRoomView(input);
+
+    if (expected === null) expect(view.reveal !== null && "suggestions" in view.reveal).toBe(false);
+    else expect(view.reveal?.suggestions).toEqual(expected);
+  });
+
+  it("renumbers the reviewed groups in the renumbering row, so only raw membership keeps the pair", () => {
+    const reviewed = applyReview(raw, review({ merges: [[1, 2]] }), "abcdefghjk");
+    expect(reviewed.entries.some((e) => e.group === 2)).toBe(false);
+  });
+
+  it("does not mutate the reveals it is given", () => {
+    const givenRaw = structuredClone(raw);
+    const given = structuredClone(raw);
+    const before = structuredClone([givenRaw, given]);
+    const input = suggestionsInput({ review: review({ merges: [[0, 1]] }), rawReveal: givenRaw, reveal: given });
+
+    buildRoomView(input);
+    buildRoomView({ ...input, viewer: viewerFor(ann) });
+
+    expect([givenRaw, given]).toEqual(before);
   });
 });

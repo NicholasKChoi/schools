@@ -3,6 +3,7 @@
 import type { RoomStateHook } from "@/lib/client/use-room-state";
 import type { RevealEntry, RoomView, Session } from "@/lib/game/types";
 import { HostControls } from "./host-controls";
+import { MergeSuggestions } from "./merge-suggestions";
 import { HostReview, ReviewButton, SelectToggle, type Review } from "./review-controls";
 
 type RevealViewProps = Pick<RoomStateHook, "applyView" | "refresh"> & {
@@ -152,7 +153,7 @@ function EntryList({ entries, review }: { entries: RevealEntry[]; review: Review
 export function RevealView(props: RevealViewProps) {
   const { view } = props;
   if (view.reveal === null) return null;
-  const { entries } = view.reveal;
+  const { entries, suggestions } = view.reveal;
   const isHost = view.viewer.role === "host";
 
   return (
@@ -160,7 +161,12 @@ export function RevealView(props: RevealViewProps) {
       <h2 className="text-2xl font-semibold">{view.round?.prompt}</h2>
       {isHost && view.phase === "revealed" && view.round !== null ? (
         <HostReview {...props} roundIndex={view.round.index}>
-          {(review) => <EntryList entries={entries} review={review} />}
+          {(review) => (
+            <>
+              <MergeSuggestions suggestions={suggestions} review={review} />
+              <EntryList entries={entries} review={review} />
+            </>
+          )}
         </HostReview>
       ) : (
         <EntryList entries={entries} review={null} />

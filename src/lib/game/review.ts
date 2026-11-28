@@ -49,7 +49,11 @@ function reviewedCluster(
   }));
 }
 
-/** The reveal every phone shows: the stored raw reveal with the host's review applied. */
+/**
+ * The stored raw reveal with the host's review applied. Not the final view for `suggestions`: with
+ * no review for its round it returns the raw reveal, pairs included, and with one it does not copy them;
+ * `buildRoomView` sets them.
+ */
 export function applyReview(
   raw: RoundReveal,
   review: RoundReview | null,

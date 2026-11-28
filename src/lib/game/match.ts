@@ -1,7 +1,14 @@
 import "server-only";
+import { isClose } from "./fuzzy";
 import { normalizeAnswer, readableAnswer } from "./normalize";
 import { phraseSeed, pickPhrase, SCHOOLED_PHRASES } from "./phrases";
-import type { PlayerRecord, Prompt, RevealEntry, RoundReveal } from "./types";
+import type {
+  MergeSuggestion,
+  PlayerRecord,
+  Prompt,
+  RevealEntry,
+  RoundReveal,
+} from "./types";
 
 /** Normalized entry name or alias to the lowest entry index that lists it. */
 export type AnswerIndex = ReadonlyMap<string, number>;
@@ -46,23 +53,47 @@ function storedAnswer(
     : undefined;
 }
 
+/** One raw group, from its first member in join order. */
+type GroupHead = { listed: boolean; normalized: string; answer: string };
+
+/** Every pair of unlisted groups whose normalized answers are close, each once with a < b, sorted. */
+function closePairs(heads: readonly GroupHead[]): MergeSuggestion[] {
+  const unlisted = heads
+    .map((head, group) => ({ ...head, group }))
+    .filter((head) => !head.listed);
+  const answerOf = ({ answer }: GroupHead) => readableAnswer(answer) || answer;
+  const pairs: MergeSuggestion[] = [];
+  unlisted.forEach((a, i) => {
+    for (const b of unlisted.slice(i + 1)) {
+      if (isClose(a.normalized, b.normalized)) {
+        pairs.push({ groups: [a.group, b.group], answers: [answerOf(a), answerOf(b)] });
+      }
+    }
+  });
+  return pairs;
+}
+
 export function computeReveal(input: RevealInput): RoundReveal {
   const index = buildAnswerIndex(input.prompt);
   const groupByKey = new Map<string, number>();
   const groupSizes: number[] = [];
+  const heads: GroupHead[] = [];
 
   const grouped = input.players.map((player) => {
     const text = storedAnswer(input.answers, player.playerId);
     if (text === undefined) return { player, answer: null, group: null };
     const key = answerKey(text, index);
+    const answer = displayText(text);
     let group = groupByKey.get(key);
     if (group === undefined) {
       group = groupByKey.size;
       groupByKey.set(key, group);
       groupSizes.push(0);
+      const normalized = normalizeAnswer(text);
+      heads.push({ listed: index.has(normalized), normalized, answer });
     }
     groupSizes[group] += 1;
-    return { player, answer: displayText(text), group };
+    return { player, answer, group };
   });
 
   const entries: RevealEntry[] = grouped.map(({ player, answer, group }) => ({
@@ -108,8 +139,10 @@ export function computeReveal(input: RevealInput): RoundReveal {
   );
   for (const entry of unanswered) entry.phrase = noAnswerPhrase;
 
+  const suggestions = closePairs(heads);
   return {
     roundIndex: input.roundIndex,
     entries: [...schooled, ...unschooled, ...unanswered],
+    ...(suggestions.length > 0 && { suggestions }),
   };
 }
