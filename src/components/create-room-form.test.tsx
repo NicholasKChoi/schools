@@ -245,15 +245,15 @@ describe("CreateRoomForm inline validation", () => {
   });
 
   it("shows a different message for an alias or name that is too long", async () => {
-    const tooMany = await answersError(`A | ${aliasList(MAX_ALIASES_PER_ENTRY + 1)}`);
-    cleanup();
     const longAlias = await answersError(`New York | ${"x".repeat(ANSWER_MAX_LEN + 1)}`);
     cleanup();
     const longName = await answersError(`${"x".repeat(ANSWER_MAX_LEN + 1)} | NYC`);
-    expect(longAlias).toContain(`${ANSWER_MAX_LEN} characters`);
-    expect(longName).toContain(`${ANSWER_MAX_LEN} characters`);
-    expect(longAlias).not.toBe(tooMany);
-    expect(longAlias).not.toMatch(/aliases\./);
+    expect(longAlias).toBe(`Each accepted answer and alias must be at most ${ANSWER_MAX_LEN} characters ("New York").`);
+    expect(longName).toBe(
+      `Each accepted answer and alias must be at most ${ANSWER_MAX_LEN} characters ("${"x".repeat(ANSWER_MAX_LEN + 1)}").`,
+    );
+    const errorParagraph = document.getElementById(field(answersLabel(1)).getAttribute("aria-describedby") ?? "");
+    expect(errorParagraph?.className).toContain("break-all");
   });
 
   it("shows the entry-count message for too many entries", async () => {

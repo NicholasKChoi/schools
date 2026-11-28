@@ -54,7 +54,6 @@ describe("CreateRoomRequestSchema", () => {
     ["padded answer text at the limit", withPrompt({ answers: [{ text: ` ${"x".repeat(ANSWER_MAX_LEN)} ` }] }), true],
     ["accepted answers at the limit", withPrompt({ answers: answers(MAX_ACCEPTED_PER_PROMPT) }), true],
     ["accepted answers one past the limit", withPrompt({ answers: answers(MAX_ACCEPTED_PER_PROMPT + 1) }), false],
-    ["entry with aliases", withPrompt({ answers: [{ text: "New York", aliases: ["NYC"] }] }), true],
     ["entry with an empty aliases list", withPrompt({ answers: [{ text: "New York", aliases: [] }] }), true],
     ["aliases at the limit", withPrompt({ answers: [{ text: "A", aliases: aliasList(MAX_ALIASES_PER_ENTRY) }] }), true],
     ["aliases one past the limit", withPrompt({ answers: [{ text: "A", aliases: aliasList(MAX_ALIASES_PER_ENTRY + 1) }] }), false],

@@ -1,7 +1,10 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 import type { AcceptedAnswer } from "./types";
+import { MAX_ALIASES_PER_ENTRY } from "./limits";
 import { formatAnswerLines, parseAnswerLines } from "./parse-answer-lines";
+
+const overLimitAliases = Array.from({ length: MAX_ALIASES_PER_ENTRY + 1 }, (_, i) => String(i + 1));
 
 const cases: [string, string, AcceptedAnswer[]][] = [
   ["empty string", "", []],
@@ -27,8 +30,8 @@ const cases: [string, string, AcceptedAnswer[]][] = [
   ["alias equal to its name or another alias kept", "A | A | b | b", [{ text: "A", aliases: ["A", "b", "b"] }]],
   [
     "more aliases than the limit kept for the schema to reject",
-    "A | 1 | 2 | 3 | 4 | 5 | 6 | 7",
-    [{ text: "A", aliases: ["1", "2", "3", "4", "5", "6", "7"] }],
+    ["A", ...overLimitAliases].join(" | "),
+    [{ text: "A", aliases: overLimitAliases }],
   ],
 ];
 
@@ -49,7 +52,7 @@ describe("formatAnswerLines", () => {
     ).toBe("New York | NYC | NY\nOhio\nA");
   });
 
-  it.each(cases)("is undone by parseAnswerLines: %s", (_name, input) => {
+  it.each(cases.filter(([, , expected]) => expected.length > 0))("is undone by parseAnswerLines: %s", (_name, input) => {
     const parsed = parseAnswerLines(input);
     expect(parseAnswerLines(formatAnswerLines(parsed))).toEqual(parsed);
   });

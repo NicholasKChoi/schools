@@ -202,7 +202,7 @@ export function CreateRoomForm({
 
   const errorText = (key: string) =>
     fieldErrors[key] === undefined ? null : (
-      <p id={`${key}-error`} className="text-sm text-red-700 dark:text-red-400">
+      <p id={`${key}-error`} className="break-all text-sm text-red-700 dark:text-red-400">
         {fieldErrors[key]}
       </p>
     );
