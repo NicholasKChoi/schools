@@ -40,6 +40,8 @@ exemplars:
     shows: setup() deps builder and room-phase helpers (roundRoom, revealFirstRound, playToEnd) new service tests reuse
   - path: "src/lib/store/room-store.contract.ts"
     shows: store contract suite run by every RoomStore implementation
+  - path: "e2e/helpers.ts"
+    shows: shared acceptance helpers (room by API, started round, no-overflow check); a new spec imports these, never a local copy
 
 schemaLibrary: zod
 

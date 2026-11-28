@@ -1,5 +1,3 @@
 # Backlog
 
 - (milestone) Hosts can start a game from a ready-made, editable prompt pack (hand-curated prompts with accepted-answer lists, no AI), instead of authoring every prompt (M1.1). Evidence: Jackbox and Kahoot ship content. Recommended: milestone. Source: discovery milestone 2026-11-21, standard. Report: discovery/milestone-2026-11-21-1.md
-
-- (docs) Document answer correction and merge suggestions in the README. Code: `submitAnswer` in src/lib/game/service.ts and `suggestEntry` in src/lib/game/suggest.ts (a close or alias answer returns `{ suggestion }` and is not stored until the entry name is submitted); `computeReveal` in src/lib/game/match.ts and `buildRoomView` in src/lib/game/rules.ts (close unlisted groups reach only the host as merge suggestions after the reveal). Source: SCH-049 ticket proposed docs item.
