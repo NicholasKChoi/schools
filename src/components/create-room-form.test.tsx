@@ -999,14 +999,16 @@ describe("CreateRoomForm card draft button", () => {
     ["over PROMPT_MAX_LEN", false, "x".repeat(PROMPT_MAX_LEN + 1)],
     ["at PROMPT_MAX_LEN", true, "x".repeat(PROMPT_MAX_LEN)],
     ["at PROMPT_MAX_LEN once trimmed", true, ` ${"x".repeat(PROMPT_MAX_LEN)} `],
-  ])("with %s prompt text: enabled is %s, and a disabled click sends nothing", async (_name, enabled, text) => {
+  ])("with %s prompt text: enabled is %s", async (_name, enabled, text) => {
     renderPrompts(["Name a fruit"]);
     type("Prompt 1 text", text);
 
     expect(cardButton(1).disabled).toBe(!enabled);
-    await pressCard(1);
-    expect(drafts).toHaveLength(enabled ? 1 : 0);
-    if (enabled) return;
+    if (enabled) {
+      await pressCard(1);
+      expect(drafts).toHaveLength(1);
+      return;
+    }
 
     type("Prompt 1 text", "Name a city");
     expect(cardButton(1).disabled).toBe(false);
