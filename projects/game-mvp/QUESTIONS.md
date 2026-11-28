@@ -66,4 +66,17 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q44
+next: Q45
+
+## Q44: Start milestone M4 (prompt packs) in an interactive session
+kind: handoff
+blocks: M4
+options: A) Done | B) Not now
+recommendation: A: run it when you are at a terminal
+thread: 1576378524518977697
+
+M3 is complete and the only backlog milestone item is the ready-made prompt pack. The next milestone (M4) starts with a criteria and design stage that asks in chat, so a headless drive cannot run it.
+- Run in an interactive session: /code-factory:manage game-mvp milestone M4
+- Nothing else waits on it; no other work is pending.
+
+### Answer
