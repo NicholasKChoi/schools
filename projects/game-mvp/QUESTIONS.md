@@ -73,6 +73,7 @@ kind: handoff
 blocks: retro
 options: A) Done | B) Not now
 recommendation: A: the retro gates the next milestone
+thread: 1576123630457323661
 
 M3 is complete (M3.1 to M3.5 done). A drive never runs the retro; it changes the engine and repo profile.
 - Run `/code-factory:manage game-mvp retro` in an interactive session.
