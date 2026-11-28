@@ -1,5 +1,6 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { DRAFT_CONCURRENCY, MAX_PROMPTS } from "../src/lib/game/limits";
+import { PASSWORD } from "./helpers";
 
 type DraftRequest = { prompt: string; regenerate: boolean };
 type HeldDraft = DraftRequest & { reply: (response: Parameters<Route["fulfill"]>[0]) => Promise<void> };
@@ -116,7 +117,7 @@ test("a failed card-button first draft leaves typed answers untouched and shows 
 test("a card-button result for a card removed in flight changes nothing and frees the form", async ({ page }) => {
   const held = await holdDrafts(page);
   await fillPrompts(page, 2);
-  await page.getByLabel("Room password").fill("e2e-password");
+  await page.getByLabel("Room password").fill(PASSWORD);
   await cardButton(page, 2).click();
   await expect.poll(() => held.length).toBe(1);
   await expect(createButton(page)).toBeDisabled();

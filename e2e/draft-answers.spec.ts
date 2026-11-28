@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
+import { expect, test, type APIRequestContext } from "@playwright/test";
 import {
   ANSWER_MAX_LEN,
   DRAFT_MAX_ENTRIES,
@@ -7,8 +7,7 @@ import {
   MAX_PROMPTS,
   PROMPT_MAX_LEN,
 } from "../src/lib/game/limits";
-
-const VIEWPORT_WIDTH = 375;
+import { expectNoHorizontalOverflow } from "./helpers";
 
 let nextClient = 0;
 const freshClient = () => `client-${Date.now()}-${nextClient++}`;
@@ -104,15 +103,6 @@ const stubAnswers = new Map(
     })),
   ]),
 );
-
-async function expectNoHorizontalOverflow(page: Page) {
-  const { scrollWidth, clientWidth } = await page.evaluate(() => ({
-    scrollWidth: document.documentElement.scrollWidth,
-    clientWidth: document.documentElement.clientWidth,
-  }));
-  expect(clientWidth).toBe(VIEWPORT_WIDTH);
-  expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
-}
 
 test("a full form of drafted prompts stays collapsed and fits a phone width", async ({ page }) => {
   await page.route("**/api/drafts", async (route) => {

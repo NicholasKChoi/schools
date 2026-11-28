@@ -6,8 +6,7 @@ import {
   MAX_PROMPTS,
 } from "../src/lib/game/limits";
 import type { RoomView, SubmitAnswerResult } from "../src/lib/game/types";
-
-const PASSWORD = "e2e-password";
+import { PASSWORD, createRoom, expectNoHorizontalOverflow, roomBody, startRound } from "./helpers";
 
 type Answers = { text: string; aliases?: string[] }[];
 type Prompt = { text: string; answers: Answers };
@@ -16,18 +15,6 @@ const aliasList = (n: number) => Array.from({ length: n }, (_, i) => `alias${i}`
 const entries = (n: number): Answers => Array.from({ length: n }, (_, i) => ({ text: `entry${i}` }));
 const promptList = (n: number): Prompt[] =>
   Array.from({ length: n }, (_, i) => ({ text: `Prompt ${i}`, answers: [] }));
-
-function createBody(prompts: Prompt[]) {
-  return { password: PASSWORD, timerSeconds: 60, prompts };
-}
-
-async function createRoom(request: APIRequestContext, prompts: Prompt[]) {
-  const response = await request.post("/api/rooms", { data: createBody(prompts) });
-  expect(response.status()).toBe(201);
-  return (await response.json()) as { roomId: string; hostToken: string };
-}
-
-const bearer = (id: string, token: string) => ({ authorization: `Bearer ${id}.${token}` });
 
 test.describe("create room API", () => {
   const rejected: [string, Prompt[]][] = [
@@ -51,7 +38,7 @@ test.describe("create room API", () => {
 
   for (const [name, prompts] of rejected) {
     test(`rejects ${name}`, async ({ request }) => {
-      const response = await request.post("/api/rooms", { data: createBody(prompts) });
+      const response = await request.post("/api/rooms", { data: roomBody({ prompts }) });
       expect(response.status()).toBe(400);
       const body = (await response.json()) as { error: { code: string } };
       expect(body.error.code).toBe("invalid_request");
@@ -69,8 +56,7 @@ test.describe("create room API", () => {
 
   for (const [name, prompts] of accepted) {
     test(`accepts ${name}`, async ({ request }) => {
-      const response = await request.post("/api/rooms", { data: createBody(prompts) });
-      expect(response.status()).toBe(201);
+      await createRoom(request, { prompts });
     });
   }
 });
@@ -81,19 +67,11 @@ test.describe("alias matching in a played round", () => {
     answers: Answers,
     typed: [string, string, string],
   ) {
-    const { roomId, hostToken } = await createRoom(request, [{ text: "Name a state", answers }]);
-    const host = bearer("host", hostToken);
-    const players: { name: string; headers: { authorization: string } }[] = [];
-    for (const name of ["Ann", "Ben", "Cy"]) {
-      const res = await request.post(`/api/rooms/${roomId}/join`, { data: { password: PASSWORD, name } });
-      expect(res.status()).toBe(201);
-      const { playerId, token } = (await res.json()) as { playerId: string; token: string };
-      players.push({ name, headers: bearer(playerId, token) });
-    }
-    await request.post(`/api/rooms/${roomId}/advance`, {
-      headers: host,
-      data: { from: { phase: "lobby", roundIndex: null } },
-    });
+    const { roomId, host, players } = await startRound(
+      request,
+      { prompts: [{ text: "Name a state", answers }] },
+      ["Ann", "Ben", "Cy"],
+    );
     const offered: Record<string, string> = {};
     const send = async (headers: { authorization: string }, text: string) => {
       const res = await request.post(`/api/rooms/${roomId}/answer`, {
@@ -210,11 +188,7 @@ test.describe("create form", () => {
     await page.getByRole("button", { name: "Create room" }).click();
     const error = page.locator("#prompt-0-answers-error");
     await expect(error).toBeVisible();
-    const { scrollWidth, clientWidth } = await page.evaluate(() => ({
-      scrollWidth: document.documentElement.scrollWidth,
-      clientWidth: document.documentElement.clientWidth,
-    }));
-    expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
+    await expectNoHorizontalOverflow(page);
     expect(await error.evaluate((el) => getComputedStyle(el).wordBreak)).toBe("normal");
   });
 
