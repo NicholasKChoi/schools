@@ -94,11 +94,11 @@ const promptText = (n: number) => `Prompt text ${n}`;
 const form = (label: string) => label.padEnd(ANSWER_MAX_LEN, "w");
 
 /** Prompt 1 drafts the largest list a draft can hold; prompt n > 1 drafts n entries. */
-const entryCount = (n: number) => (n === 1 ? DRAFT_MAX_ENTRIES : n);
+const draftedEntries = (n: number) => (n === 1 ? DRAFT_MAX_ENTRIES : n);
 const stubAnswers = new Map(
   Array.from({ length: MAX_PROMPTS }, (_, i) => [
     promptText(i + 1),
-    Array.from({ length: entryCount(i + 1) }, (_, e) => ({
+    Array.from({ length: draftedEntries(i + 1) }, (_, e) => ({
       text: form(`entry${e}`),
       aliases: Array.from({ length: i === 0 ? MAX_ALIASES_PER_ENTRY : 0 }, (_, a) => form(`entry${e}alias${a}`)),
     })),
@@ -131,7 +131,7 @@ test("a full form of drafted prompts stays collapsed and fits a phone width", as
   const edit = (n: number) => page.getByRole("button", { name: `Edit prompt ${n} answers` });
   const answers = page.getByLabel(/accepted answers/);
   for (let n = 1; n <= MAX_PROMPTS; n++) {
-    await expect(card(n).getByText(`${entryCount(n)} entries`, { exact: true })).toBeVisible();
+    await expect(card(n).getByText(`${draftedEntries(n)} entries`, { exact: true })).toBeVisible();
     await expect(edit(n)).toHaveAttribute("aria-expanded", "false");
   }
   await expect(answers).toHaveCount(0);
