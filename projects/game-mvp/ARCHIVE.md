@@ -26,3 +26,4 @@ Retired task-graph rows. The ready-set scan ignores this file.
 | SCH-035 | End summary column gutter | none | none | | standard | | | sch-035-end-summary-column-gutter | 0df7252f72b4ae0f1ffe1a90acf4a82e5de0e612 | integrated | 1 | 32 | tickets/SCH-035-end-summary-column-gutter.md |
 | SCH-034 | CONTEXT component model lists host actions | none | none | | standard | none | | sch-034-context-component-model-host-actions | | integrated | | | tickets/SCH-034-context-component-model-host-actions.md |
 | SCH-036 | Document the end-of-game summary layout | none | none | | standard | none | | sch-036-document-end-summary-layout | | integrated | | | tickets/SCH-036-document-end-summary-layout.md |
+| SCH-049 | Fix merge-suggestions spec for close listed answer | none | none | | low | | | sch-049-merge-suggestions-spec-fix | d5b6edb680487fc68467863505efcec92c9bb1df | integrated | | 44 | tickets/SCH-049-merge-suggestions-spec-close-listed-answer.md |

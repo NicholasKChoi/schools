@@ -67,17 +67,3 @@ An example, one of three items split from a backlog triage:
     - A deleted build's link shows a blank page instead of "not found". Low.
 
 next: Q44
-
-## Q43: Triage: fix failing e2e merge-suggestions spec on main?
-kind: decision
-blocks: SCH-047 (Shared e2e helpers)
-options: A) Standalone bug: ticket it now | B) Standalone chore | C) Debug: cause unknown | D) Milestone | E) Docs | F) Drop
-recommendation: A: the spec fails on main today and SCH-047 is stuck behind it; the cause is plain
-priority: high
-thread: 1576369215315902627
-
-e2e/merge-suggestions.spec.ts:76 ("no pair for unrelated answers, and none for an answer close to a listed form") fails on main: submit-time correction (SCH-041) now returns a suggestion for typed "krillin" instead of storing it, so the round never reveals (cause unconfirmed). It also blocks SCH-047 (shared e2e helpers), whose full acceptance run cannot pass until it is fixed.
-- Evidence: reports/SCH-046-acceptance-test-9.md, reports/SCH-047-implementer-2.md
-- Likely fix is the spec's setup (submit the close answer so it is stored, or accept the correction), not product code; the ticket agent will confirm.
-
-### Answer
