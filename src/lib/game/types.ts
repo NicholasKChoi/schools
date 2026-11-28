@@ -135,7 +135,7 @@ export type RoundReview = {
   rejected: string[];
 };
 
-/** Body of every state, answer, advance, review, remove, skip, and end success. */
+/** Body of every state, advance, review, remove, skip, and end success, and of an answer success that stored the answer. */
 export type RoomView = {
   roomId: string;
   /** Epoch ms when the view was built. */
@@ -154,6 +154,12 @@ export type RoomView = {
    */
   reveal: RoundReveal | null;
 };
+
+/** Body of a /answer success that stored nothing: the entry the typed answer is corrected to. */
+export type AnswerSuggestion = { suggestion: string };
+
+/** Body of every /answer success. */
+export type SubmitAnswerResult = RoomView | AnswerSuggestion;
 
 export type CreateRoomResponse = { roomId: string; hostToken: string };
 export type JoinRoomResponse = { playerId: string; token: string };

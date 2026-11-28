@@ -13,8 +13,8 @@ export async function POST(
     const { roomId } = await ctx.params;
     const req = await parseBody(request, SubmitAnswerRequestSchema);
     const auth = parseAuthHeader(request.headers.get("authorization"));
-    const view = await submitAnswer(getGameDeps(), roomId, auth, req);
-    return jsonResponse(view, 200);
+    const result = await submitAnswer(getGameDeps(), roomId, auth, req);
+    return jsonResponse(result, 200);
   } catch (err) {
     return errorResponse(err);
   }

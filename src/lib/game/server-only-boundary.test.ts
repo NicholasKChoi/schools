@@ -12,6 +12,7 @@ const SERVER_ONLY_MODULES = [
   "src/lib/game/phrases",
   "src/lib/game/review",
   "src/lib/game/fuzzy",
+  "src/lib/game/suggest",
 ];
 
 const LEADING_TRIVIA = /^(?:\s+|\/\/[^\n]*|\/\*[\s\S]*?\*\/)*/;

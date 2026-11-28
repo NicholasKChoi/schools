@@ -46,6 +46,7 @@ import {
   type SkipRequest,
   type SubmitAnswerRequest,
 } from "./schemas";
+import { suggestEntry } from "./suggest";
 import type {
   CreateRoomResponse,
   JoinRoomResponse,
@@ -55,6 +56,7 @@ import type {
   RoomView,
   RoundReveal,
   Session,
+  SubmitAnswerResult,
   Viewer,
 } from "./types";
 
@@ -360,7 +362,7 @@ export async function submitAnswer(
   rawRoomId: string,
   auth: AuthInput,
   req: SubmitAnswerRequest,
-): Promise<RoomView> {
+): Promise<SubmitAnswerResult> {
   const room = await authenticate(deps, rawRoomId, auth);
   const { roomId, doc, viewer } = room;
   const round = doc.round;
@@ -382,6 +384,8 @@ export async function submitAnswer(
   if (normalizeAnswer(req.text) === "") {
     throw new GameError("answer_empty", "That answer has no letters or digits.");
   }
+  const suggestion = suggestEntry(await loadPrompt(deps, roomId, round.index), req.text);
+  if (suggestion !== null) return { suggestion };
   const displayText = req.text.trim().replace(/\s+/g, " ");
   const result = await deps.store.submitAnswer(
     roomId,

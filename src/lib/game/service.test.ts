@@ -31,7 +31,7 @@ import {
   type AuthInput,
   type GameDeps,
 } from "./service";
-import type { GamePhase, Prompt, RoomDoc, RoomView, RoundReveal, Session } from "./types";
+import type { GamePhase, Prompt, RoomDoc, RoomView, RoundReveal, Session, SubmitAnswerResult } from "./types";
 
 const nextRoomIds = vi.hoisted(() => ({ queue: [] as string[] }));
 vi.mock("./auth", async (importOriginal) => {
@@ -610,8 +610,14 @@ async function roundRoom(env: Env = setup(), extraNames: string[] = []) {
 }
 type RoundRoom = Awaited<ReturnType<typeof roundRoom>>;
 
+/** The view of a submit that stored its answer; a suggestion fails the test. */
+async function storedView(result: Promise<SubmitAnswerResult>): Promise<RoomView> {
+  const settled = await result;
+  if ("suggestion" in settled) throw new Error(`Expected a stored answer, got the suggestion ${settled.suggestion}`);
+  return settled;
+}
 const answer = (r: RoundRoom, auth: AuthInput, text: string, roundIndex = 0) =>
-  submitAnswer(r.env.deps, r.roomId, auth, { roundIndex, text });
+  storedView(submitAnswer(r.env.deps, r.roomId, auth, { roundIndex, text }));
 const view = (r: HostRoom, auth: AuthInput) => getRoomView(r.env.deps, r.roomId, auth);
 const advance = (r: RoundRoom, req: AdvanceRequest) => advanceRoom(r.env.deps, r.roomId, r.host, req);
 
@@ -775,6 +781,145 @@ describe("submitAnswer results", () => {
     const r = await roundRoom();
     const results = await Promise.allSettled([answer(r, r.ann, "Utah"), answer(r, r.ann, "Ohio")]);
     expect(settledCodes(results)).toEqual(["already_answered", "ok"]);
+  });
+});
+
+describe("submitAnswer correction", () => {
+  const dragonBall: Prompt = {
+    text: "Name a Dragon Ball character",
+    answers: [{ text: "Krillin", aliases: ["Kuririn"] }, { text: "Goku", aliases: ["Kakarot"] }],
+  };
+
+  /** A started round whose every prompt is `served.prompt`; set it to null to make the prompt missing. */
+  async function correctionRoom(promptServed: Prompt | null = dragonBall) {
+    const served = { prompt: promptServed };
+    const r = await roundRoom(setup(() => ({ getPrompt: async () => served.prompt })));
+    return { ...r, served };
+  }
+  type CorrectionRoom = Awaited<ReturnType<typeof correctionRoom>>;
+  const submit = (r: RoundRoom, auth: AuthInput, text: string, roundIndex = 0) =>
+    submitAnswer(r.env.deps, r.roomId, auth, { roundIndex, text });
+  /** The result, or the error code it rejects with, so a wrong outcome fails the assertion instead of throwing. */
+  const outcome = (result: Promise<SubmitAnswerResult>) =>
+    result.then(
+      (value) => value,
+      (err: unknown) => (err instanceof GameError ? err.code : err),
+    );
+  /** A stored view's own answer; any other outcome as is. */
+  const myAnswerOf = (result: unknown) =>
+    typeof result === "object" && result !== null && "round" in result ? (result as RoomView).round?.myAnswer : result;
+  const STORE_OR_FINALIZE_CALLS = ["submitAnswer", "listAnsweredIds", "closeRound", "putReveal", "swapRoom"];
+  const storeOrFinalizeCalls = (r: RoundRoom) => STORE_OR_FINALIZE_CALLS.map((name) => r.env.calls[name] ?? 0);
+
+  it("returns the suggestion for a close answer, stores nothing, and does not close the round on the last answer", async () => {
+    const r = await correctionRoom();
+    await answer(r, r.ann, "Yamcha");
+    const before = storeOrFinalizeCalls(r);
+
+    expect(await submit(r, r.bob, "krillion")).toEqual({ suggestion: "Krillin" });
+
+    const after = {
+      calls: storeOrFinalizeCalls(r),
+      answers: await r.env.inner.listAnswers(r.roomId, 0),
+      phase: (await storedDoc(r.env, r.roomId)).phase,
+      answeredPlayerIds: (await view(r, r.host)).round?.answeredPlayerIds,
+    };
+    expect(after).toEqual({
+      calls: before,
+      answers: { [playerId(r.ann)]: "Yamcha" },
+      phase: "answering",
+      answeredPlayerIds: [playerId(r.ann)],
+    });
+  });
+
+  it("gives the same suggestion to a repeated text, then stores the entry name sent next", async () => {
+    const r = await correctionRoom();
+    const repeated = [await outcome(submit(r, r.ann, "krillion")), await outcome(submit(r, r.ann, "krillion"))];
+    expect({ repeated, answers: await r.env.inner.listAnswers(r.roomId, 0) }).toEqual({
+      repeated: [{ suggestion: "Krillin" }, { suggestion: "Krillin" }],
+      answers: {},
+    });
+
+    const stored = await outcome(submit(r, r.ann, "Krillin"));
+
+    expect({ myAnswer: myAnswerOf(stored), answers: await r.env.inner.listAnswers(r.roomId, 0) }).toEqual({
+      myAnswer: "Krillin",
+      answers: { [playerId(r.ann)]: "Krillin" },
+    });
+  });
+
+  it("checks an edited text again from scratch", async () => {
+    const r = await correctionRoom();
+    const results = [];
+    for (const text of ["krillion", "Kakarot", "Yamcha"]) results.push(myAnswerOf(await outcome(submit(r, r.ann, text))));
+    expect(results).toEqual([{ suggestion: "Krillin" }, { suggestion: "Goku" }, "Yamcha"]);
+  });
+
+  it.each<[string, Prompt, string]>([
+    ["a prompt with no entries", { text: "Name anything", answers: [] }, "krillion"],
+    ["a text close to no form", dragonBall, "Yamcha"],
+  ])("stores as typed for %s", async (_name, prompt, text) => {
+    const r = await correctionRoom(prompt);
+    const stored = await outcome(submit(r, r.ann, text));
+    expect({ myAnswer: myAnswerOf(stored), answers: await r.env.inner.listAnswers(r.roomId, 0) }).toEqual({
+      myAnswer: text,
+      answers: { [playerId(r.ann)]: text },
+    });
+  });
+
+  it.each<[string, ErrorCode, (r: CorrectionRoom) => [AuthInput, string, number]]>([
+    ["a wrong round index", "round_closed", (r) => [r.ann, "krillion", 1]],
+    ["the host", "not_in_round", (r) => [r.host, "krillion", 0]],
+    ["a mid-round joiner", "not_in_round", (r) => [r.late, "krillion", 0]],
+    [
+      "past the deadline",
+      "round_closed",
+      (r) => {
+        pastGrace(r);
+        return [r.ann, "krillion", 0];
+      },
+    ],
+    [
+      "no letters or digits with the prompt missing",
+      "answer_empty",
+      (r) => {
+        r.served.prompt = null;
+        return [r.ann, "?!", 0];
+      },
+    ],
+  ])("%s gives %s before the prompt is checked", async (_name, code, pick) => {
+    const r = await correctionRoom();
+    const [auth, text, roundIndex] = pick(r);
+    await expectGameError(submit(r, auth, text, roundIndex), code);
+  });
+
+  it("gives a player who already answered the suggestion, then already_answered for the entry name", async () => {
+    const r = await correctionRoom();
+    await answer(r, r.ann, "Yamcha");
+
+    const results = [await outcome(submit(r, r.ann, "krillion")), await outcome(submit(r, r.ann, "Krillin"))];
+    expect(results).toEqual([{ suggestion: "Krillin" }, "already_answered"]);
+  });
+
+  it.each([["krillion"], ["Yamcha"]])("gives internal for %s when the prompt is missing", async (text) => {
+    const r = await correctionRoom();
+    r.served.prompt = null;
+    await expectGameError(submit(r, r.ann, text), "internal");
+  });
+
+  it("reveals one entry name in a suggestion and no accepted answer in a stored view", async () => {
+    const r = await correctionRoom();
+    const others = ["Kuririn", "Goku", "Kakarot"];
+
+    const suggestion = await submit(r, r.ann, "krillion");
+    const suggestionBody = JSON.stringify(suggestion);
+    for (const form of others) expect(suggestionBody).not.toContain(form);
+    expect(suggestion).toEqual({ suggestion: "Krillin" });
+
+    const stored = await answer(r, r.ann, "Yamcha");
+    expect(stored.round?.prompt).toBe(dragonBall.text);
+    const viewBody = JSON.stringify(stored);
+    for (const form of ["Krillin", ...others]) expect(viewBody).not.toContain(form);
   });
 });
 
@@ -1322,7 +1467,7 @@ describe("prompt secrecy", () => {
     for (const [index, req] of [fromLobby, fromRevealed(0)].entries()) {
       expect(check(await advanceRoom(l.env.deps, l.roomId, l.host, req)).round?.prompt).toBe(promptTexts[index]);
       await views();
-      for (const s of [ann, bob]) check(await submitAnswer(l.env.deps, l.roomId, s, { roundIndex: index, text: `${playerId(s)} ${index}` }));
+      for (const s of [ann, bob]) check(await storedView(submitAnswer(l.env.deps, l.roomId, s, { roundIndex: index, text: `${playerId(s)} ${index}` })));
       await views();
     }
     check(await advanceRoom(l.env.deps, l.roomId, l.host, fromRevealed(1)));
@@ -1877,7 +2022,7 @@ async function reviewRoom(env: Env = setup(), prompts: Prompt[] = createReq.prom
 const reviewAs = (r: HostRoom, op: ReviewOp, roundIndex = 0, auth: AuthInput = r.host) =>
   reviewRound(r.env.deps, r.roomId, auth, { roundIndex, op });
 const say = (r: HostRoom, s: Session, text: string, roundIndex = 0) =>
-  submitAnswer(r.env.deps, r.roomId, s, { roundIndex, text });
+  storedView(submitAnswer(r.env.deps, r.roomId, s, { roundIndex, text }));
 const advanceFrom = (r: HostRoom, roundIndex: number) => advanceRoom(r.env.deps, r.roomId, r.host, fromRevealed(roundIndex));
 const drinksOf = (v: RoomView) => Object.fromEntries(v.players.map((p) => [p.playerId, p.drinks]));
 const reject = (s: Session): ReviewOp => ({ type: "reject", playerId: playerId(s) });
