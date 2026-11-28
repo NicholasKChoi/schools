@@ -86,7 +86,7 @@ on M2's host merge.
 | M3.2 | An accepted answer can list aliases that count as the same answer (e.g. `New York \| NYC \| NY`); answers matching any alias of one entry form one group. Today each list line is its own group (`src/lib/game/match.ts`). | code | SCH-040 | done |
 | M3.3 | When a player taps Submit, the server checks the answer: when it hits an entry's alias exactly, or is close (fuzzy match) to an entry's name or any of its aliases, nothing is submitted and the phone shows `<typed> -> <entry name>`; tapping Submit again submits the entry name, and editing the text checks again. An answer equal to an entry name, or close to none, submits at once. The accepted-answer list never reaches the phone. | code | SCH-040, SCH-041 | done |
 | M3.4 | While creating a room, the host can have Claude Sonnet 5.5 (`claude-sonnet-5-5`) draft each prompt's accepted answers with aliases, then edit them before starting. Drafted results stay readable on a phone with many prompts: each prompt shows a compact summary (entry count) collapsed by default, and the host opens one prompt at a time to edit its entries and aliases. The call runs server-side only; the result for a normalized prompt text is cached in Redis and reused across rooms. | code | SCH-040, SCH-043, SCH-044 | done |
-| M3.5 | `ANTHROPIC_API_KEY` is set as a server-only Vercel env var, and a monthly spend limit (e.g. $20) is set in the Anthropic Console. | ops | | open |
+| M3.5 | `ANTHROPIC_API_KEY` is set as a server-only Vercel env var, and a monthly spend limit (e.g. $20) is set in the Anthropic Console. | ops | | done |
 
 ### Delivery sequence
 
