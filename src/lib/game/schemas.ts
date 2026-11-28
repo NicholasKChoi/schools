@@ -99,6 +99,17 @@ export const RemovePlayerRequestSchema = z.object({
 });
 export type RemovePlayerRequest = z.infer<typeof RemovePlayerRequestSchema>;
 
+export const DraftAnswersRequestSchema = z.object({
+  prompt: trimmedText(PROMPT_MAX_LEN),
+  regenerate: z.boolean().default(false),
+});
+export type DraftAnswersRequest = z.infer<typeof DraftAnswersRequestSchema>;
+
+/** What Claude must return; also the JSON schema passed as its structured output format. */
+export const DraftOutputSchema = z.object({
+  answers: z.array(z.object({ text: z.string(), aliases: z.array(z.string()) })),
+});
+
 export function normalizeName(
   raw: string,
 ): { name: string; nameKey: string } | null {

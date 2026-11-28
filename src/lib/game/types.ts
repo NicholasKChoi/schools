@@ -182,3 +182,9 @@ export type SubmitAnswerResult = RoomView | AnswerSuggestion;
 
 export type CreateRoomResponse = { roomId: string; hostToken: string };
 export type JoinRoomResponse = { playerId: string; token: string };
+
+export type DraftAnswersResponse = {
+  answers: AcceptedAnswer[];
+  /** True iff served from the cache without a Claude call. */
+  cached: boolean;
+};

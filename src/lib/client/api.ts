@@ -4,6 +4,7 @@ import { ERROR_STATUS, type ErrorCode } from "@/lib/game/errors";
 import type {
   AdvanceRequest,
   CreateRoomRequest,
+  DraftAnswersRequest,
   EndRequest,
   JoinRoomRequest,
   RemovePlayerRequest,
@@ -14,6 +15,7 @@ import type {
 import type {
   AnswerSuggestion,
   CreateRoomResponse,
+  DraftAnswersResponse,
   JoinRoomResponse,
   RoomView,
   Session,
@@ -144,4 +146,10 @@ export function endGame(
   req: EndRequest,
 ): Promise<ApiResult<RoomView>> {
   return request("POST", roomPath(roomId, "end"), session, req);
+}
+
+export function draftAnswers(
+  req: DraftAnswersRequest,
+): Promise<ApiResult<DraftAnswersResponse>> {
+  return request("POST", "/api/drafts", null, req);
 }

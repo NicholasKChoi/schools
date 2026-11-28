@@ -5,6 +5,7 @@ import type { Session, SubmitAnswerResult } from "@/lib/game/types";
 import {
   advanceRoom,
   createRoom,
+  draftAnswers,
   endGame,
   fetchRoomState,
   isAnswerSuggestion,
@@ -40,6 +41,7 @@ const reviewReq = {
 };
 const skipReq = { roundIndex: 3 };
 const endReq = { from: { phase: "revealed" as const, roundIndex: 2 } };
+const draftReq = { prompt: "Name a US state", regenerate: true };
 
 const fetchMock = vi.fn();
 
@@ -174,6 +176,14 @@ const calls: Call[] = [
     path: "/api/rooms/room1/end",
     body: endReq,
     session: host,
+  },
+  {
+    name: "draftAnswers",
+    run: () => draftAnswers(draftReq),
+    method: "POST",
+    path: "/api/drafts",
+    body: draftReq,
+    session: null,
   },
   {
     name: "joinRoom with a reserved character in the room id",
@@ -312,6 +322,17 @@ describe("skipPrompt and endGame errors", () => {
     const error = { code: "stale_state", message: "Moved on." };
     fetchMock.mockResolvedValue(jsonResponse({ error }, 409));
     expect(await run()).toEqual({ ok: false, status: 409, error });
+  });
+});
+
+describe("draftAnswers errors", () => {
+  it.each([
+    [429, "rate_limited"],
+    [503, "draft_unavailable"],
+  ])("maps a %i body to %s", async (status, code) => {
+    const error = { code, message: "Not now." };
+    fetchMock.mockResolvedValue(jsonResponse({ error }, status));
+    expect(await draftAnswers(draftReq)).toEqual({ ok: false, status, error });
   });
 });
 

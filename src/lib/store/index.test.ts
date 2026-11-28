@@ -16,14 +16,18 @@ const STORE_ENV = [
 ] as const;
 
 const shared = globalThis as Record<string, unknown>;
-const SHARED_KEYS = ["schoolsMemoryRoomStore", "schoolsReportedMissingStoreEnv"];
+const SHARED_KEYS = [
+  "schoolsMemoryRoomStore",
+  "schoolsMemoryDraftStore",
+  "schoolsReportedMissingStoreEnv",
+];
 
 // After vi.resetModules, GameError must come from the same module instance index.ts loads.
 async function load() {
   const { Redis } = await import("@upstash/redis");
   const { GameError } = await import("@/lib/game/errors");
-  const { getRoomStore } = await import("./index");
-  return { Redis: vi.mocked(Redis), GameError, getRoomStore };
+  const { getDraftStore, getRoomStore } = await import("./index");
+  return { Redis: vi.mocked(Redis), GameError, getDraftStore, getRoomStore };
 }
 
 function stubEnv(values: Partial<Record<(typeof STORE_ENV)[number] | "NODE_ENV", string>>) {
@@ -122,5 +126,53 @@ describe("getRoomStore", () => {
     const { Redis } = await load();
     expect(Redis).not.toHaveBeenCalled();
     expect(errorSpy).not.toHaveBeenCalled();
+  });
+
+  describe("getDraftStore", () => {
+    const env = { KV_REST_API_URL: "https://kv.example", KV_REST_API_TOKEN: "kv-token" };
+
+    it.each([
+      ["the room store first", ["room", "draft"]],
+      ["the draft store first", ["draft", "room"]],
+    ])("with %s builds one client for both stores and reuses the draft store", async (_name, order) => {
+      stubEnv({ ...env, NODE_ENV: "development" });
+      const { Redis, getDraftStore, getRoomStore } = await load();
+      for (const which of order) (which === "room" ? getRoomStore : getDraftStore)();
+      const store = getDraftStore();
+      expect(getDraftStore()).toBe(store);
+      expect(Redis).toHaveBeenCalledTimes(1);
+      expect(Redis).toHaveBeenCalledWith({ url: env.KV_REST_API_URL, token: env.KV_REST_API_TOKEN, retry: false });
+
+      await store.getDraft("draft:v1:abc");
+      const client = Redis.mock.instances[0] as unknown as { eval: ReturnType<typeof vi.fn> };
+      expect(client.eval).toHaveBeenCalledTimes(1);
+    });
+
+    it("outside production with no env shares one working memory store across module reloads", async () => {
+      stubEnv({ NODE_ENV: "development" });
+      const { getDraftStore } = await load();
+      const store = getDraftStore();
+      await store.putDraft("k", [{ text: "Ohio" }]);
+      expect(await getDraftStore().getDraft("k")).toEqual([{ text: "Ohio" }]);
+
+      vi.resetModules();
+      expect((await load()).getDraftStore()).toBe(store);
+    });
+
+    it("in production with no env throws store_unavailable and logs once with the room store", async () => {
+      stubEnv({ NODE_ENV: "production" });
+      const { GameError, getDraftStore, getRoomStore } = await load();
+      for (const get of [getDraftStore, getRoomStore, getDraftStore]) {
+        let err: unknown;
+        try {
+          get();
+        } catch (e) {
+          err = e;
+        }
+        expect(err).toBeInstanceOf(GameError);
+        expect((err as InstanceType<typeof GameError>).code).toBe("store_unavailable");
+      }
+      expect(errorSpy).toHaveBeenCalledTimes(1);
+    });
   });
 });
