@@ -1,9 +1,14 @@
-import { expect, test, type APIRequestContext } from "@playwright/test";
-import { DRAFT_RATE_PER_HOUR, PROMPT_MAX_LEN } from "../src/lib/game/limits";
+import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
+import {
+  ANSWER_MAX_LEN,
+  DRAFT_MAX_ENTRIES,
+  DRAFT_RATE_PER_HOUR,
+  MAX_ALIASES_PER_ENTRY,
+  MAX_PROMPTS,
+  PROMPT_MAX_LEN,
+} from "../src/lib/game/limits";
 
-// The dev server has no ANTHROPIC_API_KEY unless the shell sets one; with one, a valid prompt would
-// reach the real API, so these tests stand down.
-test.skip(Boolean(process.env.ANTHROPIC_API_KEY), "a real API key would make drafts call Anthropic");
+const VIEWPORT_WIDTH = 375;
 
 let nextClient = 0;
 const freshClient = () => `client-${Date.now()}-${nextClient++}`;
@@ -19,6 +24,10 @@ async function errorCode(response: { json(): Promise<unknown> }) {
 }
 
 test.describe("POST /api/drafts", () => {
+  // The dev server has no ANTHROPIC_API_KEY unless the shell sets one; with one, a valid prompt would
+  // reach the real API, so these tests stand down.
+  test.skip(Boolean(process.env.ANTHROPIC_API_KEY), "a real API key would make drafts call Anthropic");
+
   test("answers draft_unavailable with no-store and no auth header when no API key is set", async ({
     request,
   }) => {
@@ -79,4 +88,60 @@ test.describe("POST /api/drafts", () => {
     const response = await draft(request, { prompt: "Capital cities" }, client);
     expect(response.status()).toBe(503);
   });
+});
+
+const promptText = (n: number) => `Prompt text ${n}`;
+const form = (label: string) => label.padEnd(ANSWER_MAX_LEN, "w");
+
+/** Prompt 1 drafts the largest list a draft can hold; prompt n > 1 drafts n entries. */
+const entryCount = (n: number) => (n === 1 ? DRAFT_MAX_ENTRIES : n);
+const stubAnswers = new Map(
+  Array.from({ length: MAX_PROMPTS }, (_, i) => [
+    promptText(i + 1),
+    Array.from({ length: entryCount(i + 1) }, (_, e) => ({
+      text: form(`entry${e}`),
+      aliases: Array.from({ length: i === 0 ? MAX_ALIASES_PER_ENTRY : 0 }, (_, a) => form(`entry${e}alias${a}`)),
+    })),
+  ]),
+);
+
+async function expectNoHorizontalOverflow(page: Page) {
+  const { scrollWidth, clientWidth } = await page.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    clientWidth: document.documentElement.clientWidth,
+  }));
+  expect(clientWidth).toBe(VIEWPORT_WIDTH);
+  expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
+}
+
+test("a full form of drafted prompts stays collapsed and fits a phone width", async ({ page }) => {
+  await page.route("**/api/drafts", async (route) => {
+    const { prompt } = route.request().postDataJSON() as { prompt: string };
+    await route.fulfill({ json: { answers: stubAnswers.get(prompt), cached: false } });
+  });
+  await page.goto("/");
+
+  for (let n = 1; n <= MAX_PROMPTS; n++) {
+    if (n > 1) await page.getByRole("button", { name: "Add prompt" }).click();
+    await page.getByLabel(`Prompt ${n} text`, { exact: true }).fill(promptText(n));
+  }
+  await page.getByRole("button", { name: "Draft answers" }).click();
+
+  const card = (n: number) => page.getByRole("group", { name: `Prompt ${n}`, exact: true });
+  const edit = (n: number) => page.getByRole("button", { name: `Edit prompt ${n} answers` });
+  const answers = page.getByLabel(/accepted answers/);
+  for (let n = 1; n <= MAX_PROMPTS; n++) {
+    await expect(card(n).getByText(`${entryCount(n)} entries`, { exact: true })).toBeVisible();
+    await expect(edit(n)).toHaveAttribute("aria-expanded", "false");
+  }
+  await expect(answers).toHaveCount(0);
+  await expectNoHorizontalOverflow(page);
+
+  await edit(1).click();
+  await expect(card(1).getByLabel(/accepted answers/)).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+
+  await edit(2).click();
+  await expect(card(2).getByLabel(/accepted answers/)).toBeVisible();
+  await expect(card(1).getByLabel(/accepted answers/)).toHaveCount(0);
 });
