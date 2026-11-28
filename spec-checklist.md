@@ -25,5 +25,5 @@ line applies only to diffs touching those globs.
   Paths: src/**
 - [ ] Every new route handler or server action that reads or writes a room checks the room password (or a session derived from it).
   Paths: src/app/**/route.ts, src/app/**/actions.ts, src/lib/**
-- [ ] Room-state payloads sent to players omit unplayed prompts and the accepted-answer lists.
+- [ ] Room-state payloads sent to players omit unplayed prompts and the accepted-answer lists; the only entry text a player receives is the single `suggestion` on their own `/answer` call.
   Paths: src/**

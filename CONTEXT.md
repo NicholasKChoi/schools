@@ -72,6 +72,7 @@ Room store (`src/lib/store/types.ts`): `RoomStore`. Env keys, read in `src/lib/s
 | Next.js version-specific APIs | `node_modules/next/dist/docs/` (per AGENTS.md) | Next.js 16 conventions and breaking changes |
 | M1 game design | `projects/game-mvp/design/M1.md` (state dir) | room, round, reveal, store, and API design of M1 |
 | M2 game design | `projects/game-mvp/design/M2.md` (state dir) | host review, drinks, and host controls of M2 |
+| M3 game design | `projects/game-mvp/design/M3.md` (state dir) | aliases, submit correction, reveal merge suggestions, Claude answer drafting |
 
 ## Out of scope
 
