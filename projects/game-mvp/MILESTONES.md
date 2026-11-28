@@ -98,5 +98,5 @@ on M2's host merge.
 ### Safety and contracts
 
 - Matching stays programmatic, never AI (PROJECT.md Decisions). Claude only drafts the lists the matcher reads.
-- Usage limits: one draft call per prompt (a host may regenerate a prompt once), at most 25 prompts a room, up to 250 entries per prompt with `max_tokens` ~16K per call, structured output so the result is always valid JSON. A failed or refused call leaves the list for the host to write; room creation never blocks on it.
+- Usage limits: one draft call per prompt (a host may regenerate a prompt once), at most 7 prompts a room (`MAX_PROMPTS`, owner 2026-11-27), up to 250 entries per prompt with `max_tokens` ~16K per call, structured output so the result is always valid JSON. A failed or refused call leaves the list for the host to write; room creation never blocks on it.
 - The API key never reaches the client.
