@@ -371,6 +371,7 @@ describe("RoundView answer correction", () => {
     await call.settle({ ok: true, data: { suggestion: "Krillin" } });
 
     expect(refresh).not.toHaveBeenCalled();
+    expect(applyView).not.toHaveBeenCalled();
   });
 });
 
