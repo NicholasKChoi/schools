@@ -6,6 +6,8 @@ import { saveSession } from "@/lib/client/session";
 import {
   ANSWER_MAX_LEN,
   DEFAULT_TIMER_SECONDS,
+  MAX_ACCEPTED_PER_PROMPT,
+  MAX_ALIASES_PER_ENTRY,
   MAX_PROMPTS,
 } from "@/lib/game/limits";
 import type { CreateRoomResponse } from "@/lib/game/types";
@@ -38,7 +40,7 @@ const field = (label: string | RegExp) =>
 const button = (name: string | RegExp) =>
   screen.getByRole("button", { name }) as HTMLButtonElement;
 const answersLabel = (n: number) =>
-  `Prompt ${n} accepted answers, one per line (optional, not used yet in this version)`;
+  `Prompt ${n} accepted answers, one per line (optional); separate aliases with |`;
 const promptTexts = () => screen.queryAllByLabelText(/^Prompt \d+ text$/);
 const createButton = () => button(/^(Create room|Creating room…)$/);
 
@@ -95,14 +97,29 @@ describe("CreateRoomForm payload", () => {
       expect(Object.keys(answer)).toEqual(["text"]);
     }
   });
+
+  it("sends aliases after | and no aliases key for a line without |", async () => {
+    render(<CreateRoomForm />);
+    fillValid();
+    type(answersLabel(1), "New York | NYC\nOhio");
+
+    await submit();
+
+    expect(createRoomMock.mock.calls[0][0].prompts[0].answers).toEqual([
+      { text: "New York", aliases: ["NYC"] },
+      { text: "Ohio" },
+    ]);
+    expect(Object.keys(createRoomMock.mock.calls[0][0].prompts[0].answers[1])).toEqual(["text"]);
+  });
 });
 
 describe("CreateRoomForm accepted-answers field", () => {
-  it("is labeled optional and not used yet", () => {
+  it("is labeled optional and names the | alias separator", () => {
     render(<CreateRoomForm />);
     const label = screen.getByText(/^Prompt 1 accepted answers/).textContent ?? "";
     expect(label).toMatch(/optional/i);
-    expect(label).toMatch(/not used yet/i);
+    expect(label).toContain("|");
+    expect(label).not.toMatch(/not used yet/i);
   });
 
   it("sends an empty answers list when left empty", async () => {
@@ -202,6 +219,48 @@ describe("CreateRoomForm inline validation", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
+  const answersError = async (answers: string) => {
+    render(<CreateRoomForm />);
+    fillValid();
+    type(answersLabel(1), answers);
+    await submit();
+    return errorFor(field(answersLabel(1)));
+  };
+  const lines = (n: number) =>
+    Array.from({ length: n }, (_, i) => `entry ${i}`).join("\n");
+  const aliasList = (n: number) =>
+    Array.from({ length: n }, (_, i) => `alias${i}`).join(" | ");
+
+  it("names the entry when it has more aliases than allowed", async () => {
+    const message = await answersError(`Ohio\nNew York | ${aliasList(MAX_ALIASES_PER_ENTRY + 1)}`);
+    expect(createRoomMock).not.toHaveBeenCalled();
+    expect(message).toContain("New York");
+    expect(message).toContain(`${MAX_ALIASES_PER_ENTRY} aliases`);
+    expect(message).not.toContain("Ohio");
+  });
+
+  it("accepts exactly the maximum number of aliases", async () => {
+    expect(await answersError(`New York | ${aliasList(MAX_ALIASES_PER_ENTRY)}`)).toBeNull();
+    expect(createRoomMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows a different message for an alias or name that is too long", async () => {
+    const tooMany = await answersError(`A | ${aliasList(MAX_ALIASES_PER_ENTRY + 1)}`);
+    cleanup();
+    const longAlias = await answersError(`New York | ${"x".repeat(ANSWER_MAX_LEN + 1)}`);
+    cleanup();
+    const longName = await answersError(`${"x".repeat(ANSWER_MAX_LEN + 1)} | NYC`);
+    expect(longAlias).toContain(`${ANSWER_MAX_LEN} characters`);
+    expect(longName).toContain(`${ANSWER_MAX_LEN} characters`);
+    expect(longAlias).not.toBe(tooMany);
+    expect(longAlias).not.toMatch(/aliases\./);
+  });
+
+  it("shows the entry-count message for too many entries", async () => {
+    const message = await answersError(lines(MAX_ACCEPTED_PER_PROMPT + 1));
+    expect(message).toBe(`At most ${MAX_ACCEPTED_PER_PROMPT} accepted answers per prompt.`);
+  });
+
   it("shows both errors when password and prompt text are empty", async () => {
     render(<CreateRoomForm />);
     await submit();
@@ -288,6 +347,21 @@ describe("CreateRoomForm submit", () => {
 });
 
 describe("CreateRoomForm initialPrompts", () => {
+  it("shows aliases as Name | alias lines and sends them back unchanged", async () => {
+    const initialPrompts = [
+      {
+        text: "Name a city",
+        answers: [{ text: "New York", aliases: ["NYC", "NY"] }, { text: "Ohio" }],
+      },
+    ];
+    render(<CreateRoomForm initialPrompts={initialPrompts} />);
+    expect(field(answersLabel(1)).value).toBe("New York | NYC | NY\nOhio");
+
+    type("Room password", "pizza");
+    await submit();
+    expect(createRoomMock.mock.calls[0][0].prompts).toEqual(initialPrompts);
+  });
+
   it("renders the given prompts and sends them", async () => {
     const initialPrompts = [
       { text: "Name a US state", answers: [{ text: "New York" }, { text: "California" }] },

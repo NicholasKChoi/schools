@@ -1,6 +1,6 @@
 export type GamePhase = "lobby" | "answering" | "revealed" | "ended";
 
-export type AcceptedAnswer = { text: string };
+export type AcceptedAnswer = { text: string; aliases?: string[] };
 export type Prompt = { text: string; answers: AcceptedAnswer[] };
 
 export type RoundState = {

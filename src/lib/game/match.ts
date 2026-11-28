@@ -3,7 +3,7 @@ import { normalizeAnswer, readableAnswer } from "./normalize";
 import { phraseSeed, pickPhrase, SCHOOLED_PHRASES } from "./phrases";
 import type { PlayerRecord, Prompt, RevealEntry, RoundReveal } from "./types";
 
-/** Normalized accepted-answer text to the lowest list index that normalizes to it. */
+/** Normalized entry name or alias to the lowest entry index that lists it. */
 export type AnswerIndex = ReadonlyMap<string, number>;
 
 export type RevealInput = {
@@ -19,8 +19,10 @@ export type RevealInput = {
 export function buildAnswerIndex(prompt: Prompt): AnswerIndex {
   const index = new Map<string, number>();
   prompt.answers.forEach((answer, i) => {
-    const normalized = normalizeAnswer(answer.text);
-    if (normalized !== "" && !index.has(normalized)) index.set(normalized, i);
+    for (const form of [answer.text, ...(answer.aliases ?? [])]) {
+      const normalized = normalizeAnswer(form);
+      if (normalized !== "" && !index.has(normalized)) index.set(normalized, i);
+    }
   });
   return index;
 }

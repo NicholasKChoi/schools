@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   ANSWER_MAX_LEN,
   MAX_ACCEPTED_PER_PROMPT,
+  MAX_ALIASES_PER_ENTRY,
   MAX_PLAYERS,
   MAX_PROMPTS,
   NAME_MAX_LEN,
@@ -33,6 +34,7 @@ const withPrompt = (over: Record<string, unknown>) =>
   create({ prompts: [{ ...prompt, ...over }] });
 const answers = (n: number) =>
   Array.from({ length: n }, (_, i) => ({ text: `a${i}` }));
+const aliasList = (n: number) => Array.from({ length: n }, (_, i) => `alias${i}`);
 const prompts = (n: number) => Array.from({ length: n }, () => prompt);
 
 describe("CreateRoomRequestSchema", () => {
@@ -52,6 +54,16 @@ describe("CreateRoomRequestSchema", () => {
     ["padded answer text at the limit", withPrompt({ answers: [{ text: ` ${"x".repeat(ANSWER_MAX_LEN)} ` }] }), true],
     ["accepted answers at the limit", withPrompt({ answers: answers(MAX_ACCEPTED_PER_PROMPT) }), true],
     ["accepted answers one past the limit", withPrompt({ answers: answers(MAX_ACCEPTED_PER_PROMPT + 1) }), false],
+    ["entry with aliases", withPrompt({ answers: [{ text: "New York", aliases: ["NYC"] }] }), true],
+    ["entry with an empty aliases list", withPrompt({ answers: [{ text: "New York", aliases: [] }] }), true],
+    ["aliases at the limit", withPrompt({ answers: [{ text: "A", aliases: aliasList(MAX_ALIASES_PER_ENTRY) }] }), true],
+    ["aliases one past the limit", withPrompt({ answers: [{ text: "A", aliases: aliasList(MAX_ALIASES_PER_ENTRY + 1) }] }), false],
+    ["alias text at the limit", withPrompt({ answers: [{ text: "A", aliases: ["x".repeat(ANSWER_MAX_LEN)] }] }), true],
+    ["alias text one past the limit", withPrompt({ answers: [{ text: "A", aliases: ["x".repeat(ANSWER_MAX_LEN + 1)] }] }), false],
+    ["empty alias", withPrompt({ answers: [{ text: "A", aliases: [""] }] }), false],
+    ["whitespace-only alias", withPrompt({ answers: [{ text: "A", aliases: ["  "] }] }), false],
+    ["| in an answer name", withPrompt({ answers: [{ text: "A|B" }] }), false],
+    ["| in an alias", withPrompt({ answers: [{ text: "A", aliases: ["B|C"] }] }), false],
     ["zero accepted answers", withPrompt({ answers: [] }), true],
     ["prompts at the limit", create({ prompts: prompts(MAX_PROMPTS) }), true],
     ["prompts one past the limit", create({ prompts: prompts(MAX_PROMPTS + 1) }), false],
@@ -77,10 +89,38 @@ describe("CreateRoomRequestSchema", () => {
     expect(parsed.prompts[0].answers[0].text).toBe("x".repeat(ANSWER_MAX_LEN));
   });
 
+  it("carries aliases through the parse, trimmed", () => {
+    const parsed = CreateRoomRequestSchema.parse(
+      withPrompt({ answers: [{ text: "New York", aliases: [" NYC ", "NY"] }, { text: "Ohio" }] }),
+    );
+    expect(parsed.prompts[0].answers).toEqual([
+      { text: "New York", aliases: ["NYC", "NY"] },
+      { text: "Ohio" },
+    ]);
+  });
+
+  it.each<[string, Record<string, unknown>, (string | number)[]]>([
+    ["a | in a name", { text: "A|B" }, ["prompts", 0, "answers", 1, "text"]],
+    ["a | in an alias", { text: "A", aliases: ["ok", "B|C"] }, ["prompts", 0, "answers", 1, "aliases", 1]],
+    ["too many aliases", { text: "A", aliases: aliasList(MAX_ALIASES_PER_ENTRY + 1) }, ["prompts", 0, "answers", 1, "aliases"]],
+  ])("puts the issue for %s on that entry's path", (_name, entry, path) => {
+    const result = CreateRoomRequestSchema.safeParse(
+      withPrompt({ answers: [{ text: "first" }, entry] }),
+    );
+    expect(result.success).toBe(false);
+    expect(result.error?.issues.map((i) => i.path)).toEqual([path]);
+  });
+
   it("strips an unknown key without rejecting", () => {
     const parsed = CreateRoomRequestSchema.parse(create({ hostName: "Ann" }));
     expect(parsed).not.toHaveProperty("hostName");
     expect(parsed.password).toBe("pizza");
+  });
+});
+
+describe("limits", () => {
+  it("match the design values", () => {
+    expect([MAX_PROMPTS, MAX_ACCEPTED_PER_PROMPT, MAX_ALIASES_PER_ENTRY]).toEqual([7, 250, 5]);
   });
 });
 

@@ -2,10 +2,11 @@
 export const MAX_PLAYERS = 50;
 /** Players needed to start; the host is not counted. */
 export const MIN_PLAYERS_TO_START = 2;
-export const MAX_PROMPTS = 50;
+export const MAX_PROMPTS = 7;
 export const PROMPT_MAX_LEN = 200;
 export const ANSWER_MAX_LEN = 80;
-export const MAX_ACCEPTED_PER_PROMPT = 100;
+export const MAX_ACCEPTED_PER_PROMPT = 250;
+export const MAX_ALIASES_PER_ENTRY = 5;
 export const NAME_MAX_LEN = 20;
 export const PASSWORD_MAX_LEN = 64;
 export const TIMER_OPTIONS = [30, 45, 60, 90, 120] as const;

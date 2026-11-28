@@ -2,13 +2,18 @@
 import { describe, expect, it } from "vitest";
 import { answerKey, buildAnswerIndex, computeReveal } from "./match";
 import { phraseSeed, pickPhrase, SCHOOLED_PHRASES } from "./phrases";
-import type { PlayerRecord, Prompt, RevealEntry } from "./types";
+import type { AcceptedAnswer, PlayerRecord, Prompt, RevealEntry } from "./types";
 
 const ROOM_ID = "k3m7pq2xya";
 
 const prompt = (...answers: string[]): Prompt => ({
   text: "Name a city",
   answers: answers.map((text) => ({ text })),
+});
+
+const promptOf = (...answers: AcceptedAnswer[]): Prompt => ({
+  text: "Name a city",
+  answers,
 });
 
 const player = (playerId: string, joinedAt = 0): PlayerRecord => ({
@@ -31,6 +36,36 @@ describe("buildAnswerIndex", () => {
     ["an entry normalizing to empty is skipped", ["?!", "Boston"], [["boston", 1]]],
   ])("%s", (_name, answers, expected) => {
     expect([...buildAnswerIndex(prompt(...answers))]).toEqual(expected);
+  });
+});
+
+describe("buildAnswerIndex aliases", () => {
+  it.each<[string, AcceptedAnswer[], [string, number][]]>([
+    [
+      "name then aliases, in entry order",
+      [{ text: "New York", aliases: ["NYC", "Gotham"] }, { text: "Ohio" }],
+      [["newyork", 0], ["nyc", 0], ["gotham", 0], ["ohio", 1]],
+    ],
+    ["an alias normalizing to empty is skipped", [{ text: "Ohio", aliases: ["?!", "OH"] }], [["ohio", 0], ["oh", 0]]],
+    [
+      "a name under a later entry loses to an earlier alias",
+      [{ text: "New York", aliases: ["NY"] }, ...Array.from({ length: 4 }, (_, i) => ({ text: `filler${i}` })), { text: "NY" }],
+      [["newyork", 0], ["ny", 0], ["filler0", 1], ["filler1", 2], ["filler2", 3], ["filler3", 4]],
+    ],
+    [
+      "an alias under a later entry loses to an earlier name",
+      [{ text: "NY" }, { text: "New York", aliases: ["NY"] }],
+      [["ny", 0], ["newyork", 1]],
+    ],
+  ])("%s", (_name, answers, expected) => {
+    expect([...buildAnswerIndex(promptOf(...answers))]).toEqual(expected);
+  });
+
+  it.each<[string, AcceptedAnswer[]]>([
+    ["entry 0 alias, entry 5 name", [{ text: "New York", aliases: ["NY"] }, ...Array.from({ length: 4 }, (_, i) => ({ text: `f${i}` })), { text: "NY" }]],
+    ["entry 0 name, entry 5 alias", [{ text: "NY" }, ...Array.from({ length: 4 }, (_, i) => ({ text: `f${i}` })), { text: "New York", aliases: ["NY"] }]],
+  ])("answerKey gives a form under two entries entry 0: %s", (_name, answers) => {
+    expect(answerKey("ny", buildAnswerIndex(promptOf(...answers)))).toBe("a:0");
   });
 });
 
@@ -130,6 +165,48 @@ describe("computeReveal", () => {
       answers,
     });
     expect(rows(reveal.entries)).toEqual(expected);
+  });
+
+  describe("aliases", () => {
+    const aliased = promptOf({ text: "New York", aliases: ["NYC"] }, { text: "Ohio" });
+    const reveal = (answers: Record<string, string>) =>
+      rows(
+        computeReveal({
+          roomId: ROOM_ID,
+          roundIndex: 0,
+          prompt: aliased,
+          players: players(...Object.keys(answers)),
+          answers,
+        }).entries,
+      );
+
+    it("groups an alias with its entry name and schools both", () => {
+      expect(reveal({ p1: "New York", p2: "nyc" })).toEqual([
+        ["p1", "New York", 0, true],
+        ["p2", "nyc", 0, true],
+      ]);
+    });
+
+    it("does not group an alias with an unrelated unlisted answer", () => {
+      expect(reveal({ p1: "NYC", p2: "Boston" })).toEqual([
+        ["p1", "NYC", 0, false],
+        ["p2", "Boston", 1, false],
+      ]);
+    });
+
+    it("groups prompts without aliases as before", () => {
+      const plain = computeReveal({
+        roomId: ROOM_ID,
+        roundIndex: 0,
+        prompt: prompt("New York", "Ohio"),
+        players: players("p1", "p2"),
+        answers: { p1: "NYC", p2: "nyc" },
+      });
+      expect(rows(plain.entries)).toEqual([
+        ["p1", "NYC", 0, true],
+        ["p2", "nyc", 0, true],
+      ]);
+    });
   });
 
   it("orders schooled groups, then unschooled, then no-answer, numbering by first appearance, the same on a second call", () => {
