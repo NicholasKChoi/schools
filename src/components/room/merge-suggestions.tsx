@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { MergeSuggestion } from "@/lib/game/types";
-import { BUTTON_CLASS, type Review } from "./review-controls";
+import { BUTTON_CLASS, ReviewButton, type Review } from "./review-controls";
 
 type MergeSuggestionsProps = {
   suggestions: MergeSuggestion[] | undefined;
@@ -33,15 +33,12 @@ export function MergeSuggestions({ suggestions, review }: MergeSuggestionsProps)
               <span className="font-medium">{a}</span>
               <span aria-hidden="true">/</span>
               <span className="font-medium">{b}</span>
-              <button
-                type="button"
-                className={BUTTON_CLASS}
-                aria-label={`Merge ${pair}`}
-                disabled={review.busy}
-                onClick={() => review.send({ type: "merge", groups: [...suggestion.groups] })}
-              >
-                Merge
-              </button>
+              <ReviewButton
+                review={review}
+                op={{ type: "merge", groups: [...suggestion.groups] }}
+                text="Merge"
+                label={`Merge ${pair}`}
+              />
               <button
                 type="button"
                 className={BUTTON_CLASS}
