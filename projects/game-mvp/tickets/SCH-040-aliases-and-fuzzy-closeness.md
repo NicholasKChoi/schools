@@ -1,0 +1,67 @@
+# SCH-040: Add aliases to accepted answers, the fuzzy closeness functions, and the new prompt and entry limits
+
+- **Type**: Feature
+- **Component**: web-app
+- **Milestone**: M3
+- **Priority**: high
+- **Risk**: standard
+- **Invariants**: One server-side matching function; Room password gates the room; Prompts stay hidden until played; No answer shown before the reveal
+- **Unverified assumptions**: none
+- **LOC estimate**: 150 (types 3, limits 3, schemas 10, `parseAnswerLines` 20, `formatAnswerLines` 5, `buildAnswerIndex` 10, `fuzzy.ts` 40, create form `toDrafts`/label/`describeIssue` 25; tests excluded)
+- **Depends on**: none
+- **On merge**: none
+- **Source**: M3 criterion M3.2 (`design/M3.md` Types, Schemas, Limits, Fuzzy, "Matching and the list format"); `plans/M3-20261127.md` outline A and Manager notes
+
+## Context
+
+An accepted entry today is a bare `{ text }`, so a host cannot say that "NYC" counts as "New York". This ticket makes an entry a name plus aliases, maps every form to the entry's group in the one server-side matcher, and adds the closeness functions that M3's submit correction and reveal suggestions (later tickets) build on, plus the owner's new limits (7 prompts per room, 250 entries per prompt).
+
+## Scope
+
+Grounded in `origin/main` (read at its tip). Use the design's names exactly.
+
+- `src/lib/game/types.ts`: `AcceptedAnswer` becomes `{ text: string; aliases?: string[] }`. Absent or empty `aliases` means none (prompts stored before M3 have none).
+- `src/lib/game/limits.ts`: `MAX_PROMPTS` 50 -> 7, `MAX_ACCEPTED_PER_PROMPT` 100 -> 250, add `MAX_ALIASES_PER_ENTRY` = 5. No other M3 limit is added here.
+- `src/lib/game/schemas.ts`: export `AcceptedAnswerSchema` as in the design (name and each alias: trimmed, non-empty, at most `ANSWER_MAX_LEN`, and no `|`; `aliases` optional, at most `MAX_ALIASES_PER_ENTRY`). `PromptSchema.answers` uses it (replacing the inline `{ text }` object). A `|` or an over-cap alias list fails `invalid_request` with the issue on that entry's path.
+- `src/lib/game/parse-answer-lines.ts` (shared, no `server-only`): `parseAnswerLines` splits on newlines, then each line on `|`, per the design's List text format and its Behavior-rules rows (empty parts dropped, first remaining part is the name, `aliases` omitted when none, aliases kept as typed even when equal to the name or each other, more than `MAX_ALIASES_PER_ENTRY` kept for the schema to reject). Add `formatAnswerLines(answers)`, its inverse (`[text, ...aliases].join(" | ")` per entry, joined by `\n`).
+- `src/lib/game/match.ts`: `buildAnswerIndex` maps each entry's normalized `text`, then each normalized alias, to the entry index, in entry order; empty normalized forms are skipped; the lowest entry index wins for a form that appears under two entries (as a name or an alias). `answerKey` and `computeReveal` need no logic change: a listed form gives `a:<entry index>`. The `AnswerIndex` doc comment describes names only and becomes untrue.
+- `src/lib/game/fuzzy.ts` (new, `import "server-only"` first): `editDistance`, `maxEdits`, `isClose` exactly as in the design's Fuzzy section (inputs are `normalizeAnswer` keys; optimal-string-alignment distance with adjacent swap).
+- `src/lib/game/server-only-boundary.test.ts`: add `src/lib/game/fuzzy` to `SERVER_ONLY_MODULES`.
+- `src/components/create-room-form.tsx`:
+  - `toDrafts` fills each card's answers text with `formatAnswerLines`, so an initial prompt with aliases round-trips through `parseAnswerLines`.
+  - The answers label drops the stale "not used yet in this version" and says one entry per line with aliases separated by `|` (wording yours; design leaves it to the ticket).
+  - `describeIssue` today maps every `answers[j]` issue to the entry-length message. It must tell apart an entry or alias that is too long, a `|` in a form (the form cannot produce one, since the parser splits on it, but the mapping must not show the wrong text), and too many aliases on one entry. The alias messages name the entry (its name), since one field covers the whole textarea.
+  - The Add prompt cap and the entry-count message read `MAX_PROMPTS` and `MAX_ACCEPTED_PER_PROMPT`, so they follow the new values with no further code; keep them reading the constants.
+- Tests (examples marked; the implementer lists every test it edits):
+  - Tests that pin the old limits or the old payload shape follow the rule: a test of the changed behavior gets the new expected value; any other test keeps its value. Examples: `src/lib/game/schemas.test.ts` rows "prompts at/one past the limit" and "accepted answers at/one past the limit" (they use the constants, so they follow); `src/components/create-room-form.test.tsx` (`answersLabel` helper, the "is labeled optional and not used yet" test, the payload test whose key-list assertion `["text"]` still holds because `aliases` is omitted when empty, "disables Add prompt at `MAX_PROMPTS`"); `src/lib/game/parse-answer-lines.test.ts` (the row "other separators kept as text" contains `|` and now splits).
+  - Searched `src/app/api/rooms/api.test.ts`, `src/lib/game/service.test.ts`, `src/lib/store/*`, `e2e/`: no test reads the limits or the `{ text }`-only shape in a way the change alters.
+  - New: parser table rows, `match.test.ts` alias rows, `schemas.test.ts` rows, new `fuzzy.test.ts`, a create-form payload test with aliases.
+- Docs: no README or doc names the list format, the limits, or the "not used yet" label (searched `README.md` and `src/`; only the form and its test do). `design/M3.md` already states the new values.
+
+**Out of scope:** submit correction and `suggestEntry`, reveal merge suggestions, drafting, the Draft answers button and collapsed cards in the form, `MAX_ROOM_ANSWER_CHARS` and `MAX_DRAFTS_PER_ROOM` (dropped from the design), any other M3 limit, `server-only-boundary.test.ts` entries other than `fuzzy`.
+
+## Diagrams
+
+Single-component change outside the core control loop; no diagram required.
+
+## Acceptance criteria
+
+- [ ] `parseAnswerLines` turns `"New York | NYC | NY\nOhio"` into `[{text:"New York",aliases:["NYC","NY"]},{text:"Ohio"}]`; an entry with no alias has no `aliases` key; `" | NYC"` gives `{text:"NYC"}`; `"A | | B"` gives `{text:"A",aliases:["B"]}`; a line with no non-empty part is dropped; CRLF behaves like LF; a name or alias equal to another form is kept.
+- [ ] `formatAnswerLines(parseAnswerLines(x))` re-parses to the same entries for every case in the parser table, and a test fails if `formatAnswerLines` joins with anything other than ` | ` per entry and `\n` between entries.
+- [ ] With a prompt whose entry 0 is `New York` with alias `NYC`, `computeReveal` puts one answer `New York` and one answer `nyc` in the same group (same `a:0` key), and both are schooled; an alias and an unrelated unlisted answer do not group.
+- [ ] When one normalized form appears under two entries (entry 0 alias `NY`, entry 5 name `NY`), `buildAnswerIndex` and `answerKey` give it entry 0, in both orders of name and alias; a test fails if the later entry wins.
+- [ ] An alias that normalizes to empty (for example `?!`) is skipped; a prompt with no `aliases` anywhere and a prompt stored without the key group exactly as before.
+- [ ] `CreateRoomRequestSchema` accepts an entry with aliases and carries the aliases through the parse (not stripped), rejects a `|` in a name and in an alias, rejects an alias longer than `ANSWER_MAX_LEN`, rejects an empty alias, accepts exactly `MAX_ALIASES_PER_ENTRY` aliases and rejects one more.
+- [ ] A room of 7 prompts is accepted and 8 is rejected; a prompt with 250 entries is accepted and 251 is rejected (the design's values, pinned in the test as literals alongside the constants).
+- [ ] `fuzzy.ts` test table: `krillion`/`krillin` is close; `newyrok`/`newyork` is close (swap); `cat`/`bat` is not close (shorter key under 4 characters); `ohio`/`iowa` is not close; equal keys are not close; two keys whose shorter length is 8 or more are close at distance 2 and not at 3; a key of shorter length 4 to 7 is close at distance 1 and not at 2. A mutation that makes the swap cost 2, drops the `a !== b` check, or shifts a length threshold by one fails a row.
+- [ ] `server-only-boundary.test.ts` lists `src/lib/game/fuzzy`, and removing `import "server-only"` from `fuzzy.ts` fails the test.
+- [ ] The create form: an initial prompt with aliases shows them as `Name | alias` lines in the textarea; typing `New York | NYC` sends `{text:"New York",aliases:["NYC"]}`; a line without `|` sends an entry with no `aliases` key; the answers label no longer says "not used yet" and mentions the `|` separator.
+- [ ] The create form shows, on that prompt's answers field, a message that names the entry for a line with more aliases than allowed, and a different message for an alias or name over `ANSWER_MAX_LEN`; the entry-count message still shows for too many entries; "Add prompt" is disabled once the form holds the maximum number of prompts (read from `MAX_PROMPTS`).
+- [ ] Every test that builds the maximum number of prompts or entries takes it from the limit constants, so a later tuning of a limit changes no test.
+- [ ] Pre-existing tests keep their assertions except where the rule in Scope changes them, and the implementer's report lists each edited test.
+- [ ] `npm run lint`, `npm run typecheck` (as `commands.lint`), `npm test`, and `npm run build` pass.
+- [ ] No INVARIANTS.md regressions
+
+## Open questions
+
+none
