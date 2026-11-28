@@ -122,7 +122,10 @@ test("a card-button result for a card removed in flight changes nothing and free
   await expect(createButton(page)).toBeDisabled();
 
   await page.getByRole("button", { name: "Remove prompt 2" }).click();
+  const settled = page.waitForResponse("**/api/drafts");
   await held[0].reply(success("late"));
+  await settled;
+  await page.waitForTimeout(300);
 
   await expect(card(page, 2)).toHaveCount(0);
   await expect(card(page, 1).getByText(/entr(y|ies)$/)).toHaveCount(0);
