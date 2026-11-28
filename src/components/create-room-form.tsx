@@ -27,11 +27,10 @@ type PromptDraft = {
   id: number;
   text: string;
   answers: string;
-  draft: "idle" | "drafting" | "drafted" | "failed";
-  regenerated: boolean;
-  /** Set when Draft answers targets the card and never cleared, so no card is drafted twice by it. */
-  requested: boolean;
-  regenerateStatus: "running" | "failed" | null;
+  draft: "idle" | "drafted" | "failed";
+  /** The button that started the card's in-flight request: a card-button result overwrites typed answers, a queued one does not. */
+  pending: "queue" | "card" | null;
+  redraftFailed: boolean;
 };
 type DraftResult = ApiResult<DraftAnswersResponse>;
 type DraftJob = { id: number; prompt: string };
@@ -47,7 +46,7 @@ const RATE_LIMITED_MESSAGE =
   "Too many drafts for now. Wait a while, or type the answers yourself.";
 
 function newCard(id: number, text: string, answers: string): PromptDraft {
-  return { id, text, answers, draft: "idle", regenerated: false, requested: false, regenerateStatus: null };
+  return { id, text, answers, draft: "idle", pending: null, redraftFailed: false };
 }
 
 function toDrafts(prompts: CreateRoomRequest["prompts"]): PromptDraft[] {
@@ -55,25 +54,30 @@ function toDrafts(prompts: CreateRoomRequest["prompts"]): PromptDraft[] {
 }
 
 function isDraftTarget(p: PromptDraft): boolean {
-  return p.text.trim() !== "" && p.answers.trim() === "" && p.draft === "idle" && !p.requested;
+  return (
+    p.text.trim() !== "" && p.answers.trim() === "" && p.draft !== "drafted" && p.pending === null
+  );
 }
 
-/** Mirrors the draft request schema's prompt bounds, so the one Regenerate is never spent on a prompt the server rejects. */
-function canRegenerate(p: PromptDraft): boolean {
+/** Mirrors the draft request schema's prompt length bounds, so the card button sends no request the server rejects for length. */
+function canDraftCard(p: PromptDraft): boolean {
   const text = p.text.trim();
-  return !p.regenerated && text !== "" && text.length <= PROMPT_MAX_LEN;
+  return p.pending === null && text !== "" && text.length <= PROMPT_MAX_LEN;
 }
 
 function applyDraft(p: PromptDraft, result: DraftResult): PromptDraft {
-  if (!result.ok) return { ...p, draft: "failed" };
-  if (p.answers.trim() !== "") return { ...p, draft: "idle" };
-  return { ...p, answers: formatAnswerLines(result.data.answers), draft: "drafted" };
+  const settled = { ...p, pending: null, redraftFailed: false };
+  if (!result.ok) {
+    return p.draft === "drafted" ? { ...settled, redraftFailed: true } : { ...settled, draft: "failed" };
+  }
+  if (p.pending === "queue" && p.answers.trim() !== "") return { ...settled, draft: "idle" };
+  return { ...settled, answers: formatAnswerLines(result.data.answers), draft: "drafted" };
 }
 
 function draftStatus(p: PromptDraft): string | null {
-  if (p.draft === "drafting" || p.regenerateStatus === "running") return "Drafting…";
+  if (p.pending !== null) return "Drafting…";
   if (p.draft === "failed") return "Could not draft answers. Type them below.";
-  if (p.regenerateStatus === "failed") return "Could not regenerate. The answers are unchanged.";
+  if (p.redraftFailed) return "Could not redraft. The answers are unchanged.";
   return null;
 }
 
@@ -178,7 +182,7 @@ export function CreateRoomForm({
   const activeDrafts = useRef(0);
   const removedIds = useRef(new Set<number>());
 
-  const drafting = prompts.some((p) => p.draft === "drafting" || p.regenerateStatus === "running");
+  const drafting = prompts.some((p) => p.pending !== null);
 
   useLayoutEffect(() => {
     if (focusAfterRender.current === null) return;
@@ -217,12 +221,15 @@ export function CreateRoomForm({
     else if (result.error.code === "rate_limited") setRateLimited(true);
   }
 
+  function settleDraft(id: number, result: DraftResult) {
+    if (removedIds.current.has(id)) return;
+    noteRateLimit(result);
+    setPrompts((ps) => ps.map((p) => (p.id === id ? applyDraft(p, result) : p)));
+  }
+
   function finishDraft(id: number, result: DraftResult) {
     activeDrafts.current--;
-    if (!removedIds.current.has(id)) {
-      noteRateLimit(result);
-      setPrompts((ps) => ps.map((p) => (p.id === id ? applyDraft(p, result) : p)));
-    }
+    settleDraft(id, result);
     startQueuedDrafts();
   }
 
@@ -242,24 +249,17 @@ export function CreateRoomForm({
     const ids = new Set(targets.map((p) => p.id));
     setRateLimited(false);
     setPrompts((ps) =>
-      ps.map((p) => (ids.has(p.id) ? { ...p, draft: "drafting", requested: true } : p)),
+      ps.map((p) => (ids.has(p.id) ? { ...p, pending: "queue" } : p)),
     );
     draftQueue.current.push(...targets.map((p) => ({ id: p.id, prompt: p.text })));
     startQueuedDrafts();
   }
 
-  async function regenerate(card: PromptDraft) {
-    if (!canRegenerate(card)) return;
-    updatePrompt(card.id, { regenerated: true, regenerateStatus: "running" });
-    const result = await draftAnswers({ prompt: card.text, regenerate: true });
-    if (removedIds.current.has(card.id)) return;
-    noteRateLimit(result);
-    updatePrompt(
-      card.id,
-      result.ok
-        ? { answers: formatAnswerLines(result.data.answers), regenerateStatus: null }
-        : { regenerateStatus: "failed" },
-    );
+  async function draftCard(card: PromptDraft) {
+    if (!canDraftCard(card)) return;
+    updatePrompt(card.id, { pending: "card" });
+    const result = await draftAnswers({ prompt: card.text, regenerate: card.draft === "drafted" });
+    settleDraft(card.id, result);
   }
 
   function toggleOpen(id: number) {
@@ -424,30 +424,30 @@ export function CreateRoomForm({
                 {status}
               </p>
             )}
-            {drafted && (
-              <div className="flex flex-wrap items-center gap-2">
-                <p className="text-sm">{entryCount(p.answers)}</p>
-                <button
-                  type="button"
-                  onClick={() => toggleOpen(p.id)}
-                  aria-expanded={open}
-                  aria-label={`Edit prompt ${i + 1} answers`}
-                  className={secondaryButtonClass}
-                >
-                  Edit
-                </button>
-                {open && (
+            <div className="flex flex-wrap items-center gap-2">
+              {drafted && (
+                <>
+                  <p className="text-sm">{entryCount(p.answers)}</p>
                   <button
                     type="button"
-                    onClick={() => void regenerate(p)}
-                    disabled={!canRegenerate(p)}
+                    onClick={() => toggleOpen(p.id)}
+                    aria-expanded={open}
+                    aria-label={`Edit prompt ${i + 1} answers`}
                     className={secondaryButtonClass}
                   >
-                    Regenerate
+                    Edit
                   </button>
-                )}
-              </div>
-            )}
+                </>
+              )}
+              <button
+                type="button"
+                onClick={() => void draftCard(p)}
+                disabled={!canDraftCard(p)}
+                className={secondaryButtonClass}
+              >
+                {drafted ? "Redraft" : "Draft"} prompt {i + 1} answers
+              </button>
+            </div>
             {(!drafted || open) && (
               <>
                 <label htmlFor={answersKey} className="text-sm font-medium">

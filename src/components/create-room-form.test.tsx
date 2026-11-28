@@ -424,6 +424,8 @@ const answersBox = (n: number) =>
   screen.queryByLabelText(answersLabel(n)) as HTMLTextAreaElement | null;
 const editButton = (n: number) => button(`Edit prompt ${n} answers`);
 const draftButton = () => button("Draft answers");
+const cardButton = (n: number) => button(new RegExp(`^(Draft|Redraft) prompt ${n} answers$`));
+const REDRAFT_FAILED_TEXT = "Could not redraft. The answers are unchanged.";
 
 function renderPrompts(texts: string[]) {
   render(<CreateRoomForm />);
@@ -448,9 +450,9 @@ async function settle(index: number, result: DraftResult) {
   await act(async () => drafts[index].resolve(result));
 }
 
-async function click(name: string | RegExp) {
+async function pressCard(n: number) {
   await act(async () => {
-    fireEvent.click(button(name));
+    fireEvent.click(cardButton(n));
   });
 }
 
@@ -499,7 +501,7 @@ describe("CreateRoomForm Draft answers queue", () => {
     expect(drafts[DRAFT_CONCURRENCY].req).toEqual({ prompt: texts[DRAFT_CONCURRENCY], regenerate: false });
   });
 
-  it("runs a Regenerate at once while the queue is full, without taking a queued target's slot", async () => {
+  it("runs a card-button draft at once while the queue is full, without taking a queued target's slot", async () => {
     expect(MAX_PROMPTS).toBeGreaterThanOrEqual(DRAFT_CONCURRENCY + 2);
     const texts = promptTextsOf(MAX_PROMPTS);
     renderPrompts(texts);
@@ -507,8 +509,7 @@ describe("CreateRoomForm Draft answers queue", () => {
     await settle(0, draftOk(fruits));
     expect(drafts).toHaveLength(DRAFT_CONCURRENCY + 1);
 
-    fireEvent.click(editButton(1));
-    await click("Regenerate");
+    await pressCard(1);
     expect(drafts).toHaveLength(DRAFT_CONCURRENCY + 2);
     expect(drafts.at(-1)?.req).toEqual({ prompt: texts[0], regenerate: true });
 
@@ -539,11 +540,18 @@ describe("CreateRoomForm Draft answers button", () => {
       },
     ],
     [
-      "a Regenerate is in flight",
+      "a card-button draft is in flight",
+      async () => {
+        renderPrompts(["Name a fruit", "Name a city"]);
+        await pressCard(1);
+        return () => settle(0, draftOk(fruits));
+      },
+    ],
+    [
+      "a card-button redraft is in flight",
       async () => {
         await draftCards([draftOk(fruits)]);
-        fireEvent.click(editButton(1));
-        await click("Regenerate");
+        await pressCard(1);
         addPromptWithText("Name a city");
         return () => settle(1, draftOk(cities));
       },
@@ -578,7 +586,7 @@ describe("CreateRoomForm Draft answers button", () => {
     expect(requestedPrompts()).toEqual(["Target"]);
   });
 
-  it("makes MAX_PROMPTS calls on the first tap, none on a later one, and one Regenerate per drafted card", async () => {
+  it("makes MAX_PROMPTS calls on the first tap, and on a later one only the failed and ignored cards with blank answers", async () => {
     const texts = promptTextsOf(MAX_PROMPTS);
     renderPrompts(texts);
     await tapDraft();
@@ -591,24 +599,14 @@ describe("CreateRoomForm Draft answers button", () => {
     expect(answersBox(3)?.value).toBe("typed while drafting");
 
     type(answersLabel(3), "");
-    type(answersLabel(2), "");
     fireEvent.click(editButton(1));
     type(answersLabel(1), "");
     fireEvent.click(editButton(1));
     await tapDraft();
-    expect(drafts).toHaveLength(MAX_PROMPTS);
-
-    const draftedCards = Array.from({ length: MAX_PROMPTS }, (_, i) => i + 1).filter((n) => n > 3 || n === 1);
-    for (const n of draftedCards) {
-      fireEvent.click(editButton(n));
-      await click("Regenerate");
-      await settle(drafts.length - 1, draftOk(cities));
-      await click("Regenerate");
-    }
-    expect(drafts).toHaveLength(MAX_PROMPTS + draftedCards.length);
-    expect(drafts.slice(MAX_PROMPTS).map((d) => d.req)).toEqual(
-      draftedCards.map((n) => ({ prompt: texts[n - 1], regenerate: true })),
-    );
+    expect(drafts.slice(MAX_PROMPTS).map((d) => d.req)).toEqual([
+      { prompt: texts[1], regenerate: false },
+      { prompt: texts[2], regenerate: false },
+    ]);
   });
 });
 
@@ -725,7 +723,16 @@ describe("CreateRoomForm drafted cards", () => {
 });
 
 describe("CreateRoomForm draft results", () => {
-  it("ignores a result that arrives after the host typed answers, and never retargets that card", async () => {
+  it.each<[string, () => Promise<void>]>([
+    [
+      "the top button once the answers are cleared",
+      async () => {
+        type(answersLabel(1), "");
+        await tapDraft();
+      },
+    ],
+    ["its own button over the typed answers", () => pressCard(1)],
+  ])("ignores a top-button result that arrives after the host typed answers, then drafts the card by %s", async (_name, draftAgain) => {
     renderPrompts(["Name a fruit"]);
     await tapDraft();
     type(answersLabel(1), "Kiwi");
@@ -735,10 +742,14 @@ describe("CreateRoomForm draft results", () => {
     expect(screen.queryByRole("button", { name: /^Edit/ })).toBeNull();
     expect(answersBox(1)?.value).toBe("Kiwi");
     expect(card(1).queryByText("Drafting…")).toBeNull();
-    type(answersLabel(1), "");
-    addPromptWithText("Name a city");
-    await tapDraft();
-    expect(requestedPrompts()).toEqual(["Name a fruit", "Name a city"]);
+
+    await draftAgain();
+    expect(drafts.map((d) => d.req)).toEqual([
+      { prompt: "Name a fruit", regenerate: false },
+      { prompt: "Name a fruit", regenerate: false },
+    ]);
+    await settle(1, draftOk(fruits));
+    expect(card(1).getByText("2 entries")).toBeTruthy();
   });
 
   it("fills a card whose prompt text changed while drafting", async () => {
@@ -769,7 +780,7 @@ describe("CreateRoomForm draft results", () => {
     ["draft_unavailable", 503],
     ["network_error", 0],
     ["invalid_request", 400],
-  ])("%s: marks the card failed, keeps its textarea, and never retargets it", async (code, status) => {
+  ])("%s: marks the card failed, keeps its textarea, and retargets it once its answers are blank", async (code, status) => {
     renderPrompts(["Name a fruit"]);
     await tapDraft();
     expect(card(1).getByText("Drafting…")).toBeTruthy();
@@ -783,7 +794,17 @@ describe("CreateRoomForm draft results", () => {
     type(answersLabel(1), "");
     addPromptWithText("Name a city");
     await tapDraft();
-    expect(requestedPrompts()).toEqual(["Name a fruit", "Name a city"]);
+    expect(requestedPrompts()).toEqual(["Name a fruit", "Name a fruit", "Name a city"]);
+  });
+
+  it("ignores a card-button result for a card removed in flight", async () => {
+    renderPrompts(["Name a fruit", "Name a city"]);
+    await pressCard(1);
+    fireEvent.click(button("Remove prompt 1"));
+
+    await settle(0, rateLimited);
+
+    expect(screen.queryByText(RATE_LIMIT_TEXT)).toBeNull();
   });
 
   it("shows one form-level message for several rate-limited cards, apart from the Create alert", async () => {
@@ -814,13 +835,24 @@ describe("CreateRoomForm draft results", () => {
       () => settle(1, draftOk(fruits)),
     ],
     [
-      "a successful Regenerate",
+      "a successful card-button redraft",
       async () => {
         await draftCards([draftOk(fruits), rateLimited]);
-        fireEvent.click(editButton(1));
-        await click("Regenerate");
+        await pressCard(1);
       },
       () => settle(2, draftOk(cities)),
+    ],
+    [
+      "a successful card-button draft after a rate-limited one",
+      async () => {
+        renderPrompts(["Name a fruit"]);
+        await pressCard(1);
+        await settle(0, rateLimited);
+      },
+      async () => {
+        await pressCard(1);
+        await settle(1, draftOk(fruits));
+      },
     ],
   ])("clears the rate-limit message on %s", async (_name, show, clear) => {
     await show();
@@ -830,68 +862,169 @@ describe("CreateRoomForm draft results", () => {
   });
 });
 
-describe("CreateRoomForm Regenerate", () => {
-  it("sends the card's current prompt text with regenerate true and replaces the answers", async () => {
-    await draftCards([draftOk(fruits)]);
-    fireEvent.click(editButton(1));
-    type("Prompt 1 text", "Name a big city");
+describe("CreateRoomForm card draft button", () => {
+  it("sends the card's current text with regenerate false before the card is drafted and true after", async () => {
+    renderPrompts(["Name a fruit"]);
+    type("Prompt 1 text", "Name a red fruit");
+    expect(cardButton(1).textContent).toBe("Draft prompt 1 answers");
 
-    await click("Regenerate");
-    expect(drafts[1].req).toEqual({ prompt: "Name a big city", regenerate: true });
+    await pressCard(1);
+    expect(drafts[0].req).toEqual({ prompt: "Name a red fruit", regenerate: false });
     expect(card(1).getByText("Drafting…")).toBeTruthy();
-    await settle(1, draftOk(cities));
+    await settle(0, draftOk(fruits));
+    expect(answersBox(1)).toBeNull();
+    expect(cardButton(1).textContent).toBe("Redraft prompt 1 answers");
 
-    expect(answersBox(1)?.value).toBe(citiesText);
-    expect(card(1).queryByText("Drafting…")).toBeNull();
-    expect(button("Regenerate").disabled).toBe(true);
+    type("Prompt 1 text", "Name a big city");
+    await pressCard(1);
+    expect(drafts[1].req).toEqual({ prompt: "Name a big city", regenerate: true });
+    expect(screen.queryByRole("button", { name: /regenerate/i })).toBeNull();
   });
 
-  it("keeps the answers on failure, shows a status, and gives no second Regenerate", async () => {
+  it("redrafts a drafted card more than once, replacing the answers each time", async () => {
     await draftCards([draftOk(fruits)]);
-    fireEvent.click(editButton(1));
-    expect(button("Regenerate").disabled).toBe(false);
 
-    await click("Regenerate");
-    expect(button("Regenerate").disabled).toBe(true);
+    for (const [index, answers, count] of [[1, cities, "3 entries"], [2, fruits, "2 entries"]] as const) {
+      await pressCard(1);
+      expect(drafts[index].req).toEqual({ prompt: "Prompt text 1", regenerate: true });
+      await settle(index, draftOk(answers));
+      expect(card(1).getByText(count)).toBeTruthy();
+    }
+    fireEvent.click(editButton(1));
+    expect(answersBox(1)?.value).toBe(fruitsText);
+  });
+
+  it.each<[string, string, string]>([
+    ["text typed before the press", "Kiwi", ""],
+    ["text typed while the request is in flight", "", "Kiwi"],
+    ["text edited while the request is in flight", "Kiwi", "Kiwi\nMango"],
+  ])("replaces %s with the draft and collapses the card", async (_name, before, during) => {
+    renderPrompts(["Name a city"]);
+    type(answersLabel(1), before);
+    expect(cardButton(1).disabled).toBe(false);
+
+    await pressCard(1);
+    expect(drafts[0].req).toEqual({ prompt: "Name a city", regenerate: false });
+    if (during !== "") type(answersLabel(1), during);
+    await settle(0, draftOk(cities));
+
+    expect(answersBox(1)).toBeNull();
+    expect(card(1).getByText("3 entries")).toBeTruthy();
+    fireEvent.click(editButton(1));
+    expect(answersBox(1)?.value).toBe(citiesText);
+  });
+
+  it.each<[string, string]>([
+    ["blank answers", ""],
+    ["typed answers", "Kiwi\nMango"],
+  ])("leaves %s untouched when a first draft fails", async (_name, answers) => {
+    renderPrompts(["Name a fruit"]);
+    type(answersLabel(1), answers);
+
+    await pressCard(1);
+    await settle(0, draftFailure("draft_unavailable", 503));
+
+    expect(card(1).getByText(DRAFT_FAILED_TEXT)).toBeTruthy();
+    expect(answersBox(1)?.value).toBe(answers);
+    expect(screen.queryByRole("button", { name: /^Edit/ })).toBeNull();
+  });
+
+  it("keeps a drafted card drafted with its answers when a redraft fails", async () => {
+    await draftCards([draftOk(fruits)]);
+    expect(card(1).queryByText(REDRAFT_FAILED_TEXT)).toBeNull();
+
+    await pressCard(1);
     await settle(1, draftFailure("draft_unavailable", 503));
 
+    expect(card(1).getByText(REDRAFT_FAILED_TEXT)).toBeTruthy();
+    expect(card(1).getByText("2 entries")).toBeTruthy();
+    fireEvent.click(editButton(1));
     expect(answersBox(1)?.value).toBe(fruitsText);
-    expect(card(1).getByText("Could not regenerate. The answers are unchanged.")).toBeTruthy();
-    expect(button("Regenerate").disabled).toBe(true);
+    expect(cardButton(1).disabled).toBe(false);
   });
 
-  it.each<[string, string, boolean]>([
-    ["blank", "   ", false],
-    ["over PROMPT_MAX_LEN", "x".repeat(PROMPT_MAX_LEN + 1), false],
-    ["at PROMPT_MAX_LEN", "x".repeat(PROMPT_MAX_LEN), true],
-    ["at PROMPT_MAX_LEN once trimmed", ` ${"x".repeat(PROMPT_MAX_LEN)} `, true],
-  ])("with %s prompt text: enabled is %s, and a disabled click spends nothing", async (_name, text, enabled) => {
-    await draftCards([draftOk(fruits)]);
-    fireEvent.click(editButton(1));
+  it("drafts a failed card again by its own button and by the top button, twice each", async () => {
+    renderPrompts(["Name a fruit"]);
+    await tapDraft();
+    const retries = [() => pressCard(1), tapDraft, () => pressCard(1), tapDraft];
+    for (const [i, retry] of retries.entries()) {
+      await settle(i, draftFailure("draft_unavailable", 503));
+      expect(card(1).getByText(DRAFT_FAILED_TEXT)).toBeTruthy();
+      await retry();
+      expect(drafts).toHaveLength(i + 2);
+      expect(drafts[i + 1].req).toEqual({ prompt: "Name a fruit", regenerate: false });
+    }
+    await settle(retries.length, draftOk(fruits));
+    expect(card(1).getByText("2 entries")).toBeTruthy();
+  });
+
+  it.each<[string, DraftResult]>([
+    ["success", draftOk(fruits)],
+    ["failure", draftFailure("draft_unavailable", 503)],
+  ])("is disabled only while its own card's request is in flight, enabled again after %s", async (_name, result) => {
+    renderPrompts(["Name a fruit", "Name a city"]);
+    expect(cardButton(1).disabled).toBe(false);
+
+    await pressCard(1);
+    expect(cardButton(1).disabled).toBe(true);
+    expect(cardButton(2).disabled).toBe(false);
+
+    await settle(0, result);
+    expect(cardButton(1).disabled).toBe(false);
+  });
+
+  it("is disabled while the top button's request for its card is in flight", async () => {
+    renderPrompts(["Name a fruit", "Name a city"]);
+    type(answersLabel(2), "Kiwi");
+    await tapDraft();
+
+    expect(cardButton(1).disabled).toBe(true);
+    expect(cardButton(2).disabled).toBe(false);
+    await settle(0, draftOk(fruits));
+    expect(cardButton(1).disabled).toBe(false);
+  });
+
+  it("stays enabled while the form is submitting", async () => {
+    createRoomMock.mockReturnValue(new Promise(() => {}));
+    renderPrompts(["Name a fruit"]);
+    type("Room password", "pizza");
+    await submit();
+    expect(createButton().disabled).toBe(true);
+
+    expect(cardButton(1).disabled).toBe(false);
+  });
+
+  it.each<[string, boolean, string]>([
+    ["blank", false, "   "],
+    ["over PROMPT_MAX_LEN", false, "x".repeat(PROMPT_MAX_LEN + 1)],
+    ["at PROMPT_MAX_LEN", true, "x".repeat(PROMPT_MAX_LEN)],
+    ["at PROMPT_MAX_LEN once trimmed", true, ` ${"x".repeat(PROMPT_MAX_LEN)} `],
+  ])("with %s prompt text: enabled is %s, and a disabled click sends nothing", async (_name, enabled, text) => {
+    renderPrompts(["Name a fruit"]);
     type("Prompt 1 text", text);
 
-    expect(button("Regenerate").disabled).toBe(!enabled);
-    await click("Regenerate");
-    expect(drafts).toHaveLength(enabled ? 2 : 1);
+    expect(cardButton(1).disabled).toBe(!enabled);
+    await pressCard(1);
+    expect(drafts).toHaveLength(enabled ? 1 : 0);
     if (enabled) return;
 
     type("Prompt 1 text", "Name a city");
-    expect(button("Regenerate").disabled).toBe(false);
-    await click("Regenerate");
-    expect(drafts[1].req).toEqual({ prompt: "Name a city", regenerate: true });
+    expect(cardButton(1).disabled).toBe(false);
+    await pressCard(1);
+    expect(drafts[0].req).toEqual({ prompt: "Name a city", regenerate: false });
   });
 });
 
 describe("CreateRoomForm Create while drafting", () => {
   it.each<[string, () => Promise<void>, () => Promise<void>]>([
     ["a draft", tapDraft, () => settle(0, draftOk(fruits))],
+    ["a card-button draft", () => pressCard(1), () => settle(0, draftOk(fruits))],
     [
-      "a Regenerate",
+      "a card-button redraft",
       async () => {
         await tapDraft();
         await settle(0, draftOk(fruits));
-        fireEvent.click(editButton(1));
-        await click("Regenerate");
+        await pressCard(1);
       },
       () => settle(1, draftOk(cities)),
     ],
