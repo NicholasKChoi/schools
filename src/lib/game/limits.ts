@@ -23,8 +23,8 @@ export const PLAYER_ID_PATTERN = /^[a-hjkmnp-z2-9]{12}$/;
 export const HOST_AUTH_ID = "host";
 /** Draft requests the create form keeps in flight at once. */
 export const DRAFT_CONCURRENCY = 4;
-/** Entries kept from one draft; at most MAX_ACCEPTED_PER_PROMPT so a draft always fits a create request. */
-export const DRAFT_MAX_ENTRIES = 250;
+/** Entries kept from one draft; never above MAX_ACCEPTED_PER_PROMPT so a draft always fits a create request. */
+export const DRAFT_MAX_ENTRIES = MAX_ACCEPTED_PER_PROMPT;
 /** Uncached draft calls per client key per clock hour; cache hits are not counted. */
 export const DRAFT_RATE_PER_HOUR = 60;
 export const DRAFT_TTL_SECONDS = 2592000;
