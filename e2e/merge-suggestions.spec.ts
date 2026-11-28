@@ -1,33 +1,16 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import type { RoomView, SubmitAnswerResult } from "../src/lib/game/types";
-
-const PASSWORD = "e2e-password";
+import { startRound } from "./helpers";
 
 type Answers = { text: string; aliases?: string[] }[];
-type Player = { name: string; playerId: string; token: string; headers: { authorization: string } };
-
-const bearer = (id: string, token: string) => ({ authorization: `Bearer ${id}.${token}` });
 
 async function playRound(request: APIRequestContext, answers: Answers, typed: string[]) {
-  const created = await request.post("/api/rooms", {
-    data: { password: PASSWORD, timerSeconds: 60, prompts: [{ text: "Name a sea creature", answers }] },
-  });
-  expect(created.status()).toBe(201);
-  const { roomId, hostToken } = (await created.json()) as { roomId: string; hostToken: string };
-  const host = bearer("host", hostToken);
-  const players: Player[] = [];
-  for (const [i] of typed.entries()) {
-    const name = `Player${i}`;
-    const res = await request.post(`/api/rooms/${roomId}/join`, { data: { password: PASSWORD, name } });
-    expect(res.status()).toBe(201);
-    const { playerId, token } = (await res.json()) as { playerId: string; token: string };
-    players.push({ name, playerId, token, headers: bearer(playerId, token) });
-  }
-  await request.post(`/api/rooms/${roomId}/advance`, {
-    headers: host,
-    data: { from: { phase: "lobby", roundIndex: null } },
-  });
-  const send = (p: Player, text: string) =>
+  const { roomId, hostToken, host, players } = await startRound(
+    request,
+    { prompts: [{ text: "Name a sea creature", answers }] },
+    typed.map((_, i) => `Player${i}`),
+  );
+  const send = (p: (typeof players)[number], text: string) =>
     request.post(`/api/rooms/${roomId}/answer`, { headers: p.headers, data: { roundIndex: 0, text } });
   const corrections: Record<string, string> = {};
   for (const [i, p] of players.entries()) {

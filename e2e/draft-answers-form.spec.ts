@@ -5,6 +5,7 @@ import {
   MAX_PROMPTS,
   PROMPT_MAX_LEN,
 } from "../src/lib/game/limits";
+import { PASSWORD, expectNoHorizontalOverflow } from "./helpers";
 
 type Entry = { text: string; aliases?: string[] };
 type DraftRequest = { prompt: string; regenerate: boolean };
@@ -44,14 +45,6 @@ const draftButton = (page: Page) => page.getByRole("button", { name: "Draft answ
 const cardButton = (page: Page, n: number) =>
   page.getByRole("button", { name: new RegExp(`^(Draft|Redraft) prompt ${n} answers$`) });
 const createButton = (page: Page) => page.getByRole("button", { name: "Create room" });
-
-async function expectNoHorizontalOverflow(page: Page) {
-  const { scrollWidth, clientWidth } = await page.evaluate(() => ({
-    scrollWidth: document.documentElement.scrollWidth,
-    clientWidth: document.documentElement.clientWidth,
-  }));
-  expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
-}
 
 // The dev server's overlay badge sits over the Create button at 375 px, so a click never lands; Enter in a field submits the form the same way.
 const submitWithEnter = (page: Page) => page.getByLabel("Room password").press("Enter");
@@ -111,7 +104,7 @@ test("a drafted form opens one card at a time, redrafts a card twice, and create
   const held = await holdDrafts(page);
   await fillPrompts(page, 3);
   await answersBox(page, 3).fill("Oslo");
-  await page.getByLabel("Room password").fill("e2e-password");
+  await page.getByLabel("Room password").fill(PASSWORD);
 
   await draftButton(page).click();
   await expect.poll(() => held.length).toBe(2);
@@ -315,7 +308,7 @@ test("create stays blocked while a draft is in flight, then a bad collapsed answ
   const held = await holdDrafts(page);
   const tooLong = "n".repeat(ANSWER_MAX_LEN + 1);
   await fillPrompts(page, 3);
-  await page.getByLabel("Room password").fill("e2e-password");
+  await page.getByLabel("Room password").fill(PASSWORD);
   await draftButton(page).click();
   await expect.poll(() => held.length).toBe(3);
   await expect(createButton(page)).toBeDisabled();

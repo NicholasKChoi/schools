@@ -1,33 +1,16 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import type { RoomView } from "../src/lib/game/types";
-
-const PASSWORD = "e2e-password";
+import { PASSWORD, advanceFromLobby, bearer, createRoom, joinPlayer, startRound } from "./helpers";
 
 type Entry = { text: string; aliases?: string[] };
 
-const bearer = (id: string, token: string) => ({ authorization: `Bearer ${id}.${token}` });
-
 /** A started round of one prompt with two API players; `host` and the players carry ready auth headers. */
 async function startedRound(request: APIRequestContext, answers: Entry[]) {
-  const created = await request.post("/api/rooms", {
-    data: { password: PASSWORD, timerSeconds: 60, prompts: [{ text: "Name a character", answers }] },
-  });
-  expect(created.status()).toBe(201);
-  const { roomId, hostToken } = (await created.json()) as { roomId: string; hostToken: string };
-  const host = bearer("host", hostToken);
-
-  const players = [];
-  for (const name of ["Ann", "Ben"]) {
-    const res = await request.post(`/api/rooms/${roomId}/join`, { data: { password: PASSWORD, name } });
-    expect(res.status()).toBe(201);
-    const { playerId, token } = (await res.json()) as { playerId: string; token: string };
-    players.push({ playerId, headers: bearer(playerId, token) });
-  }
-  const started = await request.post(`/api/rooms/${roomId}/advance`, {
-    headers: host,
-    data: { from: { phase: "lobby", roundIndex: null } },
-  });
-  expect(started.status()).toBe(200);
+  const { roomId, host, players } = await startRound(
+    request,
+    { prompts: [{ text: "Name a character", answers }] },
+    ["Ann", "Ben"],
+  );
 
   const send = (headers: { authorization: string } | undefined, text: string, roundIndex = 0) =>
     request.post(`/api/rooms/${roomId}/answer`, { headers, data: { roundIndex, text } });
@@ -126,24 +109,16 @@ test.describe("answer correction over the API", () => {
 
 test.describe("answer correction in the page", () => {
   async function pageRound(page: Page, request: APIRequestContext) {
-    const created = await request.post("/api/rooms", {
-      data: {
-        password: PASSWORD,
-        timerSeconds: 60,
-        prompts: [{ text: "Name a character", answers: [{ text: "Krillin", aliases: ["Kuririn"] }] }],
-      },
+    const { roomId, hostToken } = await createRoom(request, {
+      prompts: [{ text: "Name a character", answers: [{ text: "Krillin", aliases: ["Kuririn"] }] }],
     });
-    const { roomId, hostToken } = (await created.json()) as { roomId: string; hostToken: string };
     await page.goto(`/r/${roomId}`);
     await page.getByLabel("Room password").fill(PASSWORD);
     await page.getByLabel("Your name").fill("Avery");
     await page.getByRole("button", { name: "Join" }).click();
     await expect(page.getByText("Waiting for the host to start")).toBeVisible();
-    await request.post(`/api/rooms/${roomId}/join`, { data: { password: PASSWORD, name: "Blake" } });
-    await request.post(`/api/rooms/${roomId}/advance`, {
-      headers: bearer("host", hostToken),
-      data: { from: { phase: "lobby", roundIndex: null } },
-    });
+    await joinPlayer(request, roomId, "Blake");
+    await advanceFromLobby(request, roomId, bearer("host", hostToken));
     const answer = page.getByLabel("Your answer", { exact: true });
     await expect(answer).toBeVisible();
     return answer;
