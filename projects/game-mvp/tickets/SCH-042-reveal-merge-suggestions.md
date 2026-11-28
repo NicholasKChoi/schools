@@ -86,3 +86,14 @@ none
 - Underspecified: the cross-round Ignore criterion could not fail because `MergeSuggestions` holds no round key and `HostReview` remounts per round; the service criterion lacked a renumbered-groups case that catches a wrong `rawReveal` wiring.
 - Changed: Scope names the Ignore set as local state of `MergeSuggestions`, reset by the remount, with the `RevealView` rerender test and the hoisting mutation; the service criterion adds the merge-of-other-groups case; the `RoundReveal` Docs bullet says it gets a comment.
 - Branch work: no branch exists yet; nothing to keep or redo.
+
+## Rework 1 - 2026-11-27 (review)
+
+Findings (review report reports/SCH-042-review-8.md, tip b101777):
+- src/components/room/merge-suggestions.tsx:36-44: the Merge button is a hand-written copy of the shared `ReviewButton` (review-controls.tsx:147), which reveal-view.tsx uses for Undo, Reject and Split.
+- src/components/room/reveal-view.test.tsx:580: the precondition assertion ("Ignore cake and Pizza" button is not null) in "keeps the review control lists free of suggestion buttons" has no failing break recorded in reports/SCH-042-implementer-7.md.
+
+Required fixes:
+- [x] Replace the Merge button with `<ReviewButton review={review} op={{ type: "merge", groups: [...suggestion.groups] }} text="Merge" label={`Merge ${pair}`} />`; keep Ignore, the in-flight disabling and the accessible names unchanged.
+- [x] Re-run the component mutation breaks against the new code and record them in the implementer report.
+- [x] Record a failing break for the reveal-view.test.tsx:580 precondition assertion (for example the list not rendered inside HostReview's children, or a bare "Ignore" label); if no break fails it, delete the assertion.
