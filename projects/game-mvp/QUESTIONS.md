@@ -66,4 +66,19 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q40
+next: Q41
+
+## Q40: M3.5: set ANTHROPIC_API_KEY on Vercel and a monthly spend limit
+kind: handoff
+blocks: M3.5 (`ANTHROPIC_API_KEY` is set as a server-only Vercel env var,…)
+options: A) Done | B) Not now
+recommendation: A: both are one-time settings
+thread: 1576092872481177710
+
+M3's code is merged (SCH-040..044), but the Claude-drafted answer lists need the key set before they work in production.
+- Set ANTHROPIC_API_KEY as a server-only Vercel env var (never NEXT_PUBLIC_).
+- Set a monthly spend limit (e.g. $20) in the Anthropic Console.
+- Until then, draft calls fail soft and the host writes lists by hand.
+- When both are done, M3 closes and the retro runs.
+
+### Answer
