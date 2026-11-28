@@ -104,7 +104,10 @@ function AnswerForm({
     const result = await send(sent);
     if (!mounted.current) {
       // A suggestion stored nothing, so the server's round state is unchanged.
-      if (result.ok ? !isAnswerSuggestion(result.data) : SERVER_CHANGED.has(result.error.code)) refresh();
+      const serverChanged = result.ok
+        ? !isAnswerSuggestion(result.data)
+        : SERVER_CHANGED.has(result.error.code);
+      if (serverChanged) refresh();
       return;
     }
     if (result.ok) {
