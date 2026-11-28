@@ -5,7 +5,7 @@ import {
   MAX_ALIASES_PER_ENTRY,
   MAX_PROMPTS,
 } from "../src/lib/game/limits";
-import type { RoomView } from "../src/lib/game/types";
+import type { RoomView, SubmitAnswerResult } from "../src/lib/game/types";
 
 const PASSWORD = "e2e-password";
 
@@ -94,25 +94,35 @@ test.describe("alias matching in a played round", () => {
       headers: host,
       data: { from: { phase: "lobby", roundIndex: null } },
     });
-    for (const [i, p] of players.entries()) {
+    const offered: Record<string, string> = {};
+    const send = async (headers: { authorization: string }, text: string) => {
       const res = await request.post(`/api/rooms/${roomId}/answer`, {
-        headers: p.headers,
-        data: { roundIndex: 0, text: typed[i] },
+        headers,
+        data: { roundIndex: 0, text },
       });
       expect(res.status()).toBe(200);
+      return (await res.json()) as SubmitAnswerResult;
+    };
+    for (const [i, p] of players.entries()) {
+      const body = await send(p.headers, typed[i]);
+      if ("suggestion" in body) {
+        offered[p.name] = body.suggestion;
+        await send(p.headers, body.suggestion);
+      }
     }
     const state = await request.get(`/api/rooms/${roomId}/state`, { headers: host });
     const view = (await state.json()) as RoomView;
     expect(view.phase).toBe("revealed");
-    return view.reveal!.entries;
+    return { entriesOut: view.reveal!.entries, offered };
   }
 
   test("an alias groups with its entry name and both players are schooled", async ({ request }) => {
-    const entriesOut = await playRound(
+    const { entriesOut, offered } = await playRound(
       request,
       [{ text: "New York", aliases: ["NYC"] }],
       ["New York", "nyc", "Ohio"],
     );
+    expect(offered).toEqual({ Ben: "New York" });
     const byName = Object.fromEntries(entriesOut.map((e) => [e.name, e]));
     expect(byName.Ann.group).not.toBeNull();
     expect(byName.Ben.group).toBe(byName.Ann.group);
@@ -122,20 +132,22 @@ test.describe("alias matching in a played round", () => {
   });
 
   test("an alias does not group with an unrelated unlisted answer", async ({ request }) => {
-    const entriesOut = await playRound(
+    const { entriesOut, offered } = await playRound(
       request,
       [{ text: "New York", aliases: ["NYC"] }],
       ["nyc", "Ohio", "Iowa"],
     );
+    expect(offered).toEqual({ Ann: "New York" });
     expect(entriesOut.map((e) => e.schooled)).toEqual([false, false, false]);
   });
 
   test("a form listed under two entries groups under the earlier entry", async ({ request }) => {
-    const entriesOut = await playRound(
+    const { entriesOut, offered } = await playRound(
       request,
       [{ text: "A", aliases: ["NY"] }, { text: "Z" }, { text: "NY" }],
       ["A", "NY", "Z"],
     );
+    expect(offered).toEqual({});
     const byName = Object.fromEntries(entriesOut.map((e) => [e.name, e]));
     expect(byName.Ben.group).toBe(byName.Ann.group);
     expect(byName.Cy.schooled).toBe(false);

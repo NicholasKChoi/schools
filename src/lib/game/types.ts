@@ -135,7 +135,7 @@ export type RoundReview = {
   rejected: string[];
 };
 
-/** Body of every state, answer, advance, review, remove, skip, and end success. */
+/** Body of every state, advance, review, remove, skip, and end success, and of an answer success that stored the answer. */
 export type RoomView = {
   roomId: string;
   /** Epoch ms when the view was built. */
