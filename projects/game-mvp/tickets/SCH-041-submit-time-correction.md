@@ -107,5 +107,5 @@ Findings (reports/SCH-041-review-10.md, tip 2b32345):
 - src/components/room/round-view.tsx:150: the suggestion line has no wrap rule; 80-character unbroken answers (ANSWER_MAX_LEN) make the page scroll sideways at 375 px.
 
 Required fixes:
-- [ ] Add `expect(applyView).not.toHaveBeenCalled();` to the unmount test, with a recorded failing break: in round-view.tsx:105-108 put `if (result.ok) { applyView(result.data as RoomView); return; }` at the top of the `!mounted.current` branch.
-- [ ] Add `wrap-anywhere` to the suggestion line's classes (as create-room-form.tsx:205 does for user text); normal answers render the same.
+- [x] Add `expect(applyView).not.toHaveBeenCalled();` to the unmount test, with a recorded failing break: in round-view.tsx:105-108 put `if (result.ok) { applyView(result.data as RoomView); return; }` at the top of the `!mounted.current` branch.
+- [x] Add `wrap-anywhere` to the suggestion line's classes (as create-room-form.tsx:205 does for user text); normal answers render the same.

@@ -66,4 +66,17 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q39
+next: Q40
+
+## Q39: How to open PRs for SCH-041..044 given the additive conflict between SCH-041 and the 043/044 stack?
+kind: decision
+blocks: SCH-041 (Correct an alias or close answer to its entry name on submit), SCH-042 (Suggest merges of close unlisted answer groups to the host…), SCH-043 (Draft a prompt's accepted answers with Claude behind a cach…), SCH-044 (Draft answers on the create form with collapsed, one-at-a-t…)
+options: A) Linearize: rebase 042, 043, 044 onto 041, resolving the list conflict (one stacked chain, then suite and tech-lead) | B) Open 041 on its own from main and stack 042/043/044 separately; resolve the conflict by rebase after the first merges
+recommendation: A: matches the factory's linear-stack rule and resolves the conflict once, before CI
+research: reports/batch-SCH-041-SCH-044-suite-2.md
+priority: high
+
+Batch SCH-041..044 is tested and simplified, but the siblings are not a linear stack: SCH-041, SCH-042 and SCH-043 each fork from main, SCH-044 sits on 043. Merging SCH-041 into the 043/044 stack conflicts in src/lib/game/server-only-boundary.test.ts (both append to SERVER_ONLY_MODULES; purely additive). SCH-042 merges clean. Suite on 044+042: 1498 tests pass, lint clean. Nothing pushed, rows stay tested.
+- Report: reports/batch-SCH-041-SCH-044-suite-2.md
+
+### Answer
