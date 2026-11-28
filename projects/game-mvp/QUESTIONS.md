@@ -75,6 +75,7 @@ options: A) Linearize: rebase 042, 043, 044 onto 041, resolving the list conflic
 recommendation: A: matches the factory's linear-stack rule and resolves the conflict once, before CI
 research: reports/batch-SCH-041-SCH-044-suite-2.md
 priority: high
+thread: 1576076772728897587
 
 Batch SCH-041..044 is tested and simplified, but the siblings are not a linear stack: SCH-041, SCH-042 and SCH-043 each fork from main, SCH-044 sits on 043. Merging SCH-041 into the 043/044 stack conflicts in src/lib/game/server-only-boundary.test.ts (both append to SERVER_ONLY_MODULES; purely additive). SCH-042 merges clean. Suite on 044+042: 1498 tests pass, lint clean. Nothing pushed, rows stay tested.
 - Report: reports/batch-SCH-041-SCH-044-suite-2.md
