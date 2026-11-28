@@ -18,6 +18,8 @@ export type ErrorCode =
   | "player_removed"
   | "player_not_found"
   | "store_unavailable"
+  | "draft_unavailable"
+  | "rate_limited"
   | "internal";
 
 export const ERROR_STATUS: Record<ErrorCode, number> = {
@@ -38,6 +40,8 @@ export const ERROR_STATUS: Record<ErrorCode, number> = {
   player_removed: 403,
   player_not_found: 404,
   store_unavailable: 503,
+  draft_unavailable: 503,
+  rate_limited: 429,
   internal: 500,
 };
 

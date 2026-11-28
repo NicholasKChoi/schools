@@ -27,6 +27,8 @@ const designStatus: Record<ErrorCode, number> = {
   player_removed: 403,
   player_not_found: 404,
   store_unavailable: 503,
+  draft_unavailable: 503,
+  rate_limited: 429,
   internal: 500,
 };
 

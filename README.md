@@ -36,14 +36,15 @@ first: `next dev` locks the project directory, so a second dev server cannot sta
 
 ### Room store
 
-Rooms live in Upstash Redis. The app reads the REST URL and token from `KV_REST_API_URL` and
+Rooms, the answer-draft cache, and the draft rate counters live in Upstash Redis. The app reads the REST URL and token from `KV_REST_API_URL` and
 `KV_REST_API_TOKEN` (the names the Vercel Marketplace integration sets), or else from
 `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`. Without a URL and token, local dev and tests
 keep rooms in memory, lost when the process stops. In a production deployment without them, every
 room store call fails with `store_unavailable` (HTTP 503) until the Upstash integration is
 installed.
 
-The Redis store tests run only when `REDIS_TEST_URL` and `REDIS_TEST_TOKEN` are set; they never read
+The Redis tests of the room store and the draft store run only when `REDIS_TEST_URL` and
+`REDIS_TEST_TOKEN` are set; they never read
 the store variables above. To run them against a local Redis behind the Upstash REST proxy (needs
 Docker):
 
@@ -52,5 +53,15 @@ npm run redis-test:up
 REDIS_TEST_URL=http://localhost:8079 REDIS_TEST_TOKEN=local-test-token npm test
 npm run redis-test:down
 ```
+
+### Answer drafting
+
+`POST /api/drafts` has Claude draft a prompt's accepted answers. It needs `ANTHROPIC_API_KEY`, a
+server-only variable: never give it a `NEXT_PUBLIC_` name, which would ship it to the browser.
+Without it, the endpoint answers `draft_unavailable` (HTTP 503). Drafts are cached by the prompt's
+normalized text, so a prompt drafted before is served from the cache, while the entry lasts, without
+calling Claude; a regenerate request skips the cache and replaces the entry. Calls that
+miss the cache are rate-limited per client address per clock hour (`rate_limited`, HTTP 429); the
+address is stored only as a hash.
 
 Pushes to `main` deploy to production; pull requests get preview deployments.

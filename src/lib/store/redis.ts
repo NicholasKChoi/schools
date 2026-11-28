@@ -98,7 +98,7 @@ const MARKED_HKEYS = marked("HKEYS");
 const MARKED_HGETALL = marked("HGETALL");
 
 /** Stored JSON comes back parsed or as a string, depending on the client's deserialization. */
-function parseStored<T>(value: unknown): T | null {
+export function parseStored<T>(value: unknown): T | null {
   if (value === null || value === undefined) return null;
   return (typeof value === "string" ? JSON.parse(value) : value) as T;
 }
@@ -131,7 +131,7 @@ function byJoinOrder(a: PlayerRecord, b: PlayerRecord): number {
   return a.playerId < b.playerId ? -1 : 1;
 }
 
-async function guarded<T>(method: string, work: () => Promise<T>): Promise<T> {
+export async function guarded<T>(method: string, work: () => Promise<T>): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_, reject) => {
     timer = setTimeout(
