@@ -253,7 +253,8 @@ describe("CreateRoomForm inline validation", () => {
       `Each accepted answer and alias must be at most ${ANSWER_MAX_LEN} characters ("${"x".repeat(ANSWER_MAX_LEN + 1)}").`,
     );
     const errorParagraph = document.getElementById(field(answersLabel(1)).getAttribute("aria-describedby") ?? "");
-    expect(errorParagraph?.className).toContain("break-all");
+    expect(errorParagraph?.className).toContain("wrap-anywhere");
+    expect(errorParagraph?.className).not.toContain("break-all");
   });
 
   it("shows the entry-count message for too many entries", async () => {
