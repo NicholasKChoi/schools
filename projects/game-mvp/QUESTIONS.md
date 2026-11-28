@@ -66,7 +66,7 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q42
+next: Q43
 
 ## Q41: Run the M3 retro (milestone close)
 kind: handoff
@@ -78,5 +78,17 @@ thread: 1576123630457323661
 M3 is complete (M3.1 to M3.5 done). A drive never runs the retro; it changes the engine and repo profile.
 - Run `/code-factory:manage game-mvp retro` in an interactive session.
 - Until then no new milestone starts; M4 (ready-made prompt packs) is queued in BACKLOG.
+
+### Answer
+
+## Q42: SCH-045: card draft button when the answers box already has text?
+kind: decision
+blocks: SCH-045 (Per-card draft button on the create form)
+options: A) Disable the button: no wasted request, but you must clear the box to draft | B) Overwrite the typed text with the draft: simple, loses typed answers | C) Send and ignore the result: matches today's rule, wastes a request
+recommendation: A: matches the 'never clobber typed answers' rule and costs nothing
+research: reports/SCH-045-ticket-1.md
+thread: 1576322330286891229
+
+SCH-045 (per-card draft button) is written. One case your spec left open: the card button on a not-drafted card whose answers box already has text. The first-draft result is ignored when the box is non-blank, so the request would be wasted.
 
 ### Answer
