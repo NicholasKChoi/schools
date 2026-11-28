@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
-import type { RoomView } from "../src/lib/game/types";
+import type { RoomView, SubmitAnswerResult } from "../src/lib/game/types";
 
 const PASSWORD = "e2e-password";
 
@@ -27,19 +27,26 @@ async function playRound(request: APIRequestContext, answers: Answers, typed: st
     headers: host,
     data: { from: { phase: "lobby", roundIndex: null } },
   });
+  const send = (p: Player, text: string) =>
+    request.post(`/api/rooms/${roomId}/answer`, { headers: p.headers, data: { roundIndex: 0, text } });
+  const corrections: Record<string, string> = {};
   for (const [i, p] of players.entries()) {
-    const res = await request.post(`/api/rooms/${roomId}/answer`, {
-      headers: p.headers,
-      data: { roundIndex: 0, text: typed[i] },
-    });
+    const res = await send(p, typed[i]);
     expect(res.status()).toBe(200);
+    const body = (await res.json()) as SubmitAnswerResult;
+    if ("suggestion" in body) {
+      corrections[p.name] = body.suggestion;
+      const accepted = await send(p, body.suggestion);
+      expect(accepted.status()).toBe(200);
+      expect("suggestion" in ((await accepted.json()) as SubmitAnswerResult)).toBe(false);
+    }
   }
   const stateOf = async (headers: { authorization: string }) => {
     const res = await request.get(`/api/rooms/${roomId}/state`, { headers });
     expect(res.status()).toBe(200);
     return (await res.json()) as RoomView;
   };
-  return { roomId, hostToken, host, players, stateOf };
+  return { roomId, hostToken, host, players, stateOf, corrections };
 }
 
 const merge = (request: APIRequestContext, roomId: string, host: { authorization: string }, groups: number[]) =>
@@ -81,8 +88,12 @@ test.describe("merge suggestions through the state and review API", () => {
 
     const listed = await playRound(request, [{ text: "krillion" }], ["krillion", "krillin", "plankton"]);
     const listedView = await listed.stateOf(listed.host);
+    expect(listed.corrections).toEqual({ Player1: "krillion" });
     expect(listedView.reveal!.entries.length).toBe(3);
     expect("suggestions" in listedView.reveal!).toBe(false);
+    const byName = Object.fromEntries(listedView.reveal!.entries.map((e) => [e.name, e]));
+    expect(byName.Player1.group).toBe(byName.Player0.group);
+    expect(byName.Player2.group).not.toBe(byName.Player0.group);
   });
 
   test("the host's merge of the pair removes it from the next host view and groups the answers", async ({
