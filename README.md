@@ -34,6 +34,24 @@ Run the specs with `npm run test:e2e`. Playwright starts its own dev server on p
 afterwards, always with the in-memory room store, whatever store variables are set. Stop `npm run dev`
 first: `next dev` locks the project directory, so a second dev server cannot start beside it.
 
+### Phone screen fit
+
+On the lobby, round, and reveal screens at a 375 px wide phone screen, the page does not scroll
+sideways for user-entered text of any allowed length: player names up to `NAME_MAX_LEN` and answers up
+to `ANSWER_MAX_LEN` (`src/lib/game/limits.ts`).
+
+The `body` rule in `src/app/globals.css` sets `overflow-wrap: anywhere`, and every element inherits
+it, so no element needs its own wrap class. Ordinary text still breaks at spaces; an unbroken token
+breaks only when it cannot fit on its own line. The one exception by design is the room URL in
+`src/components/room/lobby-view.tsx`, which uses `break-all` and may break at any character.
+
+A new view that renders user-entered text should inherit the `body` wrap. An element that sets
+`white-space: nowrap`, or gives a flex or grid child a `min-width`, can defeat it and needs checking at
+375 px.
+
+`e2e/long-text-wrap.spec.ts` checks the lobby, round, and reveal with maximum-length unbroken text at
+the browser specs' 375 px viewport.
+
 ### Room store
 
 Rooms, the answer-draft cache, and the draft rate counters live in Upstash Redis. The app reads the REST URL and token from `KV_REST_API_URL` and
