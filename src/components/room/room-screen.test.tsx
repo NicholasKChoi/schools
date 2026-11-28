@@ -9,7 +9,8 @@ import type { RoomView, Session } from "@/lib/game/types";
 import { RoomScreen } from "./room-screen";
 import { makePlayers, makeRoomView, ROOM_ID } from "./room-view-fixture";
 
-vi.mock("@/lib/client/api", () => ({
+vi.mock("@/lib/client/api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/client/api")>()),
   joinRoom: vi.fn(),
   advanceRoom: vi.fn(),
   submitAnswer: vi.fn(),

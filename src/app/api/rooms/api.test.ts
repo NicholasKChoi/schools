@@ -166,6 +166,13 @@ describe("wire statuses and bodies", () => {
     expect(view(res).round?.myAnswer).toBe("Quokka Vermont");
   });
 
+  it("answer returns 200 with only the suggestion for a close answer and stores nothing", async () => {
+    const { roomId, ann } = await startedRoom();
+    const res = await send("answer", { roomId, auth: ann.auth, body: { roundIndex: 0, text: "new yrok" } });
+    expect({ status: res.status, body: res.body }).toEqual({ status: 200, body: { suggestion: "New York" } });
+    expect(await store.listAnswers(roomId, 0)).toEqual({});
+  });
+
   it("advance returns 200 with the next phase", async () => {
     const { roomId, host } = await newRoom();
     await join(roomId, "Ann");
@@ -258,6 +265,12 @@ describe("the password gate at the HTTP level", () => {
     const room = await newRoom();
     const ann = await join(room.roomId, "Ann");
     const res = await send(route, { roomId: room.roomId, body, auth: auth({ ...room, ann }) });
+    expectError(res, "unauthorized");
+  });
+
+  it.each(credentials)("answer with close text and %s is 401 with no suggestion", async (_name, auth) => {
+    const room = await startedRoom();
+    const res = await send("answer", { roomId: room.roomId, body: { roundIndex: 0, text: "new yrok" }, auth: auth(room) });
     expectError(res, "unauthorized");
   });
 

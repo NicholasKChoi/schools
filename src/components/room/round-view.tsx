@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
-import { submitAnswer, type ClientErrorCode } from "@/lib/client/api";
+import { useRef, useState, type FormEvent } from "react";
+import { isAnswerSuggestion, submitAnswer, type ClientErrorCode } from "@/lib/client/api";
 import { useMounted } from "@/lib/client/use-mounted";
 import type { RoomStateHook } from "@/lib/client/use-room-state";
 import { ANSWER_MAX_LEN } from "@/lib/game/limits";
@@ -91,22 +91,33 @@ function AnswerForm({
   const [text, setText] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [suggestion, setSuggestion] = useState<{ from: string; to: string } | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
   const canSubmit = !submitting && !timeUp && text.trim() !== "";
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!canSubmit) return;
+    const sent = suggestion !== null && text === suggestion.from ? suggestion.to : text;
     setSubmitting(true);
     setError(null);
-    const result = await send(text);
+    const result = await send(sent);
     if (!mounted.current) {
-      if (result.ok || SERVER_CHANGED.has(result.error.code)) refresh();
+      // A suggestion stored nothing, so the server's round state is unchanged.
+      if (result.ok ? !isAnswerSuggestion(result.data) : SERVER_CHANGED.has(result.error.code)) refresh();
       return;
     }
     if (result.ok) {
-      applyView(result.data);
+      if (isAnswerSuggestion(result.data)) {
+        setSuggestion({ from: sent, to: result.data.suggestion });
+        setSubmitting(false);
+        inputRef.current?.focus();
+      } else {
+        applyView(result.data);
+      }
       return;
     }
+    setSuggestion(null);
     if (result.error.code === "already_answered") {
       refresh();
       return;
@@ -126,12 +137,19 @@ function AnswerForm({
         type="text"
         autoComplete="off"
         autoFocus
+        ref={inputRef}
         maxLength={ANSWER_MAX_LEN}
         value={text}
         disabled={timeUp}
-        onChange={(e) => setText(e.target.value)}
+        onChange={(e) => {
+          setText(e.target.value);
+          setSuggestion(null);
+        }}
         className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-base disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-900"
       />
+      <p aria-live="polite" className="min-h-5 text-sm">
+        {suggestion !== null && `${suggestion.from} -> ${suggestion.to}`}
+      </p>
       {error !== null && (
         <p role="alert" className="text-sm text-red-700 dark:text-red-400">
           {error}

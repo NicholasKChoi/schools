@@ -12,10 +12,12 @@ import type {
   SubmitAnswerRequest,
 } from "@/lib/game/schemas";
 import type {
+  AnswerSuggestion,
   CreateRoomResponse,
   JoinRoomResponse,
   RoomView,
   Session,
+  SubmitAnswerResult,
 } from "@/lib/game/types";
 
 export type ClientErrorCode = ErrorCode | "network_error";
@@ -96,8 +98,12 @@ export function submitAnswer(
   roomId: string,
   session: Session,
   req: SubmitAnswerRequest,
-): Promise<ApiResult<RoomView>> {
+): Promise<ApiResult<SubmitAnswerResult>> {
   return request("POST", roomPath(roomId, "answer"), session, req);
+}
+
+export function isAnswerSuggestion(data: SubmitAnswerResult): data is AnswerSuggestion {
+  return "suggestion" in data;
 }
 
 export function advanceRoom(

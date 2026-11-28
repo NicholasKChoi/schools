@@ -1,11 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { formatAuthHeader } from "@/lib/game/auth-header";
-import type { Session } from "@/lib/game/types";
+import { makeRoomView } from "@/components/room/room-view-fixture";
+import type { Session, SubmitAnswerResult } from "@/lib/game/types";
 import {
   advanceRoom,
   createRoom,
   endGame,
   fetchRoomState,
+  isAnswerSuggestion,
   joinRoom,
   removePlayer,
   reviewRound,
@@ -287,6 +289,18 @@ describe("network_error", () => {
     expect(result.status).toBe(0);
     expect(result.error.code).toBe("network_error");
     expect(result.error.message).not.toBe("");
+  });
+});
+
+describe("submitAnswer bodies", () => {
+  it.each<[string, SubmitAnswerResult, boolean]>([
+    ["a suggestion", { suggestion: "Krillin" }, true],
+    ["a room view", makeRoomView(), false],
+  ])("passes %s through, and isAnswerSuggestion tells it apart", async (_name, body, isSuggestion) => {
+    fetchMock.mockResolvedValue(jsonResponse(body));
+    const result = await submitAnswer("room1", player, answerReq);
+    expect(result).toEqual({ ok: true, data: body });
+    expect(result.ok && isAnswerSuggestion(result.data)).toBe(isSuggestion);
   });
 });
 

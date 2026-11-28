@@ -2,11 +2,16 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { submitAnswer, type ApiResult } from "@/lib/client/api";
 import { ANSWER_MAX_LEN } from "@/lib/game/limits";
-import type { PlayerView, RoomView, Session } from "@/lib/game/types";
+import type { PlayerView, RoomView, Session, SubmitAnswerResult } from "@/lib/game/types";
 import { RoundView } from "./round-view";
 import { makeRoomView, ROOM_ID } from "./room-view-fixture";
 
-vi.mock("@/lib/client/api", () => ({ submitAnswer: vi.fn(), skipPrompt: vi.fn(), endGame: vi.fn() }));
+vi.mock("@/lib/client/api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/client/api")>()),
+  submitAnswer: vi.fn(),
+  skipPrompt: vi.fn(),
+  endGame: vi.fn(),
+}));
 
 const submitMock = vi.mocked(submitAnswer);
 
@@ -68,13 +73,13 @@ function renderRound(view: RoomView, session: Session = annSession) {
 }
 
 function pending() {
-  let settle!: (r: ApiResult<RoomView>) => Promise<void>;
+  let settle!: (r: ApiResult<SubmitAnswerResult>) => Promise<void>;
   submitMock.mockReturnValueOnce(
     new Promise((resolve) => {
       settle = (r) => act(async () => resolve(r));
     }),
   );
-  return { settle: (r: ApiResult<RoomView>) => settle(r) };
+  return { settle: (r: ApiResult<SubmitAnswerResult>) => settle(r) };
 }
 
 const STATUS = { already_answered: 409, answer_empty: 400, round_closed: 409, player_removed: 403, store_unavailable: 503 };
@@ -261,6 +266,111 @@ describe("RoundView answering", () => {
     expect(alertText()).toBe(expected.error ? result.error.message : null);
     if (expected.keepsText) expect(input()!.value).toBe("?!");
     expect(applyView).not.toHaveBeenCalled();
+  });
+});
+
+describe("RoundView answer correction", () => {
+  const suggestionLine = () => document.querySelector('[aria-live="polite"]')?.textContent ?? null;
+  const sentTexts = () => submitMock.mock.calls.map(([, , req]) => req.text);
+
+  /** Ann submits `typed` and the server answers with the suggestion `to`. */
+  async function suggested(typed = "krillion", to = "Krillin") {
+    const { call } = startSubmit(makeView(), typed);
+    await call.settle({ ok: true, data: { suggestion: to } });
+  }
+
+  it("shows the typed text and the entry in a live region, keeps the text and focus, and enables Submit", async () => {
+    const { call } = startSubmit(makeView(), "krillion");
+    expect(suggestionLine()).toBe("");
+    expect(submitButton()!.disabled).toBe(true);
+    const outside = document.createElement("button");
+    document.body.append(outside);
+    outside.focus();
+
+    await call.settle({ ok: true, data: { suggestion: "Krillin" } });
+    const focused = document.activeElement;
+    outside.remove();
+
+    expect(applyView).not.toHaveBeenCalled();
+    expect(refresh).not.toHaveBeenCalled();
+    expect(suggestionLine()).toBe("krillion -> Krillin");
+    expect(input()!.value).toBe("krillion");
+    expect(focused).toBe(input());
+    expect(submitButton()!.disabled).toBe(false);
+  });
+
+  it.each<[string, () => void]>([
+    ["Submit click", () => fireEvent.click(submitButton()!)],
+    ["Enter (form submit)", () => fireEvent.submit(answerForm())],
+  ])("%s with the text unchanged sends the entry name, then applies the view", async (_name, send) => {
+    await suggested();
+    const call = pending();
+
+    act(send);
+    expect(sentTexts()).toEqual(["krillion", "Krillin"]);
+
+    const returned = makeView({ answeredPlayerIds: [ANN], myAnswer: "Krillin" });
+    await call.settle({ ok: true, data: returned });
+    expect(applyView.mock.calls).toEqual([[returned]]);
+  });
+
+  it.each<[string, string, string]>([
+    ["case only", "krillin", "Krillin"],
+    ["spacing only", "New  York", "New York"],
+  ])("sends the entry name verbatim when it differs from the typed text in %s", async (_name, typed, to) => {
+    await suggested(typed, to);
+    pending();
+
+    fireEvent.submit(answerForm());
+    expect(sentTexts()).toEqual([typed, to]);
+  });
+
+  it.each<[string, string]>([
+    ["a different text", "krillino"],
+    ["a case-only edit", "Krillion"],
+    ["a whitespace-only edit", "krillion "],
+  ])("%s removes the line and the next Submit sends the edited text", async (_name, edited) => {
+    await suggested();
+    expect(suggestionLine()).toBe("krillion -> Krillin");
+
+    type(edited);
+    const lineAfterEdit = suggestionLine();
+    pending();
+    fireEvent.submit(answerForm());
+
+    expect({ lineAfterEdit, sent: sentTexts() }).toEqual({ lineAfterEdit: "", sent: ["krillion", edited] });
+  });
+
+  it("sends the input's text when the latest suggestion came from a text other than it", async () => {
+    await suggested();
+    const call = pending();
+    fireEvent.submit(answerForm());
+    await call.settle({ ok: true, data: { suggestion: "Kuri" } });
+    expect(suggestionLine()).toBe("Krillin -> Kuri");
+
+    pending();
+    fireEvent.submit(answerForm());
+    expect(sentTexts()).toEqual(["krillion", "Krillin", "krillion"]);
+  });
+
+  it("removes the line on an error result and shows its message", async () => {
+    await suggested();
+    const call = pending();
+    fireEvent.submit(answerForm());
+
+    await call.settle(failure("store_unavailable"));
+
+    expect(suggestionLine()).toBe("");
+    expect(alertText()).toBe("Message for store_unavailable");
+  });
+
+  it("does not refresh for a suggestion that settles after unmount", async () => {
+    const { call, unmount } = startSubmit(makeView(), "krillion");
+
+    unmount();
+    await call.settle({ ok: true, data: { suggestion: "Krillin" } });
+
+    expect(refresh).not.toHaveBeenCalled();
   });
 });
 
