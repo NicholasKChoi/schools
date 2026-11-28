@@ -23,7 +23,7 @@ Grounded in `origin/main` (read at its tip). Use the design's names exactly.
 - `src/lib/game/types.ts`: `AcceptedAnswer` becomes `{ text: string; aliases?: string[] }`. Absent or empty `aliases` means none (prompts stored before M3 have none).
 - `src/lib/game/limits.ts`: `MAX_PROMPTS` 50 -> 7, `MAX_ACCEPTED_PER_PROMPT` 100 -> 250, add `MAX_ALIASES_PER_ENTRY` = 5. No other M3 limit is added here.
 - `src/lib/game/schemas.ts`: export `AcceptedAnswerSchema` as in the design (name and each alias: trimmed, non-empty, at most `ANSWER_MAX_LEN`, and no `|`; `aliases` optional, at most `MAX_ALIASES_PER_ENTRY`). `PromptSchema.answers` uses it (replacing the inline `{ text }` object). A `|` or an over-cap alias list fails `invalid_request` with the issue on that entry's path.
-- `src/lib/game/parse-answer-lines.ts` (shared, no `server-only`): `parseAnswerLines` splits on newlines, then each line on `|`, per the design's List text format and its Behavior-rules rows (empty parts dropped, first remaining part is the name, `aliases` omitted when none, aliases kept as typed even when equal to the name or each other, more than `MAX_ALIASES_PER_ENTRY` kept for the schema to reject). Add `formatAnswerLines(answers)`, its inverse (`[text, ...aliases].join(" | ")` per entry, joined by `\n`).
+- `src/lib/game/parse-answer-lines.ts` (shared, no `server-only`): `parseAnswerLines` splits on newlines, then each line on `|`, per the design's List text format and its Behavior-rules rows (empty parts dropped, first remaining part is the name, `aliases` omitted when none, aliases kept as typed even when equal to the name or each other, more than `MAX_ALIASES_PER_ENTRY` kept for the schema to reject). The doc comment on `parseAnswerLines` ("no other character separates entries") becomes untrue with `|` and is rewritten with the parser change. Add `formatAnswerLines(answers)`, its inverse (`[text, ...aliases].join(" | ")` per entry, joined by `\n`).
 - `src/lib/game/match.ts`: `buildAnswerIndex` maps each entry's normalized `text`, then each normalized alias, to the entry index, in entry order; empty normalized forms are skipped; the lowest entry index wins for a form that appears under two entries (as a name or an alias). `answerKey` and `computeReveal` need no logic change: a listed form gives `a:<entry index>`. The `AnswerIndex` doc comment describes names only and becomes untrue.
 - `src/lib/game/fuzzy.ts` (new, `import "server-only"` first): `editDistance`, `maxEdits`, `isClose` exactly as in the design's Fuzzy section (inputs are `normalizeAnswer` keys; optimal-string-alignment distance with adjacent swap).
 - `src/lib/game/server-only-boundary.test.ts`: add `src/lib/game/fuzzy` to `SERVER_ONLY_MODULES`.
@@ -52,12 +52,12 @@ Single-component change outside the core control loop; no diagram required.
 - [ ] When one normalized form appears under two entries (entry 0 alias `NY`, entry 5 name `NY`), `buildAnswerIndex` and `answerKey` give it entry 0, in both orders of name and alias; a test fails if the later entry wins.
 - [ ] An alias that normalizes to empty (for example `?!`) is skipped; a prompt with no `aliases` anywhere and a prompt stored without the key group exactly as before.
 - [ ] `CreateRoomRequestSchema` accepts an entry with aliases and carries the aliases through the parse (not stripped), rejects a `|` in a name and in an alias, rejects an alias longer than `ANSWER_MAX_LEN`, rejects an empty alias, accepts exactly `MAX_ALIASES_PER_ENTRY` aliases and rejects one more.
-- [ ] A room of 7 prompts is accepted and 8 is rejected; a prompt with 250 entries is accepted and 251 is rejected (the design's values, pinned in the test as literals alongside the constants).
+- [ ] (respec 1) A room at `MAX_PROMPTS` prompts is accepted and one more is rejected; a prompt at `MAX_ACCEPTED_PER_PROMPT` entries is accepted and one more is rejected; the boundary rows are built from the constants. One named test asserts `MAX_PROMPTS`, `MAX_ACCEPTED_PER_PROMPT` and `MAX_ALIASES_PER_ENTRY` equal the design values (7, 250, 5); it fails if any is changed.
 - [ ] `fuzzy.ts` test table: `krillion`/`krillin` is close; `newyrok`/`newyork` is close (swap); `cat`/`bat` is not close (shorter key under 4 characters); `ohio`/`iowa` is not close; equal keys are not close; two keys whose shorter length is 8 or more are close at distance 2 and not at 3; a key of shorter length 4 to 7 is close at distance 1 and not at 2. A mutation that makes the swap cost 2, drops the `a !== b` check, or shifts a length threshold by one fails a row.
 - [ ] `server-only-boundary.test.ts` lists `src/lib/game/fuzzy`, and removing `import "server-only"` from `fuzzy.ts` fails the test.
 - [ ] The create form: an initial prompt with aliases shows them as `Name | alias` lines in the textarea; typing `New York | NYC` sends `{text:"New York",aliases:["NYC"]}`; a line without `|` sends an entry with no `aliases` key; the answers label no longer says "not used yet" and mentions the `|` separator.
 - [ ] The create form shows, on that prompt's answers field, a message that names the entry for a line with more aliases than allowed, and a different message for an alias or name over `ANSWER_MAX_LEN`; the entry-count message still shows for too many entries; "Add prompt" is disabled once the form holds the maximum number of prompts (read from `MAX_PROMPTS`).
-- [ ] Every test that builds the maximum number of prompts or entries takes it from the limit constants, so a later tuning of a limit changes no test.
+- [ ] (respec 1) Every test that builds the maximum number of prompts, entries or aliases takes it from the limit constants, so a later tuning of a limit changes no test except the one named test that pins the design values.
 - [ ] Pre-existing tests keep their assertions except where the rule in Scope changes them, and the implementer's report lists each edited test.
 - [ ] `npm run lint`, `npm run typecheck` (as `commands.lint`), `npm test`, and `npm run build` pass.
 - [ ] No INVARIANTS.md regressions
@@ -65,3 +65,9 @@ Single-component change outside the core control loop; no diagram required.
 ## Open questions
 
 none
+
+## Re-spec 1 - 2026-11-27
+
+- Underspecified: the limit-boundary criterion pinned literals while another said no test changes on tuning; the stale `parseAnswerLines` doc comment was not in Scope.
+- Changed: boundary rows come from the constants, with one named test pinning the design values (7, 250, 5); the doc comment is in Scope.
+- Stands: all other scope and criteria are unchanged; no branch work existed yet.

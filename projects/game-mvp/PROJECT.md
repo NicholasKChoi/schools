@@ -53,7 +53,6 @@ an evening of a couple of hours.
 
 - TODO: timer length, and whether the host sets it per room.
 - TODO: plural/normalization rules beyond case, punctuation, and whitespace.
-- TODO: fuzzy-match heuristic and threshold (M2).
 
 ## Out of scope
 
