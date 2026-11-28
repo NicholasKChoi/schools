@@ -150,7 +150,7 @@ function AnswerForm({
         }}
         className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-base disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-900"
       />
-      <p aria-live="polite" className="min-h-5 wrap-anywhere text-sm">
+      <p aria-live="polite" className="min-h-5 text-sm">
         {suggestion !== null && `${suggestion.from} -> ${suggestion.to}`}
       </p>
       {error !== null && (
