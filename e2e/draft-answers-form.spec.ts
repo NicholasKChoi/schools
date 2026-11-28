@@ -3,6 +3,7 @@ import {
   ANSWER_MAX_LEN,
   DRAFT_CONCURRENCY,
   MAX_PROMPTS,
+  PROMPT_MAX_LEN,
 } from "../src/lib/game/limits";
 
 type Entry = { text: string; aliases?: string[] };
@@ -40,7 +41,17 @@ const card = (page: Page, n: number) => page.getByRole("group", { name: `Prompt 
 const answersBox = (page: Page, n: number) => card(page, n).getByLabel(/accepted answers/);
 const edit = (page: Page, n: number) => page.getByRole("button", { name: `Edit prompt ${n} answers` });
 const draftButton = (page: Page) => page.getByRole("button", { name: "Draft answers" });
+const cardButton = (page: Page, n: number) =>
+  page.getByRole("button", { name: new RegExp(`^(Draft|Redraft) prompt ${n} answers$`) });
 const createButton = (page: Page) => page.getByRole("button", { name: "Create room" });
+
+async function expectNoHorizontalOverflow(page: Page) {
+  const { scrollWidth, clientWidth } = await page.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    clientWidth: document.documentElement.clientWidth,
+  }));
+  expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
+}
 
 // The dev server's overlay badge sits over the Create button at 375 px, so a click never lands; Enter in a field submits the form the same way.
 const submitWithEnter = (page: Page) => page.getByLabel("Room password").press("Enter");
@@ -88,11 +99,13 @@ test("the draft queue keeps DRAFT_CONCURRENCY calls in flight, in prompt order, 
   await expect(page.getByLabel(/accepted answers/)).toHaveCount(1);
   await expect(page.getByRole("button", { name: /^Edit prompt/ })).toHaveCount(MAX_PROMPTS - 2);
 
-  // Nothing is left to target: the failed and the removed prompts are never requested again.
-  await expect(draftButton(page)).toBeDisabled();
+  // The failed prompt is the only target left; the removed prompt is never requested again.
+  await expect(draftButton(page)).toBeEnabled();
+  await draftButton(page).click();
+  await expect.poll(() => held.length).toBe(MAX_PROMPTS + 1);
 });
 
-test("a drafted form opens one card at a time, regenerates once, and creates a room from the current answers", async ({
+test("a drafted form opens one card at a time, redrafts a card twice, and creates a room from the current answers", async ({
   page,
 }) => {
   const held = await holdDrafts(page);
@@ -127,15 +140,18 @@ test("a drafted form opens one card at a time, regenerates once, and creates a r
 
   await edit(page, 1).click();
   await answersBox(page, 1).fill("Paris\nRome\nMilan");
-  const regenerate = page.getByRole("button", { name: "Regenerate" });
-  await expect(regenerate).toBeEnabled();
-  await regenerate.click();
-  await expect(regenerate).toBeDisabled();
-  await expect.poll(() => held.length).toBe(3);
-  expect(held[2]).toMatchObject({ prompt: promptText(1), regenerate: true });
-  await held[2].reply(success([{ text: "Lyon" }]));
-  await expect(answersBox(page, 1)).toHaveValue("Lyon");
-  await expect(regenerate).toBeDisabled();
+  await expect(page.getByRole("button", { name: /regenerate/i })).toHaveCount(0);
+  const redraft = cardButton(page, 1);
+  await expect(redraft).toHaveText("Redraft prompt 1 answers");
+  for (const [index, entry] of [[2, "Nice"], [3, "Lyon"]] as const) {
+    await expect(redraft).toBeEnabled();
+    await redraft.click();
+    await expect(redraft).toBeDisabled();
+    await expect.poll(() => held.length).toBe(index + 1);
+    expect(held[index]).toMatchObject({ prompt: promptText(1), regenerate: true });
+    await held[index].reply(success([{ text: entry }]));
+    await expect(answersBox(page, 1)).toHaveValue(entry);
+  }
   await edit(page, 1).click();
   await expect(card(page, 1).getByText("1 entry", { exact: true })).toBeVisible();
 
@@ -151,32 +167,101 @@ test("a drafted form opens one card at a time, regenerates once, and creates a r
   await expect(page).toHaveURL(/\/r\/[a-z0-9]+$/);
 });
 
-test("a failed Regenerate keeps the answers, shows a status, and cannot be clicked again", async ({ page }) => {
+test("a failed redraft keeps the answers, shows a status, and can be redrafted again", async ({ page }) => {
   const held = await holdDrafts(page);
   await fillPrompts(page, 1);
   await draftButton(page).click();
   await expect.poll(() => held.length).toBe(1);
   await held[0].reply(success([{ text: "Paris" }]));
   await edit(page, 1).click();
-  const regenerate = page.getByRole("button", { name: "Regenerate" });
+  const redraft = cardButton(page, 1);
 
   await page.getByLabel("Prompt 1 text", { exact: true }).fill("   ");
-  await expect(regenerate).toBeDisabled();
-  await page.getByLabel("Prompt 1 text", { exact: true }).fill("x".repeat(201));
-  await expect(regenerate).toBeDisabled();
+  await expect(redraft).toBeDisabled();
+  await page.getByLabel("Prompt 1 text", { exact: true }).fill("x".repeat(PROMPT_MAX_LEN + 1));
+  await expect(redraft).toBeDisabled();
   await page.getByLabel("Prompt 1 text", { exact: true }).fill("Capital cities");
-  await expect(regenerate).toBeEnabled();
+  await expect(redraft).toBeEnabled();
 
-  await regenerate.click();
+  await redraft.click();
   await expect.poll(() => held.length).toBe(2);
   expect(held[1]).toMatchObject({ prompt: "Capital cities", regenerate: true });
   await held[1].reply(failure(503, "draft_unavailable"));
-  await expect(card(page, 1).getByRole("status")).toHaveText("Could not regenerate. The answers are unchanged.");
+  await expect(card(page, 1).getByRole("status")).toHaveText("Could not redraft. The answers are unchanged.");
   await expect(answersBox(page, 1)).toHaveValue("Paris");
-  await expect(regenerate).toBeDisabled();
+
+  await expect(redraft).toBeEnabled();
+  await redraft.click();
+  await expect.poll(() => held.length).toBe(3);
+  expect(held[2]).toMatchObject({ prompt: "Capital cities", regenerate: true });
+  await held[2].reply(success([{ text: "Rome" }]));
+  await expect(answersBox(page, 1)).toHaveValue("Rome");
+  await expect(card(page, 1).getByRole("status")).toHaveCount(0);
 });
 
-test("rate limited drafts show one form message that a successful Regenerate clears", async ({ page }) => {
+test("a card button drafts a not-drafted card, and drafts it again after a failure", async ({ page }) => {
+  const held = await holdDrafts(page);
+  await fillPrompts(page, 2);
+  const draftCard = cardButton(page, 1);
+  await expect(draftCard).toHaveText("Draft prompt 1 answers");
+
+  await draftCard.click();
+  await expect.poll(() => held.length).toBe(1);
+  expect(held[0]).toMatchObject({ prompt: promptText(1), regenerate: false });
+  await expect(draftCard).toBeDisabled();
+  await expect(cardButton(page, 2)).toBeEnabled();
+  await expect(draftButton(page)).toBeDisabled();
+  await held[0].reply(failure(503, "draft_unavailable"));
+  await expect(card(page, 1).getByRole("status")).toHaveText("Could not draft answers. Type them below.");
+
+  await expect(draftCard).toBeEnabled();
+  await draftCard.click();
+  await expect.poll(() => held.length).toBe(2);
+  expect(held[1]).toMatchObject({ prompt: promptText(1), regenerate: false });
+  await held[1].reply(success([{ text: "Paris" }, { text: "Rome" }]));
+  await expect(card(page, 1).getByText("2 entries", { exact: true })).toBeVisible();
+  await expect(answersBox(page, 1)).toHaveCount(0);
+  await expect(cardButton(page, 1)).toHaveText("Redraft prompt 1 answers");
+});
+
+test("a card button on a card with typed answers replaces them with the draft", async ({ page }) => {
+  const held = await holdDrafts(page);
+  await fillPrompts(page, 1);
+  await answersBox(page, 1).fill("Oslo");
+  await expect(draftButton(page)).toBeDisabled();
+
+  await expect(cardButton(page, 1)).toBeEnabled();
+  await cardButton(page, 1).click();
+  await expect.poll(() => held.length).toBe(1);
+  expect(held[0]).toMatchObject({ prompt: promptText(1), regenerate: false });
+  await answersBox(page, 1).fill("Oslo\nBergen");
+  await held[0].reply(success([{ text: "Paris" }, { text: "Rome" }]));
+
+  await expect(card(page, 1).getByText("2 entries", { exact: true })).toBeVisible();
+  await edit(page, 1).click();
+  await expect(answersBox(page, 1)).toHaveValue("Paris\nRome");
+});
+
+test("a full form of drafted and not-drafted cards shows every card button and fits a phone width", async ({ page }) => {
+  const unbroken = "u".repeat(ANSWER_MAX_LEN);
+  await page.route("**/api/drafts", async (route) => {
+    await route.fulfill(success([{ text: unbroken }]));
+  });
+  await fillPrompts(page, MAX_PROMPTS);
+  for (let n = 1; n <= MAX_PROMPTS; n += 2) await answersBox(page, n).fill(`typed ${n}`);
+  await draftButton(page).click();
+
+  for (let n = 1; n <= MAX_PROMPTS; n++) {
+    const drafted = n % 2 === 0;
+    await expect(cardButton(page, n)).toHaveText(`${drafted ? "Redraft" : "Draft"} prompt ${n} answers`);
+    await expect(edit(page, n)).toHaveCount(drafted ? 1 : 0);
+  }
+  await edit(page, 2).click();
+  await expect(answersBox(page, 2)).toHaveValue(unbroken);
+  await expectNoHorizontalOverflow(page);
+});
+
+test("rate limited drafts show one form message that a successful card-button redraft clears", async ({ page }) => {
   const held = await holdDrafts(page);
   await fillPrompts(page, 3);
   await draftButton(page).click();
@@ -191,8 +276,9 @@ test("rate limited drafts show one form message that a successful Regenerate cle
   await expect(answersBox(page, 1)).toBeVisible();
 
   await edit(page, 2).click();
-  await page.getByRole("button", { name: "Regenerate" }).click();
+  await cardButton(page, 2).click();
   await expect.poll(() => held.length).toBe(4);
+  expect(held[3]).toMatchObject({ prompt: promptText(2), regenerate: true });
   await held[3].reply(success([{ text: "Hamburg" }]));
   await expect(answersBox(page, 2)).toHaveValue("Hamburg");
   await expect(page.getByText(RATE_LIMITED_MESSAGE)).toHaveCount(0);
@@ -209,10 +295,11 @@ test("the rate limit message goes away on the next Draft answers tap", async ({ 
   await page.getByRole("button", { name: "Add prompt" }).click();
   await page.getByLabel("Prompt 2 text", { exact: true }).fill(promptText(2));
   await draftButton(page).click();
-  await expect.poll(() => held.length).toBe(2);
+  await expect.poll(() => held.length).toBe(3);
   await expect(page.getByText(RATE_LIMITED_MESSAGE)).toHaveCount(0);
-  expect(held[1].prompt).toBe(promptText(2));
+  expect(held.slice(1).map((h) => h.prompt)).toEqual([promptText(1), promptText(2)]);
   await held[1].reply(failure(503, "draft_unavailable"));
+  await held[2].reply(failure(503, "draft_unavailable"));
   await expect(card(page, 2).getByRole("status")).toHaveText("Could not draft answers. Type them below.");
   await expect(page.getByText(RATE_LIMITED_MESSAGE)).toHaveCount(0);
 });
