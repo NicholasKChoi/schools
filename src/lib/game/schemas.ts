@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   ANSWER_MAX_LEN,
   MAX_ACCEPTED_PER_PROMPT,
+  MAX_ALIASES_PER_ENTRY,
   MAX_PLAYERS,
   MAX_PROMPTS,
   NAME_MAX_LEN,
@@ -13,11 +14,16 @@ import {
 
 const trimmedText = (max: number) => z.string().trim().min(1).max(max);
 
+const answerForm = trimmedText(ANSWER_MAX_LEN).refine((s) => !s.includes("|"));
+
+export const AcceptedAnswerSchema = z.object({
+  text: answerForm,
+  aliases: z.array(answerForm).max(MAX_ALIASES_PER_ENTRY).optional(),
+});
+
 const PromptSchema = z.object({
   text: trimmedText(PROMPT_MAX_LEN),
-  answers: z
-    .array(z.object({ text: trimmedText(ANSWER_MAX_LEN) }))
-    .max(MAX_ACCEPTED_PER_PROMPT),
+  answers: z.array(AcceptedAnswerSchema).max(MAX_ACCEPTED_PER_PROMPT),
 });
 
 export const CreateRoomRequestSchema = z.object({

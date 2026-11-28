@@ -9,12 +9,13 @@ import {
   ANSWER_MAX_LEN,
   DEFAULT_TIMER_SECONDS,
   MAX_ACCEPTED_PER_PROMPT,
+  MAX_ALIASES_PER_ENTRY,
   MAX_PROMPTS,
   PASSWORD_MAX_LEN,
   PROMPT_MAX_LEN,
   TIMER_OPTIONS,
 } from "@/lib/game/limits";
-import { parseAnswerLines } from "@/lib/game/parse-answer-lines";
+import { formatAnswerLines, parseAnswerLines } from "@/lib/game/parse-answer-lines";
 import {
   CreateRoomRequestSchema,
   type CreateRoomRequest,
@@ -33,8 +34,23 @@ function toDrafts(prompts: CreateRoomRequest["prompts"]): PromptDraft[] {
   return prompts.map((p, id) => ({
     id,
     text: p.text,
-    answers: p.answers.map((a) => a.text).join("\n"),
+    answers: formatAnswerLines(p.answers),
   }));
+}
+
+function describeAnswerIssue(issue: Issue, answersText: string): string {
+  const [, , , answerIndex, entryKey, aliasIndex] = issue.path;
+  if (typeof answerIndex !== "number") {
+    return `At most ${MAX_ACCEPTED_PER_PROMPT} accepted answers per prompt.`;
+  }
+  const name = parseAnswerLines(answersText)[answerIndex]?.text ?? "";
+  if (entryKey === "aliases" && aliasIndex === undefined) {
+    return `"${name}" can have at most ${MAX_ALIASES_PER_ENTRY} aliases.`;
+  }
+  if (issue.code === "custom") {
+    return `"${name}": a name or alias cannot contain "|".`;
+  }
+  return `Each accepted answer and alias must be at most ${ANSWER_MAX_LEN} characters ("${name}").`;
 }
 
 /** Maps a schema issue to the field it belongs to (null: the form as a whole) and its message. */
@@ -42,7 +58,7 @@ function describeIssue(
   issue: Issue,
   prompts: PromptDraft[],
 ): { key: string | null; message: string } {
-  const [head, promptIndex, promptKey, answerIndex] = issue.path;
+  const [head, promptIndex, promptKey] = issue.path;
   const tooBig = issue.code === "too_big";
   if (head === PASSWORD_FIELD) {
     return {
@@ -67,10 +83,7 @@ function describeIssue(
   if (prompt && promptKey === "answers") {
     return {
       key: promptAnswersField(prompt.id),
-      message:
-        answerIndex === undefined
-          ? `At most ${MAX_ACCEPTED_PER_PROMPT} accepted answers per prompt.`
-          : `Each accepted answer must be at most ${ANSWER_MAX_LEN} characters.`,
+      message: describeAnswerIssue(issue, prompt.answers),
     };
   }
   return { key: null, message: `A room needs 1 to ${MAX_PROMPTS} prompts.` };
@@ -189,7 +202,7 @@ export function CreateRoomForm({
 
   const errorText = (key: string) =>
     fieldErrors[key] === undefined ? null : (
-      <p id={`${key}-error`} className="text-sm text-red-700 dark:text-red-400">
+      <p id={`${key}-error`} className="wrap-anywhere text-sm text-red-700 dark:text-red-400">
         {fieldErrors[key]}
       </p>
     );
@@ -269,8 +282,7 @@ export function CreateRoomForm({
             />
             {errorText(textKey)}
             <label htmlFor={answersKey} className="text-sm font-medium">
-              Prompt {i + 1} accepted answers, one per line (optional, not used yet in this
-              version)
+              Prompt {i + 1} accepted answers, one per line (optional); separate aliases with |
             </label>
             <textarea
               id={answersKey}
