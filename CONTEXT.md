@@ -55,6 +55,8 @@ by adding the module to that list, never by a review-reads-the-diff criterion.
 - `limits.ts`: `MAX_PLAYERS`, `ROOM_TTL_SECONDS`, `TIMER_OPTIONS`, `POLL_INTERVAL_MS`, id patterns, and
   the other limits.
 - `normalize.ts` and `match.ts`: answer normalization and reveal grouping (`computeReveal`).
+- `suggest.ts` (`suggestEntry`, server-only) and `fuzzy.ts` (`editDistance`, `maxEdits`, `isClose`, server-only): submit-time correction and closeness. `AnswerSuggestion` and `SubmitAnswerResult` are the types; `submitAnswer` now returns `SubmitAnswerResult`.
+- Claude answer drafting: `POST /api/drafts` (`draftAnswers`, `DraftAnswersRequestSchema`), server-only modules `src/lib/draft/*`, and `DraftStore` in `src/lib/store/draft-store.ts`; env key `ANTHROPIC_API_KEY`.
 
 HTTP endpoints (`src/app/api/rooms/**`), authorized with the Bearer header above (host or player):
 `POST /api/rooms`, `POST /api/rooms/[roomId]/join`, `GET /api/rooms/[roomId]/state`,
