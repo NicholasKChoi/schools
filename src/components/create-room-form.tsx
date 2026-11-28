@@ -3,11 +3,12 @@
 import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import type { z } from "zod";
-import { createRoom } from "@/lib/client/api";
+import { createRoom, draftAnswers, type ApiResult } from "@/lib/client/api";
 import { saveSession } from "@/lib/client/session";
 import {
   ANSWER_MAX_LEN,
   DEFAULT_TIMER_SECONDS,
+  DRAFT_CONCURRENCY,
   MAX_ACCEPTED_PER_PROMPT,
   MAX_ALIASES_PER_ENTRY,
   MAX_PROMPTS,
@@ -20,8 +21,20 @@ import {
   CreateRoomRequestSchema,
   type CreateRoomRequest,
 } from "@/lib/game/schemas";
+import type { DraftAnswersResponse } from "@/lib/game/types";
 
-type PromptDraft = { id: number; text: string; answers: string };
+type PromptDraft = {
+  id: number;
+  text: string;
+  answers: string;
+  draft: "idle" | "drafting" | "drafted" | "failed";
+  regenerated: boolean;
+  /** Set when Draft answers targets the card and never cleared, so no card is drafted twice by it. */
+  requested: boolean;
+  regenerateStatus: "running" | "failed" | null;
+};
+type DraftResult = ApiResult<DraftAnswersResponse>;
+type DraftJob = { id: number; prompt: string };
 type FieldErrors = Record<string, string>;
 type Issue = z.core.$ZodIssue;
 
@@ -30,12 +43,43 @@ const TIMER_FIELD = "timerSeconds";
 const promptTextField = (id: number) => `prompt-${id}-text`;
 const promptAnswersField = (id: number) => `prompt-${id}-answers`;
 
+const RATE_LIMITED_MESSAGE =
+  "Too many drafts for now. Wait a while, or type the answers yourself.";
+
+function newCard(id: number, text: string, answers: string): PromptDraft {
+  return { id, text, answers, draft: "idle", regenerated: false, requested: false, regenerateStatus: null };
+}
+
 function toDrafts(prompts: CreateRoomRequest["prompts"]): PromptDraft[] {
-  return prompts.map((p, id) => ({
-    id,
-    text: p.text,
-    answers: formatAnswerLines(p.answers),
-  }));
+  return prompts.map((p, id) => newCard(id, p.text, formatAnswerLines(p.answers)));
+}
+
+function isDraftTarget(p: PromptDraft): boolean {
+  return p.text.trim() !== "" && p.answers.trim() === "" && p.draft === "idle" && !p.requested;
+}
+
+/** Mirrors the draft request schema's prompt bounds, so the one Regenerate is never spent on a prompt the server rejects. */
+function canRegenerate(p: PromptDraft): boolean {
+  const text = p.text.trim();
+  return !p.regenerated && text !== "" && text.length <= PROMPT_MAX_LEN;
+}
+
+function applyDraft(p: PromptDraft, result: DraftResult): PromptDraft {
+  if (!result.ok) return { ...p, draft: "failed" };
+  if (p.answers.trim() !== "") return { ...p, draft: "idle" };
+  return { ...p, answers: formatAnswerLines(result.data.answers), draft: "drafted" };
+}
+
+function draftStatus(p: PromptDraft): string | null {
+  if (p.draft === "drafting" || p.regenerateStatus === "running") return "Drafting…";
+  if (p.draft === "failed") return "Could not draft answers. Type them below.";
+  if (p.regenerateStatus === "failed") return "Could not regenerate. The answers are unchanged.";
+  return null;
+}
+
+function entryCount(answers: string): string {
+  const n = parseAnswerLines(answers).length;
+  return `${n} ${n === 1 ? "entry" : "entries"}`;
 }
 
 function describeAnswerIssue(issue: Issue, answersText: string): string {
@@ -125,9 +169,16 @@ export function CreateRoomForm({
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [openPromptId, setOpenPromptId] = useState<number | null>(null);
+  const [rateLimited, setRateLimited] = useState(false);
   const inFlight = useRef(false);
   const nextPromptId = useRef(prompts.length);
   const focusAfterRender = useRef<string | null>(null);
+  const draftQueue = useRef<DraftJob[]>([]);
+  const activeDrafts = useRef(0);
+  const removedIds = useRef(new Set<number>());
+
+  const drafting = prompts.some((p) => p.draft === "drafting" || p.regenerateStatus === "running");
 
   useLayoutEffect(() => {
     if (focusAfterRender.current === null) return;
@@ -151,16 +202,78 @@ export function CreateRoomForm({
   function addPrompt() {
     const id = nextPromptId.current++;
     focusAfterRender.current = promptTextField(id);
-    setPrompts((ps) => [...ps, { id, text: "", answers: "" }]);
+    setPrompts((ps) => [...ps, newCard(id, "", "")]);
   }
 
   function removePrompt(id: number) {
+    removedIds.current.add(id);
+    draftQueue.current = draftQueue.current.filter((job) => job.id !== id);
+    if (openPromptId === id) setOpenPromptId(null);
     setPrompts((ps) => ps.filter((p) => p.id !== id));
+  }
+
+  function noteRateLimit(result: DraftResult) {
+    if (result.ok) setRateLimited(false);
+    else if (result.error.code === "rate_limited") setRateLimited(true);
+  }
+
+  function finishDraft(id: number, result: DraftResult) {
+    activeDrafts.current--;
+    if (!removedIds.current.has(id)) {
+      noteRateLimit(result);
+      setPrompts((ps) => ps.map((p) => (p.id === id ? applyDraft(p, result) : p)));
+    }
+    startQueuedDrafts();
+  }
+
+  function startQueuedDrafts() {
+    while (activeDrafts.current < DRAFT_CONCURRENCY) {
+      const job = draftQueue.current.shift();
+      if (job === undefined) return;
+      activeDrafts.current++;
+      void draftAnswers({ prompt: job.prompt, regenerate: false }).then((result) =>
+        finishDraft(job.id, result),
+      );
+    }
+  }
+
+  function draftAll() {
+    const targets = prompts.filter(isDraftTarget);
+    const ids = new Set(targets.map((p) => p.id));
+    setRateLimited(false);
+    setPrompts((ps) =>
+      ps.map((p) => (ids.has(p.id) ? { ...p, draft: "drafting", requested: true } : p)),
+    );
+    draftQueue.current.push(...targets.map((p) => ({ id: p.id, prompt: p.text })));
+    startQueuedDrafts();
+  }
+
+  async function regenerate(card: PromptDraft) {
+    if (!canRegenerate(card)) return;
+    updatePrompt(card.id, { regenerated: true, regenerateStatus: "running" });
+    const result = await draftAnswers({ prompt: card.text, regenerate: true });
+    if (removedIds.current.has(card.id)) return;
+    noteRateLimit(result);
+    updatePrompt(
+      card.id,
+      result.ok
+        ? { answers: formatAnswerLines(result.data.answers), regenerateStatus: null }
+        : { regenerateStatus: "failed" },
+    );
+  }
+
+  function toggleOpen(id: number) {
+    if (openPromptId === id) {
+      setOpenPromptId(null);
+      return;
+    }
+    setOpenPromptId(id);
+    focusAfterRender.current = promptAnswersField(id);
   }
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (inFlight.current) return;
+    if (inFlight.current || drafting) return;
 
     const parsed = CreateRoomRequestSchema.safeParse({
       password,
@@ -175,7 +288,15 @@ export function CreateRoomForm({
       setFieldErrors(errors.fields);
       setFormError(errors.form);
       const first = fieldOrder(prompts).find((key) => key in errors.fields);
-      if (first) document.getElementById(first)?.focus();
+      const collapsed = prompts.find(
+        (p) => p.draft === "drafted" && p.id !== openPromptId && promptAnswersField(p.id) === first,
+      );
+      if (collapsed) {
+        setOpenPromptId(collapsed.id);
+        focusAfterRender.current = promptAnswersField(collapsed.id);
+      } else if (first) {
+        document.getElementById(first)?.focus();
+      }
       return;
     }
 
@@ -259,9 +380,26 @@ export function CreateRoomForm({
         {errorText(TIMER_FIELD)}
       </div>
 
+      <div className="flex flex-col gap-1">
+        <button
+          type="button"
+          onClick={draftAll}
+          disabled={submitting || drafting || !prompts.some(isDraftTarget)}
+          className={secondaryButtonClass}
+        >
+          Draft answers
+        </button>
+        {rateLimited && (
+          <p className="text-sm text-amber-800 dark:text-amber-300">{RATE_LIMITED_MESSAGE}</p>
+        )}
+      </div>
+
       {prompts.map((p, i) => {
         const textKey = promptTextField(p.id);
         const answersKey = promptAnswersField(p.id);
+        const drafted = p.draft === "drafted";
+        const open = openPromptId === p.id;
+        const status = draftStatus(p);
         return (
           <fieldset
             key={p.id}
@@ -281,18 +419,51 @@ export function CreateRoomForm({
               {...errorProps(textKey)}
             />
             {errorText(textKey)}
-            <label htmlFor={answersKey} className="text-sm font-medium">
-              Prompt {i + 1} accepted answers, one per line (optional); separate aliases with |
-            </label>
-            <textarea
-              id={answersKey}
-              rows={4}
-              placeholder={"New York\nCalifornia"}
-              value={p.answers}
-              onChange={(e) => updatePrompt(p.id, { answers: e.target.value })}
-              className={inputClass}
-              {...errorProps(answersKey)}
-            />
+            {status !== null && (
+              <p role="status" className="text-sm text-zinc-600 dark:text-zinc-400">
+                {status}
+              </p>
+            )}
+            {drafted && (
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="text-sm">{entryCount(p.answers)}</p>
+                <button
+                  type="button"
+                  onClick={() => toggleOpen(p.id)}
+                  aria-expanded={open}
+                  aria-label={`Edit prompt ${i + 1} answers`}
+                  className={secondaryButtonClass}
+                >
+                  Edit
+                </button>
+                {open && (
+                  <button
+                    type="button"
+                    onClick={() => void regenerate(p)}
+                    disabled={!canRegenerate(p)}
+                    className={secondaryButtonClass}
+                  >
+                    Regenerate
+                  </button>
+                )}
+              </div>
+            )}
+            {(!drafted || open) && (
+              <>
+                <label htmlFor={answersKey} className="text-sm font-medium">
+                  Prompt {i + 1} accepted answers, one per line (optional); separate aliases with |
+                </label>
+                <textarea
+                  id={answersKey}
+                  rows={4}
+                  placeholder={"New York\nCalifornia"}
+                  value={p.answers}
+                  onChange={(e) => updatePrompt(p.id, { answers: e.target.value })}
+                  className={inputClass}
+                  {...errorProps(answersKey)}
+                />
+              </>
+            )}
             {errorText(answersKey)}
             <button
               type="button"
@@ -318,7 +489,7 @@ export function CreateRoomForm({
 
       <button
         type="submit"
-        disabled={submitting}
+        disabled={submitting || drafting}
         className="rounded-lg bg-zinc-900 px-4 py-3 text-base font-semibold text-white disabled:opacity-60 dark:bg-zinc-100 dark:text-zinc-900"
       >
         {submitting ? "Creating room…" : "Create room"}
