@@ -9,7 +9,7 @@ import type { RoomView, Session } from "@/lib/game/types";
 
 const NOT_SAVED_MESSAGE = "The review edit was not saved. Try again.";
 
-const BUTTON_CLASS =
+export const BUTTON_CLASS =
   "rounded-lg border border-zinc-400 px-3 py-1 text-sm font-semibold disabled:opacity-60 dark:border-zinc-600";
 
 export type Review = {

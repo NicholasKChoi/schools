@@ -124,7 +124,25 @@ export type RevealEntry = {
   merged?: true;
 };
 
-export type RoundReveal = { roundIndex: number; entries: RevealEntry[] };
+/** Two raw groups the server finds close; for the host only. */
+export type MergeSuggestion = {
+  /** Raw group numbers, a < b. */
+  groups: [number, number];
+  /** Each group's heading text (the readable form of its first member's answer, or that answer when empty), in `groups` order. */
+  answers: [string, string];
+};
+
+export type RoundReveal = {
+  roundIndex: number;
+  entries: RevealEntry[];
+  /**
+   * Stored raw reveal: every close pair of unlisted raw groups, sorted by groups[0], then groups[1];
+   * absent when there is none, and on reveals stored before it existed.
+   * RoomView.reveal: present only when the viewer is the host and the phase is "revealed", minus the
+   * pairs the host's review already merged or whose group is wholly rejected; absent when none is left.
+   */
+  suggestions?: MergeSuggestion[];
+};
 
 /** The host's edits to one round's reveal; editable only while that round is "revealed". */
 export type RoundReview = {
@@ -150,7 +168,8 @@ export type RoomView = {
   round: RoundView | null;
   /**
    * Non-null iff phase is revealed, or phase is ended and the round was not discarded; for
-   * round.index, with the host's review applied.
+   * round.index, with the host's review applied. Its `suggestions` are present only for the host
+   * in "revealed".
    */
   reveal: RoundReveal | null;
 };

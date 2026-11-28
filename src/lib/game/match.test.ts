@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { answerKey, buildAnswerIndex, computeReveal } from "./match";
 import { phraseSeed, pickPhrase, SCHOOLED_PHRASES } from "./phrases";
-import type { AcceptedAnswer, PlayerRecord, Prompt, RevealEntry } from "./types";
+import type { AcceptedAnswer, MergeSuggestion, PlayerRecord, Prompt, RevealEntry } from "./types";
 
 const ROOM_ID = "k3m7pq2xya";
 
@@ -415,6 +415,56 @@ describe("computeReveal", () => {
       for (const leak of ["Mac and Cheese", "Lhotse", "K2", "a:", "n:"]) {
         expect(json).not.toContain(leak);
       }
+    });
+  });
+
+  describe("suggestions", () => {
+    const reveal = (accepted: AcceptedAnswer[], answers: Record<string, string>) =>
+      computeReveal({
+        roomId: ROOM_ID,
+        roundIndex: 0,
+        prompt: promptOf(...accepted),
+        players: players(...Object.keys(answers)),
+        answers,
+      });
+    const pair = (a: number, b: number, answers: [string, string]): MergeSuggestion => ({ groups: [a, b], answers });
+    const krillin: AcceptedAnswer = { text: "Krillin", aliases: ["Kuririn"] };
+
+    it.each<[string, AcceptedAnswer[], Record<string, string>, MergeSuggestion[] | null]>([
+      ["two close unlisted groups, with each group's heading text", [], { p1: "Krillion!", p2: "KRILLIN" }, [pair(0, 1, ["krillion", "krillin"])]],
+      [
+        "mutually close groups interleaved with unrelated ones, each pair once and sorted",
+        [],
+        { p1: "Batmon", p2: "Sushi", p3: "Batman", p4: "Krillin", p5: "Krillion", p6: "Batmen", p7: "batmon" },
+        [
+          pair(0, 2, ["batmon", "batman"]),
+          pair(0, 5, ["batmon", "batmen"]),
+          pair(2, 5, ["batman", "batmen"]),
+          pair(3, 4, ["krillin", "krillion"]),
+        ],
+      ],
+      ["an unlisted answer close to a listed name", [krillin], { p1: "krillion", p2: "Krillin" }, null],
+      ["an unlisted answer close to a listed alias", [krillin], { p1: "Kuririn", p2: "kuririm" }, null],
+      ["answers that normalize to the same text are one group", [], { p1: "Krillin", p2: "krillins!" }, null],
+      ["no close pair", [], { p1: "Pizza", p2: "Sushi" }, null],
+    ])("%s", (_name, accepted, answers, expected) => {
+      const result = reveal(accepted, answers);
+
+      if (expected === null) expect("suggestions" in result).toBe(false);
+      else expect(result.suggestions).toEqual(expected);
+    });
+
+    it("leaves groups, schooled flags, headings, phrases and order as they are without a pair", () => {
+      const result = reveal([], { p1: "krillion", p2: "Pizza", p3: "krillin", p4: "pizza" });
+      expect(result.suggestions).toEqual([pair(0, 2, ["krillion", "krillin"])]);
+
+      const pizza = pickPhrase(phraseSeed(ROOM_ID, 0, 1), SCHOOLED_PHRASES);
+      expect(result.entries).toEqual([
+        { playerId: "p2", name: "Name p2", answer: "Pizza", group: 1, schooled: true, heading: "pizza", phrase: pizza },
+        { playerId: "p4", name: "Name p4", answer: "pizza", group: 1, schooled: true, heading: "pizza", phrase: pizza },
+        { playerId: "p1", name: "Name p1", answer: "krillion", group: 0, schooled: false },
+        { playerId: "p3", name: "Name p3", answer: "krillin", group: 2, schooled: false },
+      ]);
     });
   });
 });

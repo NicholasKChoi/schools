@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { reviewRound, type ApiResult } from "@/lib/client/api";
-import type { GamePhase, RevealEntry, RoomView, Session } from "@/lib/game/types";
+import type { GamePhase, MergeSuggestion, RevealEntry, RoomView, Session } from "@/lib/game/types";
 import { RevealView } from "./reveal-view";
 import { makeRoomView, ROOM_ID } from "./room-view-fixture";
 
@@ -279,7 +279,8 @@ describe("RevealView review controls", () => {
   }
 
   const names = (buttons: HTMLElement[]) => buttons.map((b) => b.getAttribute("aria-label") ?? b.textContent);
-  const controlButtons = () => screen.queryAllByRole("button", { name: /^(Select|Merge|Split|Reject|Undo)/ });
+  // "Merge" alone is the M2 control; a suggestion's Merge button names its pair after the word.
+  const controlButtons = () => screen.queryAllByRole("button", { name: /^(Select|Merge$|Split|Reject|Undo)/ });
   const toggle = (name: string) => screen.getByRole("button", { name });
   const merge = () => screen.getByRole("button", { name: "Merge" }) as HTMLButtonElement;
   const pressed = () => screen.queryAllByRole("button", { pressed: true });
@@ -543,6 +544,82 @@ describe("RevealView review controls", () => {
 
     expect(pressed()).toHaveLength(0);
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  describe("merge suggestions", () => {
+    const cakePizza: MergeSuggestion = { groups: [5, 8], answers: ["cake", "Pizza"] };
+    const withSuggestions = (view: RoomView, suggestions: MergeSuggestion[] = [cakePizza]): RoomView => ({
+      ...view,
+      reveal: view.reveal && { ...view.reveal, suggestions },
+    });
+    const suggestionMerge = () => screen.queryByRole("button", { name: "Merge cake and Pizza" });
+
+    it("renders the suggestions for the host in revealed, above the entries and the review controls", () => {
+      const { container } = renderHost(withSuggestions(hostView()));
+
+      const row = suggestionMerge();
+      expect(row).not.toBeNull();
+      const follows = (below: Element) => Boolean(row!.compareDocumentPosition(below) & Node.DOCUMENT_POSITION_FOLLOWING);
+      expect(follows(container.querySelector("ol")!)).toBe(true);
+      expect(follows(merge())).toBe(true);
+    });
+
+    it.each<[string, RoomView, Session]>([
+      ["a player", withSuggestions(makeView("revealed", playerViewer, reviewEntries)), playerSession],
+      ["the host in ended", withSuggestions(makeView("ended", hostViewer, reviewEntries)), hostSession],
+      ["the host when the reveal has no suggestions", hostView(), hostSession],
+    ])("renders none for %s", (_name, view, session) => {
+      renderReveal(view, session);
+
+      expect(suggestionMerge()).toBeNull();
+      expect(screen.queryByText("Same answer?")).toBeNull();
+    });
+
+    it("keeps the review control lists free of suggestion buttons", () => {
+      renderHost(withSuggestions(hostView()));
+      expect(screen.queryByRole("button", { name: "Ignore cake and Pizza" })).not.toBeNull();
+
+      expect(names(controlButtons())).toEqual([
+        "Select taco",
+        "Split taco",
+        "Reject Zoe's answer",
+        "Reject Ann's answer",
+        "Select cake",
+        "Reject Cal's answer",
+        "Reject Dee's answer",
+        "Select Mia's answer",
+        "Reject Mia's answer",
+        "Undo rejecting Ray's answer",
+        "Undo rejecting Rex's answer",
+        "Merge",
+      ]);
+    });
+
+    it("sends a suggestion's Merge through the host review request for the round", async () => {
+      reviewMock.mockResolvedValue(ok(hostView()));
+      renderHost(withSuggestions(hostView()));
+
+      await act(async () => {
+        fireEvent.click(suggestionMerge()!);
+      });
+
+      expect(reviewMock).toHaveBeenCalledWith(ROOM_ID, hostSession, {
+        roundIndex: 1,
+        op: { type: "merge", groups: [5, 8] },
+      });
+    });
+
+    it("shows a pair ignored in one round again in the next round's view with the same group numbers", () => {
+      const { rerender } = renderHost(withSuggestions(hostView(reviewEntries, 1)));
+      fireEvent.click(screen.getByRole("button", { name: "Ignore cake and Pizza" }));
+      expect(suggestionMerge()).toBeNull();
+
+      rerender(withSuggestions(hostView(reviewEntries, 1)));
+      expect(suggestionMerge()).toBeNull();
+      rerender(withSuggestions(hostView(reviewEntries, 2)));
+
+      expect(suggestionMerge()).not.toBeNull();
+    });
   });
 
   it("sends the round's index with the request", async () => {

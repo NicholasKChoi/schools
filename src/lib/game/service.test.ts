@@ -2191,6 +2191,50 @@ describe("reviewRound", () => {
   });
 });
 
+describe("reveal merge suggestions", () => {
+  /** Ann and Cy give close unlisted answers (raw groups 0 and 2); Bob and Dee give unrelated ones. */
+  async function closeRound() {
+    const r = await roundRoom(setup(), ["Cy", "Dee"]);
+    const [cy, dee] = r.extra;
+    await answer(r, r.ann, "Krillion");
+    await answer(r, r.bob, "Pizza");
+    await answer(r, cy, "Krillin");
+    await answer(r, dee, "Sushi");
+    const pair = { groups: [0, 2], answers: ["krillion", "krillin"] };
+    expect((await r.env.inner.getReveal(r.roomId, 0))?.suggestions).toEqual([pair]);
+    return { r, pair };
+  }
+  const hasSuggestions = (v: RoomView) => v.reveal !== null && "suggestions" in v.reveal;
+
+  it("shows the stored pair to the host only, and drops it once the host merges its two groups", async () => {
+    const { r, pair } = await closeRound();
+
+    expect((await view(r, r.host)).reveal?.suggestions).toEqual([pair]);
+    expect(hasSuggestions(await view(r, r.ann))).toBe(false);
+
+    await reviewAs(r, { type: "merge", groups: [0, 2] });
+    expect(hasSuggestions(await view(r, r.host))).toBe(false);
+  });
+
+  it("keeps the pair by raw group numbers after the host merges two other groups", async () => {
+    const { r, pair } = await closeRound();
+
+    const merged = await reviewAs(r, { type: "merge", groups: [1, 3] });
+
+    expect(merged.reveal?.entries.some((e) => e.group === 3)).toBe(false);
+    expect((await view(r, r.host)).reveal?.suggestions).toEqual([pair]);
+  });
+
+  it("gives a host view without suggestions for a reveal stored without them", async () => {
+    const r = await revealPhaseRoom("revealed", true);
+
+    const v = await getRoomView(r.env.deps, r.roomId, r.host);
+
+    expect(v.reveal?.entries).toEqual(r.reveal.entries);
+    expect(hasSuggestions(v)).toBe(false);
+  });
+});
+
 describe("reviewRound swap retries", () => {
   it.each<[string, (g: { pizza: number; tacos: number }, r: ReviewRoom) => ReviewOp, (g: { pizza: number; tacos: number }, r: ReviewRoom) => RoomDoc["review"]]>([
     [

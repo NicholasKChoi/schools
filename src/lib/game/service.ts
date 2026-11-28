@@ -263,6 +263,7 @@ async function buildView(
     viewer: room.viewer,
     answering,
     reveal,
+    rawReveal: raw,
     now: deps.now(),
   });
 }
