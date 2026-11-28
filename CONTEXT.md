@@ -40,7 +40,8 @@ Vitest aliases `server-only` to a stub, so no ordinary unit test sees a dropped 
 module that must stay server-only starts with `import "server-only"` and is listed in `SERVER_ONLY_MODULES` in
 `src/lib/game/server-only-boundary.test.ts`, which checks the first statement and that no `"use client"` file
 reaches it; `npm run build` catches a client import only when a route reaches it. A ticket proves the boundary
-by adding the module to that list, never by a review-reads-the-diff criterion.
+by adding the module to that list, never by a review-reads-the-diff criterion. Two tickets in one wave
+that both add to the list conflict at the batch merge; the later one sets Depends on the earlier.
 
 - `types.ts`: `GamePhase`, `Prompt`, `RoomDoc`, `PlayerRecord`, `Session`, `Viewer`, `RoomView`,
   `RoundView`, `RoundReveal`, `CreateRoomResponse` (`roomId`, `hostToken`), `JoinRoomResponse`

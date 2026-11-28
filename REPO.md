@@ -13,7 +13,7 @@ upgrade:
   auto: true
 
 commands:
-  shellSetup: ""                  # node v24 / npm already on the default PATH; no .nvmrc or engines
+  shellSetup: "test -w $HOME/.npm/_cacache || export npm_config_cache=${TMPDIR:-/tmp}/npm-cache; test -w $HOME/.cache/ms-playwright || export PLAYWRIGHT_BROWSERS_PATH=${TMPDIR:-/tmp}/ms-playwright"   # sandboxed sessions mount both caches read-only
   build: "npm run build"
   lint: "npm run lint && npm run typecheck"
   unit: "npm test"
@@ -91,7 +91,10 @@ The `ci` workflow's `ci` job runs lint, type check, build, and tests on every PR
 
 ## Tooling gaps
 
-None: node v24 and npm are on the default PATH; `npm ci` installs everything.
+node v24 and npm are on the default PATH. In a sandboxed session `~/.npm/_cacache` and
+`~/.cache/ms-playwright` are read-only; `commands.shellSetup` points npm's cache and Playwright's
+browsers under `$TMPDIR`, so run `npm ci` and `commands.acceptanceSetup` through run.sh, and load
+pages through `localhost`, not `127.0.0.1` (Next's dev-origin check blocks hydration there).
 
 ## Review checklist
 
