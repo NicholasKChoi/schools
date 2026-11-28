@@ -82,4 +82,34 @@ calling Claude; a regenerate request skips the cache and replaces the entry. Cal
 miss the cache are rate-limited per client address per clock hour (`rate_limited`, HTTP 429); the
 address is stored only as a hash.
 
+### Answer correction and merge suggestions
+
+Two aids deal with close answers. Neither merges anything on its own: sameness stays the server's
+matching function plus the host's explicit review ops.
+
+**At submit.** `submitAnswer` (`src/lib/game/service.ts`) asks `suggestEntry` (`src/lib/game/suggest.ts`)
+about the typed text before it stores anything.
+
+- A typed answer that normalizes to a listed entry name is stored as typed.
+- An exact alias of an entry, or a text close to an entry name or alias (`isClose` in
+  `src/lib/game/fuzzy.ts`: the tolerance grows with the answer's length, and very short answers are
+  never close), is not stored. The call returns `{ suggestion }` carrying the entry's name instead.
+- An alias goes to the lowest-index entry that lists it. Otherwise the closest form wins, and a tie goes
+  to the lower entry index.
+- A suggestion changes no round state: the player has not answered yet.
+- The suggestion is only that one entry name, never the prompt's list of accepted answers.
+
+On the phone, `src/components/room/round-view.tsx` shows the suggestion as a `<typed> -> <entry>` line
+under the input. Submitting the same text again sends the entry name, which is stored, so the player
+never has to retype it. Editing the text drops the suggestion.
+
+**At the reveal.** `computeReveal` (`src/lib/game/match.ts`) records each pair of unlisted answer
+groups, meaning groups that match no listed entry or alias, whose normalized answers are close. A
+listed group is never in a pair. `buildRoomView` (`src/lib/game/rules.ts`) strips these pairs from
+every viewer but the host. The host gets them only in the revealed phase, minus pairs already merged
+and pairs with a group whose members are all rejected. The host acts on a pair through the review
+merge control (`src/components/room/merge-suggestions.tsx`); a pair the host leaves alone stays unmerged.
+
+The closeness thresholds are tuned in `src/lib/game/fuzzy.ts`.
+
 Pushes to `main` deploy to production; pull requests get preview deployments.
