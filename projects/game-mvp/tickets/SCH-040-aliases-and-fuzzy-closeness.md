@@ -31,6 +31,7 @@ Grounded in `origin/main` (read at its tip). Use the design's names exactly.
   - `toDrafts` fills each card's answers text with `formatAnswerLines`, so an initial prompt with aliases round-trips through `parseAnswerLines`.
   - The answers label drops the stale "not used yet in this version" and says one entry per line with aliases separated by `|` (wording yours; design leaves it to the ticket).
   - `describeIssue` today maps every `answers[j]` issue to the entry-length message. It must tell apart an entry or alias that is too long, a `|` in a form (the form cannot produce one, since the parser splits on it, but the mapping must not show the wrong text), and too many aliases on one entry. The alias messages name the entry (its name), since one field covers the whole textarea.
+  - The shared field error `<p>` (`errorText`) uses `wrap-anywhere` (`overflow-wrap: anywhere`), not `break-all`: `break-all` (`word-break: break-all`) splits ordinary words in every form error, while `wrap-anywhere` breaks only a token too long for the line (review 8, measured in Chromium at 375 and 1280 px).
   - The Add prompt cap and the entry-count message read `MAX_PROMPTS` and `MAX_ACCEPTED_PER_PROMPT`, so they follow the new values with no further code; keep them reading the constants.
 - Tests (examples marked; the implementer lists every test it edits):
   - Tests that pin the old limits or the old payload shape follow the rule: a test of the changed behavior gets the new expected value; any other test keeps its value. Examples: `src/lib/game/schemas.test.ts` rows "prompts at/one past the limit" and "accepted answers at/one past the limit" (they use the constants, so they follow); `src/components/create-room-form.test.tsx` (`answersLabel` helper, the "is labeled optional and not used yet" test, the payload test whose key-list assertion `["text"]` still holds because `aliases` is omitted when empty, "disables Add prompt at `MAX_PROMPTS`"); `src/lib/game/parse-answer-lines.test.ts` (the row "other separators kept as text" contains `|` and now splits).
@@ -60,6 +61,7 @@ Single-component change outside the core control loop; no diagram required.
 - [ ] (respec 1) Every test that builds the maximum number of prompts, entries or aliases takes it from the limit constants, so a later tuning of a limit changes no test except the one named test that pins the design values.
 - [ ] Pre-existing tests keep their assertions except where the rule in Scope changes them, and the implementer's report lists each edited test.
 - [ ] `npm run lint`, `npm run typecheck` (as `commands.lint`), `npm test`, and `npm run build` pass.
+- [ ] (respec 2) A field error that quotes a long unbroken entry name (over `ANSWER_MAX_LEN` characters, no spaces) wraps inside the form with no horizontal scroll at 375 px, and ordinary words in any field error are never split mid-word at 375 or 1280 px: the field error `<p>` carries `wrap-anywhere` and not `break-all`. The create-form test of the too-long message asserts the error paragraph's class contains `wrap-anywhere` and does not contain `break-all`; the implementer records the break "class removed from the error `<p>`", which fails that assertion after the exact-string checks pass.
 - [ ] No INVARIANTS.md regressions
 
 ## Open questions
@@ -71,3 +73,31 @@ none
 - Underspecified: the limit-boundary criterion pinned literals while another said no test changes on tuning; the stale `parseAnswerLines` doc comment was not in Scope.
 - Changed: boundary rows come from the constants, with one named test pinning the design values (7, 250, 5); the doc comment is in Scope.
 - Stands: all other scope and criteria are unchanged; no branch work existed yet.
+
+## Rework 1 - 2026-11-27 (review)
+
+Review report: `reports/SCH-040-review-6.md` (REQUEST CHANGES at 3cdebd4a008a3ec16f722f7351a4596619f68009). No earlier gate passed this task.
+
+Findings:
+- `src/components/create-room-form.tsx:205` (message at `:49`): the too-long message quotes the entry name in full; an 81+-character name with no spaces makes the page 632 px wide at 375 px.
+- `src/lib/game/parse-answer-lines.test.ts:28-31`: the "more aliases than the limit" row builds its list from the literal 1..7, not from `MAX_ALIASES_PER_ENTRY`.
+- `src/lib/game/parse-answer-lines.test.ts:52-55`: no recorded break fails the round-trip rows without aliases; the empty-string row can never fail.
+- `src/lib/game/schemas.test.ts:57`: the valid "entry with aliases" row passes at the base (zod strips unknown keys) and no break fails it.
+- `src/components/create-room-form.test.tsx:112`: no recorded break reaches the keys assertion past the preceding `toEqual`.
+- `src/components/create-room-form.test.tsx:239`: the only recorded break for `not.toContain("Ohio")` fails first on `:238`.
+- `src/components/create-room-form.test.tsx:244-257`: `:255`/`:256` cannot fail on their own and `:254` has no break of its own.
+
+Required fixes:
+- [ ] Add `break-all` (or `wrap-anywhere`) to the field error `<p>` in `create-room-form.tsx` so a long unbroken name wraps; cover it with a test or the review's 375 px check (criterion tagged rework 1).
+- [ ] Build the over-limit alias row in `parse-answer-lines.test.ts` from `MAX_ALIASES_PER_ENTRY + 1`.
+- [ ] Drop the empty-string round-trip row; record two breaks that fail the no-alias round-trip rows: entries joined with `" | "`, and `answers.slice(1)`.
+- [ ] Delete the valid "entry with aliases" row at `schemas.test.ts:57` (the carry-through test covers it).
+- [ ] Record the break `aliases: undefined` for the keys assertion at `create-room-form.test.tsx:112`.
+- [ ] Record a break for `not.toContain("Ohio")` at `create-room-form.test.tsx:239` that names every entry.
+- [ ] Replace `:254`-`:256` with exact-string checks and drop `tooMany` and its `cleanup()`: `expect(longAlias).toBe(`Each accepted answer and alias must be at most ${ANSWER_MAX_LEN} characters ("New York").`)` and `expect(longName).toBe(`Each accepted answer and alias must be at most ${ANSWER_MAX_LEN} characters ("${"x".repeat(ANSWER_MAX_LEN + 1)}").`)`; record the breaks the review report lists for each.
+
+## Re-spec 2 - 2026-11-27
+
+- Underspecified: the (rework 1) criterion allowed `break-all` or `wrap-anywhere`; review 8 found in Chromium that `break-all` on the shared field error `<p>` splits ordinary words in every form error at 375 and 1280 px.
+- Changed: Scope and the (respec 2) criterion require `wrap-anywhere` and forbid `break-all` on that `<p>`. The one fix on the existing branch: in `src/components/create-room-form.tsx` `errorText`, replace `break-all` with `wrap-anywhere`; in `src/components/create-room-form.test.tsx` "shows a different message for an alias or name that is too long", assert the class contains `wrap-anywhere` and does not contain `break-all`; record the break "class removed from the error `<p>`".
+- Stands: everything else on `sch-040-aliases-and-fuzzy-closeness` at 03e0a2f passed review 8 and stays as is.
