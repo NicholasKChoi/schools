@@ -249,7 +249,8 @@ function hostSuggestions(input: ViewInput): MergeSuggestion[] {
   const { doc, rawReveal } = input;
   if (input.viewer.role !== "host" || doc.phase !== "revealed" || rawReveal === null) return [];
   const stored = rawReveal.suggestions ?? [];
-  const review = doc.review?.roundIndex === doc.round?.index ? (doc.review ?? null) : null;
+  if (stored.length === 0) return [];
+  const review = doc.review && doc.review.roundIndex === doc.round?.index ? doc.review : null;
   const clusterOf = new Map<number, number>();
   for (const cluster of review?.merges ?? []) {
     for (const group of cluster) clusterOf.set(group, cluster[0]);
