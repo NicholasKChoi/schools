@@ -111,18 +111,20 @@ for host-written prompts (PROJECT.md Decisions 2026-11-21: the host sets prompts
 
 | id | criterion | kind | covered by | status |
 |----|-----------|------|------------|--------|
-| M4.1 | The create form offers the ready-made packs (name, one-line theme, prompt count). Picking one replaces the prompt cards with the pack's 7 prompts and their accepted answers (with aliases), each card collapsed like a drafted card. The host can edit, remove, redraft, or add their own cards before creating the room. One pack fills the form at a time; packs are not mixed per card. Picking a pack when any card holds text asks before replacing it. | code | | open |
-| M4.2 | Packs ship with the app as checked-in data and need no network or AI call to load. Every pack prompt and accepted-answer list obeys the same limits and alias format as a host-entered one (`PROMPT_MAX_LEN`, `ANSWER_MAX_LEN`, `MAX_ACCEPTED_PER_PROMPT`, `parseAnswerLines`); a unit test fails on any pack that does not. | code | | open |
-| M4.3 | The app ships at least 2 packs of exactly 7 prompts each (`MAX_PROMPTS`, played in order), every prompt with an accepted-answer list drafted by Claude offline with the M3 drafting rules and checked in as data. | code | | open |
+| M4.1 | The create form's "Prompt packs" section asks for the pack password. After a correct one it shows the packs (name, one-line theme, prompt count). Picking one replaces the prompt cards with the pack's 7 prompts and their accepted answers (with aliases), each card collapsed like a drafted card. The host can edit, remove, redraft, or add their own cards before creating the room. One pack fills the form at a time; packs are not mixed per card. Picking a pack when any card holds text asks before replacing it. | code | | open |
+| M4.2 | Packs are checked-in, server-only data that reach the browser only from `POST /api/packs` after the pack password (`PACKS_PASSWORD`) matches; a wrong password gets `wrong_password` and an unset one `packs_unavailable`. No AI call. Every pack prompt and accepted-answer list obeys the same limits and alias format as a host-entered one; a unit test fails on any pack that does not. | code | | open |
+| M4.3 | The app ships at least 2 packs (Classics, Pop culture) of exactly 7 prompts each (`MAX_PROMPTS`, played in order), each prompt a bounded answer set of at most 60 entries written by the ticket's implementer under the in-app drafter's rules. | code | | open |
 | M4.4 | The owner has read every pack's prompts and accepted-answer lists and approved them before they merge. | ops | | open |
+| M4.5 | `PACKS_PASSWORD` is set as a server-only Vercel env var. | ops | | open |
 
 ### Delivery sequence
 
-1. Pack data format, loader, and the validation test, with one pack.
+1. Pack data format, the password-gated endpoint, and the validation test, with one pack.
 2. Pack picker on the create form, filling the cards.
 3. The remaining packs' content, reviewed by the owner.
 
 ### Safety and contracts
 
 - Matching stays programmatic (PROJECT.md Decisions). A pack is only a prefilled accepted-answer list the matcher reads.
-- Pack contents reach the browser only on the create form, before a room exists; once a room is created its prompts and lists are stored and hidden exactly like host-written ones (invariants: prompts stay hidden until played, no answer shown before the reveal).
+- Pack contents reach the browser only after the pack password, on the create form, before a room exists; once a room is created its prompts and lists are stored and hidden exactly like host-written ones (invariants: prompts stay hidden until played, no answer shown before the reveal).
+- Pack PRs wait for the owner's review and merge (M4.4); they are never auto-merged.

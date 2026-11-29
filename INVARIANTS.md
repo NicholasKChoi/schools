@@ -32,6 +32,6 @@ Paths: src/app/**/route.ts, src/app/**/actions.ts, src/lib/**
 Likely break: a new read endpoint or server action that loads room state by room id alone.
 
 ## Prompts stay hidden until played
-Players see a prompt only once its round starts; the prompt list and accepted answers reach only the host. One exception: a player's own submit may return the single entry name their typed answer is corrected to (M3 submit correction), never the list.
+Players see a prompt only once its round starts; the prompt list and accepted answers reach only the host. One exception: a player's own submit may return the single entry name their typed answer is corrected to (M3 submit correction), never the list. Pack exception (M4, owner 2026-11-28): a ready-made pack's prompts and lists reach the browser of whoever enters the pack password on the create form, before any room exists; never through a room payload.
 Paths: src/**
 Likely break: a room-state payload that includes the full prompt list for every client.
