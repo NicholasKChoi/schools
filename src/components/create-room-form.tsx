@@ -23,7 +23,7 @@ import {
 } from "@/lib/game/schemas";
 import type { DraftAnswersResponse, Prompt } from "@/lib/game/types";
 import type { PromptPack } from "@/lib/packs/types";
-import { PromptPackPicker, type PromptPackPickerProps } from "./prompt-pack-picker";
+import { PromptPackPicker, secondaryButtonClass, type PromptPackPickerProps } from "./prompt-pack-picker";
 
 type PromptDraft = {
   id: number;
@@ -360,8 +360,6 @@ export function CreateRoomForm({
 
   const inputClass =
     "w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-base dark:border-zinc-700 dark:bg-zinc-900";
-  const secondaryButtonClass =
-    "rounded-lg border border-zinc-300 px-3 py-2 text-sm font-medium disabled:opacity-40 dark:border-zinc-700";
 
   return (
     <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5">

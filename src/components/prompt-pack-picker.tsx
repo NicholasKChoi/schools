@@ -19,6 +19,9 @@ type UnlockError = Extract<ApiResult<UnlockPacksResponse>, { ok: false }>["error
 const PASSWORD_INPUT = "pack-password";
 const ERROR_ID = `${PASSWORD_INPUT}-error`;
 
+export const secondaryButtonClass =
+  "rounded-lg border border-zinc-300 px-3 py-2 text-sm font-medium disabled:opacity-40 dark:border-zinc-700";
+
 function unlockErrorMessage(error: UnlockError): string {
   if (error.code === "wrong_password") return "That pack password is wrong.";
   if (error.code === "packs_unavailable") return "Prompt packs are not set up on this server.";
@@ -73,9 +76,6 @@ export function PromptPackPicker({ confirm, disabled, onPick, unlock = unlockPac
     setError(unlockErrorMessage(result.error));
   }
 
-  const buttonClass =
-    "rounded-lg border border-zinc-300 px-3 py-2 text-sm font-medium disabled:opacity-40 dark:border-zinc-700";
-
   return (
     <section aria-labelledby="prompt-packs-heading" className="flex flex-col gap-2">
       <h2 id="prompt-packs-heading" className="font-medium">
@@ -106,7 +106,7 @@ export function PromptPackPicker({ confirm, disabled, onPick, unlock = unlockPac
               type="button"
               onClick={() => void tryUnlock()}
               disabled={busy || password.trim() === ""}
-              className={buttonClass}
+              className={secondaryButtonClass}
             >
               {busy ? "Unlocking…" : "Unlock"}
             </button>
@@ -129,7 +129,7 @@ export function PromptPackPicker({ confirm, disabled, onPick, unlock = unlockPac
                 question={`Replace your prompts with ${pack.name}?`}
                 disabled={disabled}
                 onConfirm={() => onPick(pack)}
-                className={buttonClass}
+                className={secondaryButtonClass}
               >
                 <PackSummary pack={pack} />
               </ConfirmAction>
@@ -140,7 +140,7 @@ export function PromptPackPicker({ confirm, disabled, onPick, unlock = unlockPac
                 aria-label={`Load ${pack.name} pack`}
                 onClick={() => onPick(pack)}
                 disabled={disabled}
-                className={buttonClass}
+                className={secondaryButtonClass}
               >
                 <PackSummary pack={pack} />
               </button>
