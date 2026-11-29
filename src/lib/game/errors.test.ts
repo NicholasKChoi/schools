@@ -29,6 +29,7 @@ const designStatus: Record<ErrorCode, number> = {
   store_unavailable: 503,
   draft_unavailable: 503,
   rate_limited: 429,
+  packs_unavailable: 503,
   internal: 500,
 };
 

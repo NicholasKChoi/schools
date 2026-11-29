@@ -14,6 +14,7 @@ import {
   reviewRound,
   skipPrompt,
   submitAnswer,
+  unlockPacks,
   type ApiResult,
 } from "./api";
 
@@ -42,6 +43,7 @@ const reviewReq = {
 const skipReq = { roundIndex: 3 };
 const endReq = { from: { phase: "revealed" as const, roundIndex: 2 } };
 const draftReq = { prompt: "Name a US state", regenerate: true };
+const unlockReq = { password: "pack pass" };
 
 const fetchMock = vi.fn();
 
@@ -183,6 +185,14 @@ const calls: Call[] = [
     method: "POST",
     path: "/api/drafts",
     body: draftReq,
+    session: null,
+  },
+  {
+    name: "unlockPacks",
+    run: () => unlockPacks(unlockReq),
+    method: "POST",
+    path: "/api/packs",
+    body: unlockReq,
     session: null,
   },
   {
@@ -333,6 +343,22 @@ describe("draftAnswers errors", () => {
     const error = { code, message: "Not now." };
     fetchMock.mockResolvedValue(jsonResponse({ error }, status));
     expect(await draftAnswers(draftReq)).toEqual({ ok: false, status, error });
+  });
+});
+
+describe("unlockPacks", () => {
+  it("opts out of HTTP caching", async () => {
+    await unlockPacks(unlockReq);
+    expect(lastCall().init.cache).toBe("no-store");
+  });
+
+  it.each([
+    [403, "wrong_password"],
+    [503, "packs_unavailable"],
+  ])("maps a %i body to %s", async (status, code) => {
+    const error = { code, message: "Not now." };
+    fetchMock.mockResolvedValue(jsonResponse({ error }, status));
+    expect(await unlockPacks(unlockReq)).toEqual({ ok: false, status, error });
   });
 });
 
