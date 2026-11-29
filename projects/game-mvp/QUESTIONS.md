@@ -66,18 +66,16 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q57
+next: Q58
 
-## Q56: Run the M4 retro: /code-factory:manage game-mvp retro
+## Q57: Start M5 interactively: /code-factory:manage game-mvp milestone M5
 kind: handoff
-blocks: M4 (Hosts can start a game from a ready-made prompt pack)
+blocks: M5
 options: A) Done | B) Not now
-recommendation: A: milestone is closed and waits on it
-thread: 1576697463153106954
+thread: 1576697634952056883
 
-M4 is complete: every criterion is done and PR #50 (Pop culture pack) merged. The M4 retro is due, and retros are interactive so a drive never runs them.
-- Run `/code-factory:manage game-mvp retro` in a terminal session in the code repo.
-- After the retro, the next pass can start a milestone from the 6 tagged backlog items.
-- Nothing else is runnable meanwhile.
+M1-M4 are done and the retro ran. The next milestone (M5) has backlog candidates but its criteria and design are interactive (designQuestions: chat), so a drive cannot start it.
+- Run in a terminal in the code repo: /code-factory:manage game-mvp milestone M5
+- Nothing else waits on it.
 
 ### Answer
