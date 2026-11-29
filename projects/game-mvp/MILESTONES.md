@@ -100,3 +100,29 @@ on M2's host merge.
 - Matching stays programmatic, never AI (PROJECT.md Decisions). Claude only drafts the lists the matcher reads.
 - Usage limits: one draft call per prompt (each card has its own draft button, unlimited and bounded only by the server's hourly rate limit), at most 7 prompts a room (`MAX_PROMPTS`, owner 2026-11-27), up to 250 entries per prompt with `max_tokens` ~16K per call, structured output so the result is always valid JSON. A failed or refused call leaves the list for the host to write; room creation never blocks on it.
 - The API key never reaches the client.
+
+## M4: Hosts can start a game from a ready-made prompt pack
+
+**Outcome:** A host with no prep can create a room in about a minute by picking a ready-made prompt
+pack, then edit it like prompts they wrote themselves. Packs are a starting point, not a replacement
+for host-written prompts (PROJECT.md Decisions 2026-11-21: the host sets prompts).
+
+### Exit criteria
+
+| id | criterion | kind | covered by | status |
+|----|-----------|------|------------|--------|
+| M4.1 | The create form offers the ready-made packs (name, one-line theme, prompt count). Picking one fills the prompt cards with the pack's prompts and their accepted answers (with aliases), at most `MAX_PROMPTS`, each card collapsed like a drafted card. The host can edit, remove, redraft, or add cards before creating the room. Picking a pack when any card holds text asks before replacing it. | code | | open |
+| M4.2 | Packs ship with the app as checked-in data and need no network or AI call to load. Every pack prompt and accepted-answer list obeys the same limits and alias format as a host-entered one (`PROMPT_MAX_LEN`, `ANSWER_MAX_LEN`, `MAX_ACCEPTED_PER_PROMPT`, `parseAnswerLines`); a unit test fails on any pack that does not. | code | | open |
+| M4.3 | The app ships at least 4 packs of at least 7 prompts each, every prompt with an accepted-answer list. | code | | open |
+| M4.4 | The owner has read every pack's prompts and accepted-answer lists and approved them before they merge. | ops | | open |
+
+### Delivery sequence
+
+1. Pack data format, loader, and the validation test, with one pack.
+2. Pack picker on the create form, filling the cards.
+3. The remaining packs' content, reviewed by the owner.
+
+### Safety and contracts
+
+- Matching stays programmatic (PROJECT.md Decisions). A pack is only a prefilled accepted-answer list the matcher reads.
+- Pack contents reach the browser only on the create form, before a room exists; once a room is created its prompts and lists are stored and hidden exactly like host-written ones (invariants: prompts stay hidden until played, no answer shown before the reveal).

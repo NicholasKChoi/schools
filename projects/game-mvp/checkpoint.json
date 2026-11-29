@@ -4,5 +4,10 @@
   "lastRun": "2026-11-28",
   "stateSha": "52eee2e3015054385c03eebb340f5d6a3bda3d51"
  },
- "lastBaseSha": "49bb4b468930dba40d777d2b8404e30eb089e31d"
+ "lastBaseSha": "49bb4b468930dba40d777d2b8404e30eb089e31d",
+ "milestone": {
+  "id": "M4",
+  "step": "0 criteria",
+  "waiting": []
+ }
 }
