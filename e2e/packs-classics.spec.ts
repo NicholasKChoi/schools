@@ -27,9 +27,9 @@ async function unlockedPacks(request: APIRequestContext): Promise<Pack[]> {
 const forms = (entries: Entry[]) => entries.flatMap((e) => [e.text, ...(e.aliases ?? [])]).map((f) => f.toLowerCase());
 
 test.describe("the Classics pack over POST /api/packs", () => {
-  test("the unlocked list holds exactly one pack, Classics, with a theme and the seven prompts in order", async ({ request }) => {
+  test("the unlocked list holds Classics then Pop culture, Classics with a theme and the seven prompts in order", async ({ request }) => {
     const packs = await unlockedPacks(request);
-    expect(packs.map((p) => p.id)).toEqual(["classics"]);
+    expect(packs.map((p) => p.id)).toEqual(["classics", "pop-culture"]);
     expect(packs[0].name).toBe("Classics");
     expect(packs[0].theme.trim().length).toBeGreaterThan(0);
     expect(packs[0].prompts.map((p) => [p.text, p.answers.length])).toEqual(CLASSICS_PROMPTS);
