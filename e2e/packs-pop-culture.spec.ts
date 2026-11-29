@@ -1,8 +1,9 @@
 import { expect, test, type APIRequestContext } from "@playwright/test";
 import { createRoom } from "./helpers";
+import { PACKS_PASSWORD } from "./packs-password";
 
-// The dev server inherits this process's environment, so the password it enforces is the one set here.
-const configured = process.env.PACKS_PASSWORD?.trim() || undefined;
+// playwright.config.ts gives the dev server this PACKS_PASSWORD.
+const configured: string = PACKS_PASSWORD;
 
 type Entry = { text: string; aliases?: string[] };
 type Pack = { id: string; name: string; theme: string; prompts: { text: string; answers: Entry[] }[] };
@@ -29,8 +30,6 @@ const forms = (entries: Entry[]) => entries.flatMap((e) => [e.text, ...(e.aliase
 const texts = (entries: Entry[]) => entries.map((e) => e.text.toLowerCase());
 
 test.describe("the Pop culture pack over POST /api/packs", () => {
-  test.skip(configured === undefined, "PACKS_PASSWORD is not set for this run");
-
   test("has the name, a theme about movies, TV, and music, and the seven prompts in order with their set sizes", async ({ request }) => {
     const pack = await popCulture(request);
     expect(pack.name).toBe("Pop culture");
