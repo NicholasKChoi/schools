@@ -66,17 +66,18 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q56
+next: Q57
 
-## Q55: M4 owner actions: rebase and merge PR #50, approve pack content, set PACKS_PASSWORD
+## Q56: Run the M4 retro: /code-factory:manage game-mvp retro
 kind: handoff
-blocks: SCH-054 (Pop culture prompt pack)
+blocks: M4 (Hosts can start a game from a ready-made prompt pack)
 options: A) Done | B) Not now
-thread: 1576695443943858207
+recommendation: A: milestone is closed and waits on it
+thread: 1576697463153106954
 
-M4 waits only on you. Nothing else is runnable.
-- PR #50 (SCH-054 Pop culture pack): rebase onto main (you chose to do it yourself), then review the pack content (M4.4) and merge on GitHub; it is never auto-merged.
-- M4.5: set PACKS_PASSWORD as a server-only Vercel env var.
-- Then the next pass runs the M4 retro and can start a milestone from the 6 tagged backlog items.
+M4 is complete: every criterion is done and PR #50 (Pop culture pack) merged. The M4 retro is due, and retros are interactive so a drive never runs them.
+- Run `/code-factory:manage game-mvp retro` in a terminal session in the code repo.
+- After the retro, the next pass can start a milestone from the 6 tagged backlog items.
+- Nothing else is runnable meanwhile.
 
 ### Answer
