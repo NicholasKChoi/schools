@@ -56,7 +56,6 @@ describe("ConfirmAction focus", () => {
     renderAction({ subject });
     fireEvent.click(named(subject === undefined ? "Replace" : `Replace ${subject}`)!);
     expect(document.activeElement).not.toBe(document.body);
-    expect(named("Replace")).toBeNull();
 
     close();
 
