@@ -66,16 +66,43 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q50
+next: Q53
 
-## Q49: Review and merge PR #49 (Classics pack content)
-kind: handoff
-blocks: SCH-053 (Classics prompt pack)
-options: A) Done | B) Not now
-thread: 1576463721599869060
+## Q50: Triage: Guests join by scanning a QR code
+kind: decision
+blocks: none
+options: A) Standalone bug | B) Standalone chore | C) Debug | D) Milestone | E) Docs | F) Drop
+recommendation: D: new behavior needing a small design
+priority: low
+thread: 1576471567393624165
 
-PR #49 (SCH-053, Classics prompt pack) is open as a draft. It holds pack content, so it is never auto-merged (PROJECT.md Decisions 2026-11-28).
-- Read src/lib/packs/classics.ts and the entries in reports/SCH-053-implementer-5.md; merge on GitHub when happy.
-- Tech-lead note: state abbreviation aliases (IN, OR, ME, OK, HI, LA, MA, ID) are also common words; your call.
+Lobby shows only a text link plus Copy; Kahoot offers QR join. Password stays spoken.
+- Evidence and report: discovery/milestone-2026-11-28-1.md
+
+### Answer
+
+## Q51: Triage: Same group plays again without rebuilding the room
+kind: decision
+blocks: none
+options: A) Standalone bug | B) Standalone chore | C) Debug | D) Milestone | E) Docs | F) Drop
+recommendation: D: new behavior needing a design
+priority: low
+thread: 1576471571134939138
+
+Summary has no next step; ended rooms reject joins with game_ended. Needs a no-accounts design.
+- Evidence and report: discovery/milestone-2026-11-28-1.md
+
+### Answer
+
+## Q52: Triage: Keep phones awake during a round (Screen Wake Lock)
+kind: decision
+blocks: none
+options: A) Standalone bug | B) Standalone chore | C) Debug | D) Milestone | E) Docs | F) Drop
+recommendation: B: small chore, low priority
+priority: low
+thread: 1576471582812016640
+
+No wakeLock in src/; Baseline since Mar 2025, iOS 18.4+. Re-request on visibilitychange.
+- Evidence and report: discovery/milestone-2026-11-28-1.md
 
 ### Answer
