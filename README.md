@@ -31,7 +31,8 @@ npx playwright install --with-deps chromium
 ```
 
 Run the specs with `npm run test:e2e`. Playwright starts its own dev server on port 3100 and stops it
-afterwards, always with the in-memory room store, whatever store variables are set. Stop `npm run dev`
+afterwards, always with the in-memory room store, whatever store variables are set, and with a test
+`PACKS_PASSWORD` (`e2e/packs-password.ts`) in place of any value a `.env` file sets. Stop `npm run dev`
 first: `next dev` locks the project directory, so a second dev server cannot start beside it.
 
 ### Phone screen fit
@@ -91,6 +92,10 @@ whatever password is sent, once the body holds one of 1 to 64 characters after t
 is `invalid_request`, HTTP 400). The server checks the password (trimmed on both sides) and answers a wrong
 one with `wrong_password` (HTTP 403); pack content reaches the browser only in the response to the
 right password. Every call checks again, with no rate limit.
+
+The create form's "Prompt packs" section asks for the pack password and unlocks the packs through
+`POST /api/packs`, then shows one button per pack. Picking a pack replaces all cards with the pack's
+prompts; when any card holds text or answers, it asks first. The unlock lasts until the page reloads.
 
 ### Answer correction and merge suggestions
 
