@@ -66,7 +66,7 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q54
+next: Q55
 
 ## Q53: Triage: keep phones awake during a round (Screen Wake Lock)?
 kind: decision
@@ -78,5 +78,18 @@ thread: 1576518977012895794
 
 Backlog item: keep phones awake during a round with the Screen Wake Lock API (no wakeLock in src/ today). The ticket author found it adds user-visible behavior, so it is not a chore.
 - Small: one client hook, ~40-60 lines, re-requests on visibilitychange, silent where unsupported.
+
+### Answer
+
+## Q54: Rebase and fix PR #50 (Pop culture pack) after #51 merged: have the factory do it (A) or you (B)?
+kind: handoff
+blocks: SCH-054 (Pop culture prompt pack)
+options: A) Factory reworks it next pass: rebase plus spec fix, then you review the content | B) I'll rebase it myself
+recommendation: A: spec fix is mechanical and the factory owns that branch
+thread: 1576527032907735120
+
+PR #50 (SCH-054, Pop culture pack) is behind main now that #51 (pack picker) merged. Both edit e2e/packs-api.spec.ts:50 and e2e/packs-classics.spec.ts:30-32, and #50's new e2e/packs-pop-culture.spec.ts skips on every run unless PACKS_PASSWORD is set in the shell (main now sets it only in the test server env, via the shared constant in e2e/packs-password.ts).
+- Needed on #50: rebase onto main, use the shared password constant and drop the skip guard, take the pack-id list ["classics","pop-culture"], keep #50's Classics test title.
+- Your pack-content review (M4.4) is still needed either way; it is not auto-merged.
 
 ### Answer
