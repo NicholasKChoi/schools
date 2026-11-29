@@ -111,9 +111,9 @@ for host-written prompts (PROJECT.md Decisions 2026-11-21: the host sets prompts
 
 | id | criterion | kind | covered by | status |
 |----|-----------|------|------------|--------|
-| M4.1 | The create form offers the ready-made packs (name, one-line theme, prompt count). Picking one fills the prompt cards with the pack's prompts and their accepted answers (with aliases), at most `MAX_PROMPTS`, each card collapsed like a drafted card. The host can edit, remove, redraft, or add cards before creating the room. Picking a pack when any card holds text asks before replacing it. | code | | open |
+| M4.1 | The create form offers the ready-made packs (name, one-line theme, prompt count). Picking one replaces the prompt cards with the pack's 7 prompts and their accepted answers (with aliases), each card collapsed like a drafted card. The host can edit, remove, redraft, or add their own cards before creating the room. One pack fills the form at a time; packs are not mixed per card. Picking a pack when any card holds text asks before replacing it. | code | | open |
 | M4.2 | Packs ship with the app as checked-in data and need no network or AI call to load. Every pack prompt and accepted-answer list obeys the same limits and alias format as a host-entered one (`PROMPT_MAX_LEN`, `ANSWER_MAX_LEN`, `MAX_ACCEPTED_PER_PROMPT`, `parseAnswerLines`); a unit test fails on any pack that does not. | code | | open |
-| M4.3 | The app ships at least 4 packs of at least 7 prompts each, every prompt with an accepted-answer list. | code | | open |
+| M4.3 | The app ships at least 2 packs of exactly 7 prompts each (`MAX_PROMPTS`, played in order), every prompt with an accepted-answer list drafted by Claude offline with the M3 drafting rules and checked in as data. | code | | open |
 | M4.4 | The owner has read every pack's prompts and accepted-answer lists and approved them before they merge. | ops | | open |
 
 ### Delivery sequence
