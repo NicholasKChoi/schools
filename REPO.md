@@ -6,11 +6,14 @@ host: github.com
 repo: NicholasKChoi/schools
 baseBranch: main
 stateBranch: code-factory-state
-stateVersion: 11
+stateVersion: 12
 pushState: true
 worktreeRoot: worktrees
 upgrade:
   auto: true
+passDriver: session               # session (default): every drive-loop pass is a `drive once` session;
+                                  #   script: a drive loop without --lean runs scripts/run-pass.py for
+                                  #   `run` passes, and a session when the driver hands off
 
 commands:
   shellSetup: "test -w $HOME/.npm/_cacache || export npm_config_cache=${TMPDIR:-/tmp}/npm-cache; test -w $HOME/.cache/ms-playwright || export PLAYWRIGHT_BROWSERS_PATH=${TMPDIR:-/tmp}/ms-playwright"   # sandboxed sessions mount both caches read-only
