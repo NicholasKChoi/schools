@@ -157,6 +157,7 @@ describe("PlayerList remove", () => {
     close();
 
     expect(remove("Bob")).not.toBeNull();
+    expect(document.activeElement).toBe(remove("Bob"));
     expect(named("Cancel")).toBeNull();
     expect(removeMock).not.toHaveBeenCalled();
   });
@@ -168,6 +169,7 @@ describe("PlayerList remove", () => {
     fireEvent.keyDown(named("Confirm remove Cy")!, { key: "Escape" });
 
     expect(remove("Cy")).not.toBeNull();
+    expect(document.activeElement).toBe(remove("Cy"));
     expect(named("Confirm remove Ann")).not.toBeNull();
   });
 
