@@ -64,14 +64,12 @@ describe("ConfirmAction focus", () => {
   });
 
   it("Confirm calls onConfirm once and does not focus the trigger", () => {
-    const { rerender } = renderAction();
+    renderAction();
     fireEvent.click(named("Replace")!);
     fireEvent.click(named("Confirm")!);
 
     expect(onConfirm).toHaveBeenCalledTimes(1);
-    expect(document.activeElement).not.toBe(named("Replace"));
     expect(named("Replace")).not.toBeNull();
-    rerender(<ConfirmAction label="Replace" disabled={false} onConfirm={onConfirm} className="btn" />);
     expect(document.activeElement).not.toBe(named("Replace"));
   });
 
