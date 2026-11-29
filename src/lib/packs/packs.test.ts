@@ -8,6 +8,7 @@ import { CreateRoomRequestSchema } from "@/lib/game/schemas";
 import type { Prompt } from "@/lib/game/types";
 import { CLASSICS_PACK } from "./classics";
 import { PROMPT_PACKS, getPack } from "./index";
+import { POP_CULTURE_PACK } from "./pop-culture";
 import { PACK_ID_PATTERN, PACK_MAX_ENTRIES, type PromptPack } from "./types";
 
 const NAME_MAX_LEN = 30;
@@ -170,7 +171,7 @@ describe("checkPackList", () => {
 
 describe("shipped packs", () => {
   it("each pass every rule, with unique ids", () => {
-    expect(PROMPT_PACKS.length).toBeGreaterThanOrEqual(1);
+    expect(PROMPT_PACKS.length).toBeGreaterThanOrEqual(2);
     for (const pack of PROMPT_PACKS) expect(checkPack(pack), pack.id).toEqual([]);
     expect(checkPackList(PROMPT_PACKS)).toEqual([]);
   });
@@ -198,6 +199,32 @@ describe("Classics", () => {
 
   it.each(SET_SIZES)("%s lists %i entries", (text, size) => {
     const prompt = CLASSICS_PACK.prompts.find((p) => p.text === text);
+    expect(prompt?.answers).toHaveLength(size);
+  });
+});
+
+describe("Pop culture", () => {
+  const SET_SIZES: [string, number][] = [
+    ["Name one of the Beatles", 4],
+    ["Name a Spice Girl", 5],
+    ["Name one of the six main characters on Friends", 6],
+    ["Name one of the five Simpsons at home", 5],
+    ["Name a Harry Potter book", 7],
+    ["Name an actor who has played James Bond in the Eon films", 6],
+    ["Name a Star Wars saga film", 9],
+  ];
+
+  it("is in PROMPT_PACKS after Classics and found by id", () => {
+    expect(PROMPT_PACKS.map((p) => p.id)).toEqual(["classics", "pop-culture"]);
+    expect(getPack("pop-culture")).toBe(POP_CULTURE_PACK);
+  });
+
+  it("has one prompt per row below, in order", () => {
+    expect(POP_CULTURE_PACK.prompts.map((p) => p.text)).toEqual(SET_SIZES.map(([text]) => text));
+  });
+
+  it.each(SET_SIZES)("%s lists %i entries", (text, size) => {
+    const prompt = POP_CULTURE_PACK.prompts.find((p) => p.text === text);
     expect(prompt?.answers).toHaveLength(size);
   });
 });

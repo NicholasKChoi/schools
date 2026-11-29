@@ -47,7 +47,7 @@ test.describe("POST /api/packs", () => {
       expect(res.status()).toBe(200);
       expect(res.headers()["cache-control"]).toBe("no-store");
       const body = (await res.json()) as { packs: { id: string }[] };
-      expect(body.packs.map((p) => p.id)).toEqual(["classics"]);
+      expect(body.packs.map((p) => p.id)).toEqual(["classics", "pop-culture"]);
     }
   });
 });
