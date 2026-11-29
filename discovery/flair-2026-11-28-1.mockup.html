@@ -1,0 +1,924 @@
+<title>Schools Flair Review</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Cabin+Sketch:wght@400;700&family=Caveat:wght@600;700&display=swap">
+<style>
+/* Layout: a review sheet chalked on a board. Each ranked idea = heading row, then Today | Proposed phone frames side by side, then a short "watch for" note. The page itself wears the proposed chalkboard identity (item 8): green board in light mode, slate board in dark mode, chalk on both. */
+:root {
+  --bg: #1f3a32;        /* page: green board */
+  --paper: #25443b;     /* proposed screen + cards */
+  --paper-2: #2c4f45;
+  --ink: #f1efe6;       /* chalk white */
+  --ink-soft: #b7c7bd;
+  --rule: #4f6f64;
+  --teal: #8fe3d6;      /* teal chalk */
+  --teal-soft: #2f5c53;
+  --water: #6cc8c0;
+  --water-2: #34605a;
+  --red: #ff9d92;       /* red chalk */
+  --red-soft: #5a3732;
+  --wood: #8a6a45;
+  --f1: #8fe3d6; --f2: #ffb37a; --f3: #cdb8ff; --f4: #a2c6ff; --f5: #ffe08a;
+  --eye: #25443b;
+  --dust: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .03 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  /* today's scaffold look */
+  --t-bg: #ffffff; --t-fg: #171717; --t-border: #e4e4e7; --t-muted: #71717a; --t-btn: #18181b; --t-btn-fg: #fafafa;
+  --display: "Cabin Sketch", "Chalkboard SE", "Comic Sans MS", system-ui, sans-serif;
+  --body: "Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif;
+  --pencil: "Caveat", "Chalkboard SE", "Comic Sans MS", cursive;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #161d1f; --paper: #1d2729; --paper-2: #253134; --rule: #435255; --teal-soft: #25403d; --water-2: #2a4744; --red-soft: #4a2c29; --eye: #1d2729; --wood: #6b5236;
+    --t-bg: #0a0a0a; --t-fg: #ededed; --t-border: #27272a; --t-muted: #a1a1aa; --t-btn: #f4f4f5; --t-btn-fg: #18181b;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #161d1f; --paper: #1d2729; --paper-2: #253134; --rule: #435255; --teal-soft: #25403d; --water-2: #2a4744; --red-soft: #4a2c29; --eye: #1d2729; --wood: #6b5236;
+  --t-bg: #0a0a0a; --t-fg: #ededed; --t-border: #27272a; --t-muted: #a1a1aa; --t-btn: #f4f4f5; --t-btn-fg: #18181b;
+  color-scheme: dark;
+}
+.stamp { text-shadow: 0 0 1px currentColor; }
+h2, .prop h4, .prop h5, .cd-num, .idp .disp { font-family: var(--body) !important; font-weight: 700 !important; }
+
+* { box-sizing: border-box; }
+body {
+  background: var(--dust), var(--bg);
+  background-color: var(--bg); color: var(--ink); font-family: var(--body); font-size: 16px; line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 32px 64px; overflow-wrap: anywhere;
+}
+main { max-width: 1040px; margin: 0 auto; display: flex; flex-direction: column; gap: 56px; }
+h1, h2, h3 { font-family: var(--display); font-weight: 600; text-wrap: balance; margin: 0; line-height: 1.15; }
+h1 { font-size: clamp(2rem, 6vw, 3.1rem); }
+h2 { font-size: 1.6rem; }
+h3 { font-size: 1.15rem; }
+p { margin: 0; }
+a { color: var(--teal); }
+button { font: inherit; }
+:focus-visible { outline: 3px solid var(--teal); outline-offset: 2px; border-radius: 6px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.eyebrow { font-size: .78rem; text-transform: uppercase; letter-spacing: .09em; color: var(--ink-soft); font-weight: 700; }
+.soft { color: var(--ink-soft); }
+
+/* header */
+header { display: flex; flex-direction: column; gap: 14px; }
+.lede { max-width: 62ch; font-size: 1.08rem; color: var(--ink-soft); }
+.lede strong { color: var(--ink); }
+.toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 6px; }
+.btn { border: 1.5px solid var(--ink); background: transparent; color: var(--ink); border-radius: 999px; padding: 7px 16px; cursor: pointer; font-weight: 700; font-size: .92rem; }
+.btn:hover { background: var(--paper-2); }
+.btn[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+.btn.solid { background: var(--teal); border-color: var(--teal); color: var(--bg); }
+.hint { font-size: .9rem; color: var(--ink-soft); }
+.header-fish { display: flex; gap: 6px; align-items: end; }
+
+/* fish */
+.fish { width: 28px; height: 14px; display: inline-block; overflow: visible; flex: none; }
+.fish.lg { width: 40px; height: 20px; }
+.fish.flip { transform: scaleX(-1); }
+.bob { animation: bob 2.4s ease-in-out infinite alternate; }
+@keyframes bob { from { transform: translateY(0); } to { transform: translateY(-3px); } }
+.flip.bob { animation-name: bobflip; }
+@keyframes bobflip { from { transform: scaleX(-1) translateY(0); } to { transform: scaleX(-1) translateY(-3px); } }
+
+/* tone */
+.tone { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px; }
+.rules { display: flex; flex-direction: column; gap: 12px; padding: 0; margin: 0; list-style: none; }
+.rules li { display: grid; grid-template-columns: 30px 1fr; gap: 10px; align-items: start; }
+.rules .n { font-family: var(--pencil); font-size: 1.6rem; color: var(--red); line-height: 1; }
+.dodont { width: 100%; border-collapse: collapse; font-size: .95rem; }
+.dodont th { text-align: left; font-size: .78rem; text-transform: uppercase; letter-spacing: .08em; color: var(--ink-soft); padding: 0 8px 8px; }
+.dodont td { padding: 10px 8px; border-top: 1px solid var(--rule); vertical-align: top; }
+.dodont td:last-child { color: var(--ink-soft); text-decoration: line-through; text-decoration-color: var(--red); text-decoration-thickness: 2px; }
+.wordbank { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.wordbank span { background: var(--teal-soft); color: var(--ink); border-radius: 999px; padding: 2px 10px; font-size: .88rem; }
+
+/* idea sections */
+.idea { display: flex; flex-direction: column; gap: 18px; padding-top: 28px; border-top: 2px dashed var(--rule); }
+.idea-head { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; align-items: baseline; }
+.rank { font-family: var(--pencil); font-weight: 700; color: var(--red); font-size: 2.6rem; line-height: .9; grid-row: span 2; }
+.idea-head p { max-width: 66ch; color: var(--ink-soft); }
+.chips { display: inline-flex; flex-wrap: wrap; gap: 6px; vertical-align: middle; margin-left: 6px; }
+.chip { font-family: var(--body); font-size: .74rem; font-weight: 700; letter-spacing: .04em; border: 1.5px solid var(--rule); border-radius: 999px; padding: 1px 9px; color: var(--ink-soft); white-space: nowrap; }
+.chip.effort { border-color: var(--teal); color: var(--teal); }
+.frames { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px 28px; align-items: start; }
+.frame-wrap { display: flex; flex-direction: column; gap: 8px; min-width: 0; align-items: center; }
+.frame-label { font-size: .78rem; font-weight: 700; text-transform: uppercase; letter-spacing: .09em; color: var(--ink-soft); align-self: center; }
+.frame-label.new { color: var(--teal); }
+.phone { width: 100%; max-width: 320px; border: 2px solid var(--rule); border-radius: 30px; padding: 10px; background: var(--paper-2); }
+.screen { border-radius: 22px; padding: 22px 18px; min-height: 380px; display: flex; flex-direction: column; gap: 12px; overflow: hidden; position: relative; }
+.watch { font-size: .92rem; color: var(--ink-soft); display: flex; flex-wrap: wrap; gap: 4px 18px; padding: 0; margin: 0; list-style: none; }
+.watch li::before { content: "▸ "; color: var(--teal); }
+
+/* TODAY screens: Tailwind scaffold look */
+.today { background: var(--t-bg); color: var(--t-fg); font-family: Arial, Helvetica, sans-serif; font-size: 14px; border: 1px solid var(--t-border); }
+.today .muted { color: var(--t-muted); }
+.today h4 { margin: 0; font-size: 18px; font-weight: 700; }
+.today ul { margin: 0; padding-left: 18px; }
+.today .tgrp { border-top: 1px solid var(--t-border); padding-top: 8px; display: flex; flex-direction: column; gap: 2px; }
+.today .tbtn { background: var(--t-btn); color: var(--t-btn-fg); border-radius: 6px; padding: 8px 12px; text-align: center; font-weight: 700; }
+.today .big { font-size: 30px; font-variant-numeric: tabular-nums; }
+.today .row { display: flex; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--t-border); padding: 4px 0; }
+
+/* PROPOSED screens */
+.prop { color: var(--ink); font-family: var(--body); font-size: 14px; border: 2px solid var(--wood);
+  background: var(--dust), var(--paper);
+  background-color: var(--paper); }
+.prop .kicker { font-size: 12px; color: var(--ink-soft); }
+.prop h4 { font-family: var(--display); font-weight: 700; font-size: 21px; margin: 0; line-height: 1.2; }
+.prop h5 { font-family: var(--display); font-weight: 700; font-size: 17px; margin: 0; }
+.pbtn { border: 2px solid var(--teal); color: var(--teal); border-radius: 12px 9px 13px 8px; padding: 8px 12px; text-align: center; font-weight: 700; }
+
+/* reveal */
+.grp { position: relative; background: transparent; border: 1.5px solid color-mix(in srgb, var(--ink) 35%, transparent); border-radius: 14px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; animation: swimin .25s ease-out both; }
+.grp-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 30px; }
+.school { display: flex; flex-wrap: wrap; max-width: 100%; }
+.school .fish + .fish { margin-left: -9px; }
+.names { color: var(--ink-soft); }
+.caption { font-family: var(--pencil); font-size: 19px; color: var(--teal); line-height: 1; }
+.stamp { display: inline-flex; align-items: baseline; gap: 4px; font-family: var(--pencil); font-weight: 700; font-size: 20px; letter-spacing: .04em; color: var(--red);
+  border: 2.5px solid var(--red); border-radius: 10px 6px 12px 7px; padding: 0 8px; transform: rotate(-8deg); animation: stamp .22s cubic-bezier(.2,1.6,.4,1) both; animation-delay: inherit; flex: none; }
+.stamp small { font-size: 15px; }
+@keyframes stamp { from { transform: rotate(-8deg) scale(1.6); opacity: 0; } to { transform: rotate(-8deg) scale(1); opacity: 1; } }
+@keyframes swimin { from { transform: translateX(26px); opacity: 0; } }
+.floating { transform: rotate(180deg); }
+.dq { position: relative; }
+.dq::after { content: ""; position: absolute; left: -3px; right: -3px; top: 50%; height: 2.5px; background: var(--red); transform: rotate(-14deg); border-radius: 2px; }
+
+/* report card */
+.card-rows { display: flex; flex-direction: column; }
+.rc-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; padding: 6px 0; border-bottom: 1px solid var(--rule); align-items: center; }
+.rc-row .nm { font-weight: 700; min-width: 0; }
+.rc-row .ct { font-variant-numeric: tabular-nums; color: var(--ink-soft); white-space: nowrap; }
+.tally { grid-column: 1 / -1; display: flex; gap: 2px; flex-wrap: wrap; align-items: center; min-height: 12px; }
+.tally .fish { width: 18px; height: 9px; }
+.tally .five { display: inline-flex; gap: 1px; position: relative; padding-right: 2px; }
+.tally .five.full::after { content: ""; position: absolute; left: -2px; right: -2px; top: 50%; height: 2px; background: var(--red); transform: rotate(-12deg); }
+[data-tally="text"] .tally { display: none; }
+.you { font-size: 11px; font-weight: 700; color: var(--teal); border: 1.5px solid var(--teal); border-radius: 999px; padding: 0 6px; margin-left: 4px; }
+.superl { font-family: var(--pencil); color: var(--red); font-size: 17px; margin-left: 6px; }
+.superl[hidden] { display: none; }
+.doodle { position: absolute; right: -10px; top: 70px; opacity: .55; }
+.water-note { font-family: var(--pencil); font-size: 20px; color: var(--teal); }
+
+/* lobby tank */
+.tank { position: relative; height: 96px; border-radius: 14px; overflow: hidden; max-width: 100%;
+  background: linear-gradient(to bottom, var(--water-2), color-mix(in srgb, var(--water) 35%, var(--paper))); border: 1.5px solid var(--rule); flex: none; }
+.tank .swim { position: absolute; animation: drift .6s ease-out both; }
+@keyframes drift { from { transform: translateX(-90px); opacity: 0; } }
+.tank .sand { position: absolute; left: 0; right: 0; bottom: 0; height: 10px; background: color-mix(in srgb, var(--f5) 30%, var(--paper)); }
+.plist { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 6px; }
+.plist li { border: 1.5px solid color-mix(in srgb, var(--ink) 35%, transparent); border-radius: 999px; padding: 1px 10px; background: transparent; animation: swimin .3s ease-out both; }
+.rot { font-family: var(--pencil); font-size: 19px; color: var(--teal); min-height: 24px; }
+
+/* copy table */
+.copytable { width: 100%; border-collapse: collapse; font-size: .95rem; }
+.copytable-wrap { overflow-x: auto; }
+.copytable th { text-align: left; font-size: .76rem; text-transform: uppercase; letter-spacing: .08em; color: var(--ink-soft); padding: 0 10px 8px; }
+.copytable td { padding: 10px; border-top: 1px solid var(--rule); vertical-align: top; }
+.copytable td:first-child { font-family: Arial, Helvetica, sans-serif; color: var(--ink-soft); width: 34%; }
+.copytable td:nth-child(2) { font-weight: 700; }
+.copytable td:last-child { font-size: .85rem; color: var(--ink-soft); width: 26%; }
+.loader { display: inline-flex; gap: 4px; vertical-align: middle; margin-right: 6px; }
+.loader i { width: 8px; height: 8px; border-radius: 50%; border: 2px solid var(--teal); animation: rise 1.2s ease-in-out infinite; }
+.loader i:nth-child(2) { animation-delay: .2s; } .loader i:nth-child(3) { animation-delay: .4s; }
+@keyframes rise { 0%, 100% { transform: translateY(0); opacity: .5; } 40% { transform: translateY(-6px); opacity: 1; } }
+
+/* round */
+.slip { border: 1.5px dashed var(--teal); border-radius: 12px; padding: 8px 10px; background: var(--teal-soft); }
+.prog { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 3px; }
+.prog li { display: flex; justify-content: space-between; gap: 8px; }
+.state { font-size: 12px; font-weight: 700; border-radius: 999px; padding: 0 8px; white-space: nowrap; }
+.state.in { background: var(--teal-soft); color: var(--teal); }
+.state.th { border: 1.5px solid var(--rule); color: var(--ink-soft); }
+.lockrow { display: flex; gap: 2px; }
+.lockrow .fish { width: 20px; height: 10px; }
+
+/* countdown */
+.cd-num { font-family: var(--display); font-size: 34px; font-variant-numeric: tabular-nums; line-height: 1; }
+.cd-num.urgent { color: var(--red); animation: pulse 1s ease-in-out infinite; }
+@keyframes pulse { 0%, 100% { transform: scale(1); } 15% { transform: scale(1.12); } }
+.bar { position: relative; height: 14px; border-radius: 999px; background: var(--paper-2); border: 1.5px solid var(--rule); overflow: hidden; }
+.bar .fill { position: absolute; inset: 0; background: var(--water); transform-origin: left; transition: transform .1s linear, background-color .3s; }
+.bar.urgent .fill { background: var(--red); }
+.bar .bub { position: absolute; bottom: 1px; width: 5px; height: 5px; border-radius: 50%; border: 1.5px solid var(--paper); animation: bub 3s linear infinite; }
+@keyframes bub { from { transform: translateY(0); opacity: 1; } to { transform: translateY(-14px); opacity: 0; } }
+.timesup { font-family: var(--display); font-size: 18px; color: var(--red); min-height: 24px; }
+
+/* buzz */
+.buzz { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 20px; align-items: center; }
+.minip { width: 84px; height: 150px; border: 2.5px solid var(--ink); border-radius: 16px; display: grid; place-items: center; margin: 0 auto; background: var(--paper); }
+.minip.go { animation: wob .14s linear 0s 1, wob .14s linear .2s 1; }
+@keyframes wob { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-4px) rotate(-2deg); } 75% { transform: translateX(4px) rotate(2deg); } }
+.pattern { display: flex; align-items: end; gap: 0; height: 40px; }
+.pattern span { display: block; height: 100%; }
+.pattern .on { background: var(--teal); border-radius: 4px; }
+.pattern .off { border-bottom: 2px dashed var(--rule); height: 2px; }
+.scale { display: flex; gap: 0; font-size: .78rem; color: var(--ink-soft); }
+
+/* identity swatches: fixed per-theme panels on purpose */
+.idgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px; }
+.idp { border-radius: 18px; padding: 18px; display: flex; flex-direction: column; gap: 12px; border: 1.5px solid var(--rule); background: var(--sw-p); color: var(--sw-i); }
+.idp { background: var(--dust), var(--sw-p); background-color: var(--sw-p); border: 2px solid var(--wood); }
+.idp.l { --sw-p: #25443b; --sw-i: #f1efe6; --sw-t: #8fe3d6; --sw-r: #ff9d92; --sw-w: #34605a; --sw-s: #b7c7bd; }
+.idp.d { --sw-p: #1d2729; --sw-i: #f1efe6; --sw-t: #8fe3d6; --sw-r: #ff9d92; --sw-w: #2a4744; --sw-s: #b7c7bd; }
+
+.swatches { display: flex; flex-wrap: wrap; gap: 10px; }
+.sw { display: flex; flex-direction: column; gap: 4px; font-size: .75rem; color: var(--sw-s); }
+.sw b { width: 46px; height: 46px; border-radius: 12px; border: 1.5px solid color-mix(in srgb, var(--sw-i) 20%, transparent); display: block; }
+.idp .disp { font-family: var(--display); font-size: 1.5rem; }
+.idp .pen { font-family: var(--pencil); font-size: 1.5rem; color: var(--sw-r); }
+
+/* filing */
+.filing { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; }
+.fcard { background: var(--paper); border: 1.5px solid var(--rule); border-radius: 18px; padding: 20px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.fcard ol, .fcard ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
+.tag { font-size: .74rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--teal); }
+
+/* decisions */
+.decisions { background: var(--paper); border: 2px solid var(--ink); border-radius: 22px; padding: clamp(18px, 4vw, 32px); display: flex; flex-direction: column; gap: 22px; }
+fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+legend { font-weight: 700; padding: 0; margin-bottom: 6px; font-size: 1.02rem; }
+legend .l { font-family: var(--pencil); color: var(--red); font-size: 1.4rem; margin-right: 6px; }
+.opts { display: flex; flex-wrap: wrap; gap: 8px; }
+.opt { position: relative; }
+.opt input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.opt span { display: inline-block; border: 1.5px solid var(--rule); border-radius: 12px; padding: 7px 12px; font-size: .93rem; background: var(--bg); cursor: pointer; }
+.opt input:checked + span { border-color: var(--teal); background: var(--teal-soft); font-weight: 700; }
+.opt input:focus-visible + span { outline: 3px solid var(--teal); outline-offset: 2px; }
+.live { font-size: .82rem; color: var(--teal); font-weight: 700; }
+textarea { width: 100%; min-height: 80px; border: 1.5px solid var(--rule); border-radius: 12px; padding: 10px; font: inherit; background: var(--bg); color: var(--ink); }
+.copyrow { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+#copyStatus { font-size: .92rem; color: var(--teal); font-weight: 700; }
+#copyFallback { font-family: ui-monospace, monospace; font-size: .85rem; min-height: 160px; }
+
+/* still mode: reduced-motion preview (also on when the OS asks for reduced motion) */
+.still *, .still *::before, .still *::after { animation: none !important; transition: none !important; }
+.still .bar .bub { display: none; }
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="fish" viewBox="0 0 28 14">
+    <path d="M1 7 C 4 1.2, 14 0.4, 19.5 7 C 14 13.6, 4 12.8, 1 7 Z" fill="currentColor"/>
+    <path d="M18.5 7 L 27 1.5 L 25 7 L 27 12.5 Z" fill="currentColor"/>
+    <circle cx="6" cy="5.6" r="1.4" style="fill: var(--eye)"/>
+  </symbol>
+  <symbol id="fish-o" viewBox="0 0 28 14">
+    <path d="M1.5 7 C 4 1.8, 14 1, 19 7 C 14 13, 4 12.2, 1.5 7 Z" fill="none" stroke="currentColor" stroke-width="1.6"/>
+    <path d="M19 7 L 26.5 2 L 24.6 7 L 26.5 12 Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+    <path d="M4.6 4.4 l2.4 2.4 M7 4.4 l-2.4 2.4" stroke="currentColor" stroke-width="1.3"/>
+  </symbol>
+</svg>
+
+<main id="top">
+  <header>
+    <div class="header-fish" aria-hidden="true" id="headerFish"></div>
+    <p class="eyebrow">Discovery · flair pass, revision 2 · 28 Nov 2026</p>
+    <h1>Get schooled, both ways</h1>
+    <p class="lede">Eight ranked ideas that make the name do two jobs: <strong>a school of fish</strong> (players who name the same thing literally swim together) and <strong>a classroom</strong> (you got schooled). Each idea shows today's screen beside the proposal. <strong>Your calls are at the bottom</strong>, and some of them change the mockups as you pick.</p>
+    <div class="toolbar">
+      <button class="btn" id="stillBtn" aria-pressed="false" type="button">Show still versions</button>
+      <button class="btn" id="replayBtn" type="button">Replay animations</button>
+      <a class="btn solid" href="#calls" style="text-decoration:none">Jump to your calls</a>
+    </div>
+    <p class="hint">"Still versions" is what players with reduced motion turned on will see. Every animation has one.</p>
+  </header>
+
+  <section aria-labelledby="tone-h" style="display:flex;flex-direction:column;gap:20px">
+    <div>
+      <p class="eyebrow">Tone guide</p>
+      <h2 id="tone-h">A dry teacher standing next to an aquarium</h2>
+    </div>
+    <div class="tone">
+      <div>
+        <ol class="rules">
+          <li><span class="n">1</span><span><strong>Instruction first, pun second.</strong> Labels, buttons and error fixes stay in plain words.</span></li>
+          <li><span class="n">2</span><span><strong>At most one pun per screen.</strong> None on the timed round screen or on buttons that delete or end things.</span></li>
+          <li><span class="n">3</span><span><strong>Prefer the picture over the pun.</strong> A lone fish next to "Swam alone." beats wordplay.</span></li>
+          <li><span class="n">4</span><span><strong>Tease the situation, never the person.</strong> Roast the matching answer, not a player.</span></li>
+          <li><span class="n">5</span><span><strong>Drinking is a fact, not a goal.</strong> Never urge more, never celebrate the top drinker.</span></li>
+        </ol>
+        <div class="wordbank" aria-label="Words that work both ways">
+          <span>got schooled</span><span>Class is in session</span><span>Swam alone</span><span>Pencils down</span><span>Report card</span><span>Hall pass</span><span>Start a new term</span>
+        </div>
+      </div>
+      <div class="copytable-wrap">
+        <table class="dodont">
+          <thead><tr><th>Do</th><th>Don't</th></tr></thead>
+          <tbody>
+            <tr><td>Wrong password. The host knows it.</td><td>That password is just not reef-ally right!</td></tr>
+            <tr><td>Swam alone. Safe.</td><td>Loner alert!</td></tr>
+            <tr><td>Class is in session.</td><td>Class is in session, so fin-ish your drinks, you glub-lovely lot</td></tr>
+            <tr><td>Waiting on 2 more.</td><td>Dana is holding everyone up!</td></tr>
+            <tr><td>Water is also a beverage.</td><td>Who can drink the most?</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- 1 REVEAL -->
+  <section class="idea" aria-labelledby="i1">
+    <div class="idea-head">
+      <span class="rank" aria-hidden="true">1</span>
+      <h2 id="i1">The reveal: matching answers form a school <span class="chips"><span class="chip effort">Effort M</span><span class="chip">F1 · F2</span></span></h2>
+      <p>One fish per player. Players who matched clump into a school with a red-chalk grade. A unique answer swims alone, facing the other way. No answer floats belly-up. This is the game's one big moment, and the picture makes the joke so the words can stay plain.</p>
+    </div>
+    <div class="frames">
+      <div class="frame-wrap">
+        <span class="frame-label">Today</span>
+        <div class="phone"><div class="screen today">
+          <span class="muted">Prompt 2 of 7</span>
+          <h4>Name a US state</h4>
+          <div class="tgrp"><b>Texas</b><i class="muted">texas, TX</i><strong>Schooled!</strong><ul><li>Ana</li><li>Ben</li><li>Cy</li></ul></div>
+          <div class="tgrp"><b>California</b><i class="muted">california</i><strong>Schooled!</strong><ul><li>Dana</li><li>Eli</li></ul></div>
+          <div class="tgrp"><b>Ohio</b><ul><li>Fran</li></ul></div>
+          <div class="tgrp"><b>No answer</b><strong>Schooled!</strong><ul><li>Gus</li></ul></div>
+        </div></div>
+      </div>
+      <div class="frame-wrap">
+        <span class="frame-label new">Proposed</span>
+        <div class="phone"><div class="screen prop" id="revealScreen"></div></div>
+      </div>
+    </div>
+    <ul class="watch">
+      <li>Draw at most 8 fish per school, then "×12": the names carry the data</li>
+      <li>Fish are hidden from screen readers; "Schooled!" stays as hidden text</li>
+      <li>The host's review controls never wait for the animation</li>
+    </ul>
+  </section>
+
+  <!-- 2 REPORT CARD -->
+  <section class="idea" aria-labelledby="i2">
+    <div class="idea-head">
+      <span class="rank" aria-hidden="true">2</span>
+      <h2 id="i2">The end screen becomes a report card <span class="chips"><span class="chip effort">Effort M</span><span class="chip">G1 · G2 optional</span></span></h2>
+      <p>The end-of-night screenshot. Drinks are tallied in fish, crossed through in fives like chalk marks. One plain water line, and "Start a new term" to play again.</p>
+    </div>
+    <div class="frames">
+      <div class="frame-wrap">
+        <span class="frame-label">Today</span>
+        <div class="phone"><div class="screen today">
+          <h4>Game over</h4>
+          <div>
+            <div class="row"><span>Gus</span><span>6 drinks</span></div>
+            <div class="row"><span>Ana</span><span>3 drinks</span></div>
+            <div class="row"><span>Ben</span><span>3 drinks</span></div>
+            <div class="row"><span>Cy</span><span>2 drinks</span></div>
+            <div class="row"><span>Dana (you)</span><span>2 drinks</span></div>
+            <div class="row"><span>Eli</span><span>1 drink</span></div>
+            <div class="row"><span>Fran</span><span>0 drinks</span></div>
+          </div>
+          <span style="text-decoration:underline">Create a new room</span>
+        </div></div>
+      </div>
+      <div class="frame-wrap">
+        <span class="frame-label new">Proposed</span>
+        <div class="phone"><div class="screen prop" id="cardScreen"></div></div>
+      </div>
+    </div>
+    <ul class="watch">
+      <li>Tally capped at 10 fish, then "+N"</li>
+      <li>"Most schooled" / "Teacher's pet" only if you approve (call d)</li>
+      <li>Long names still wrap at 375 px</li>
+    </ul>
+  </section>
+
+  <!-- 3 LOBBY -->
+  <section class="idea" aria-labelledby="i3">
+    <div class="idea-head">
+      <span class="rank" aria-hidden="true">3</span>
+      <h2 id="i3">The lobby is a fish tank <span class="chips"><span class="chip effort">Effort M</span><span class="chip">C1 · C2</span></span></h2>
+      <p>Each guest who joins swims in. "Class is in session." is the screen's one pun, and the real status sits under it in plain words. A slow rotating line fills the wait. The demo loops; in the game, only new arrivals animate.</p>
+    </div>
+    <div class="frames">
+      <div class="frame-wrap">
+        <span class="frame-label">Today</span>
+        <div class="phone"><div class="screen today">
+          <h4>Schools</h4>
+          <p>Waiting for the host to start</p>
+          <p class="muted">7 players</p>
+          <ul><li>Ana</li><li>Ben</li><li>Cy</li><li>Dana</li><li>Eli</li><li>Fran</li><li>Gus</li></ul>
+        </div></div>
+      </div>
+      <div class="frame-wrap">
+        <span class="frame-label new">Proposed</span>
+        <div class="phone"><div class="screen prop">
+          <h4>Class is in session.</h4>
+          <p>Waiting for the host to start.</p>
+          <div class="tank" id="tank" aria-hidden="true"><div class="sand"></div></div>
+          <p class="rot" id="rot" aria-hidden="true">Still filling up.</p>
+          <p class="kicker" id="pcount">0 players</p>
+          <ul class="plist" id="plist"></ul>
+        </div></div>
+      </div>
+    </div>
+    <ul class="watch">
+      <li>Tank is a fixed 96 px strip, at most 20 fish drawn</li>
+      <li>Rotation every 8 s on its own timer, not the 2 s refresh (4 s in this demo)</li>
+      <li>Host sees "A school of one is just a fish." under too few players</li>
+    </ul>
+  </section>
+
+  <!-- 4 COPY -->
+  <section class="idea" aria-labelledby="i4">
+    <div class="idea-head">
+      <span class="rank" aria-hidden="true">4</span>
+      <h2 id="i4">Deadpan loading, error and join copy <span class="chips"><span class="chip effort">Effort S/M</span><span class="chip">H1 · B1 · A2</span></span></h2>
+      <p>The cheapest win, and players see it on every reconnect. Error codes stay the same, so only the words change. Every message still says what to do.</p>
+    </div>
+    <div class="copytable-wrap">
+      <table class="copytable">
+        <thead><tr><th>Today</th><th>Proposed</th><th>Note</th></tr></thead>
+        <tbody>
+          <tr><td>Loading room…</td><td><span class="loader" aria-hidden="true"><i></i><i></i><i></i></span>Finding the tank…</td><td>Bubbles rise in turn; still dots under reduced motion</td></tr>
+          <tr><td>Reconnecting…</td><td>Lost you for a second. Looking.</td><td></td></tr>
+          <tr><td>Room not found</td><td>No such room. Check the link, or the person who sent it.</td><td></td></tr>
+          <tr><td>That password is not right.</td><td>Wrong password. The host knows it.</td><td>Server message; API tests change too</td></tr>
+          <tr><td>(name already taken)</td><td>Someone here already has that name. Pick another.</td><td></td></tr>
+          <tr><td>Join / Joining…</td><td>Dive in / Diving in…</td><td>Screen readers still hear "Join"</td></tr>
+          <tr><td>Creating room…</td><td>Filling the tank…</td><td>Idle label stays "Create room"</td></tr>
+          <tr><td>The host removed you from this room.</td><td>The host removed you from this room. Hall pass revoked.</td><td></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- 5 ROUND -->
+  <section class="idea" aria-labelledby="i5">
+    <div class="idea-head">
+      <span class="rank" aria-hidden="true">5</span>
+      <h2 id="i5">Round and submit: clearer, and no puns under pressure <span class="chips"><span class="chip effort">Effort S</span><span class="chip">E1 · E2 · D2</span></span></h2>
+      <p>The most-seen screen during play. A "4 of 6 locked in" count is a real usability gain. Outline fish fill in as answers arrive. No player is named while everyone waits on them.</p>
+    </div>
+    <div class="frames">
+      <div class="frame-wrap">
+        <span class="frame-label">Today</span>
+        <div class="phone"><div class="screen today">
+          <span class="muted">Prompt 2 of 7</span>
+          <h4>Name a US state</h4>
+          <span class="big">18</span>
+          <p>Your answer: Texas</p>
+          <div>
+            <div class="row"><span>Ana</span><span class="muted">answered</span></div>
+            <div class="row"><span>Ben</span><span class="muted">answered</span></div>
+            <div class="row"><span>Cy</span><span class="muted">waiting</span></div>
+            <div class="row"><span>Dana</span><span class="muted">answered</span></div>
+            <div class="row"><span>Eli</span><span class="muted">answered</span></div>
+            <div class="row"><span>Fran</span><span class="muted">waiting</span></div>
+          </div>
+        </div></div>
+      </div>
+      <div class="frame-wrap">
+        <span class="frame-label new">Proposed</span>
+        <div class="phone"><div class="screen prop">
+          <span class="kicker">Prompt 2 of 7 · No conferring.</span>
+          <h4>Name a US state</h4>
+          <span class="cd-num">18</span>
+          <div class="slip">Locked in: <strong>Texas</strong>. No take-backs.</div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+            <strong>4 of 6 locked in</strong>
+            <span class="lockrow" aria-hidden="true" id="lockrow"></span>
+          </div>
+          <ul class="prog">
+            <li><span>Ana</span><span class="state in">locked in</span></li>
+            <li><span>Ben</span><span class="state in">locked in</span></li>
+            <li><span>Cy</span><span class="state th">thinking</span></li>
+            <li><span>Dana</span><span class="state in">locked in</span></li>
+            <li><span>Eli</span><span class="state in">locked in</span></li>
+            <li><span>Fran</span><span class="state th">thinking</span></li>
+          </ul>
+          <p class="kicker">With one left: "Just one more. We can wait."</p>
+        </div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6 COUNTDOWN -->
+  <section class="idea" aria-labelledby="i6">
+    <div class="idea-head">
+      <span class="rank" aria-hidden="true">6</span>
+      <h2 id="i6">The countdown is a draining water line <span class="chips"><span class="chip effort">Effort M</span><span class="chip">D1</span></span></h2>
+      <p>You see the time without reading it. The bar drains, and in the last 5 seconds it turns red chalk and the number pulses. The demo is a 10-second round on a loop.</p>
+    </div>
+    <div class="frames">
+      <div class="frame-wrap">
+        <span class="frame-label">Today</span>
+        <div class="phone"><div class="screen today" style="min-height:220px">
+          <span class="muted">Prompt 3 of 7</span>
+          <h4>Name a pizza topping</h4>
+          <span class="big" id="cdToday">10</span>
+          <p id="tuToday" style="min-height:20px"></p>
+        </div></div>
+      </div>
+      <div class="frame-wrap">
+        <span class="frame-label new">Proposed</span>
+        <div class="phone"><div class="screen prop" style="min-height:220px">
+          <span class="kicker">Prompt 3 of 7 · No conferring.</span>
+          <h4>Name a pizza topping</h4>
+          <span class="cd-num" id="cdNum">10</span>
+          <div class="bar" id="cdBar" aria-hidden="true"><div class="fill" id="cdFill"></div><span class="bub" style="left:20%"></span><span class="bub" style="left:46%;animation-delay:1s"></span><span class="bub" style="left:70%;animation-delay:2s"></span></div>
+          <p class="timesup" id="tuProp"></p>
+        </div></div>
+      </div>
+    </div>
+    <ul class="watch">
+      <li>The number keeps counting, so color is never the only signal</li>
+      <li>Under reduced motion the bar drains in one-second steps and nothing pulses</li>
+    </ul>
+  </section>
+
+  <!-- 7 BUZZ -->
+  <section class="idea" aria-labelledby="i7">
+    <div class="idea-head">
+      <span class="rank" aria-hidden="true">7</span>
+      <h2 id="i7">A short buzz when you're schooled <span class="chips"><span class="chip effort">Effort S</span><span class="chip">F4</span></span></h2>
+      <p>One buzz under 150 ms, fired once when the reveal shows you in a school. It works in Android Chrome. iPhone browsers have no vibration API, so nothing happens there. It's skipped under reduced motion. Ships with item 1.</p>
+    </div>
+    <div class="buzz">
+      <div style="display:flex;flex-direction:column;gap:10px;align-items:center">
+        <div class="minip" id="minip" aria-hidden="true"><svg class="fish lg" viewBox="0 0 28 14" style="color:var(--red)"><use href="#fish"/></svg></div>
+        <button class="btn" type="button" id="buzzBtn">Show the buzz</button>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <span class="eyebrow">Pattern: 40 ms on, 60 off, 40 on</span>
+        <div class="pattern" aria-hidden="true"><span class="on" style="width:40%"></span><span class="off" style="width:20%;align-self:end"></span><span class="on" style="width:40%"></span></div>
+        <div class="scale" aria-hidden="true"><span style="width:28.6%">0</span><span style="width:42.8%;text-align:center">70 ms</span><span style="width:28.6%;text-align:right">140 ms</span></div>
+        <p class="soft">Without an off switch it buzzes for every Android player. That's call e below.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 8 IDENTITY -->
+  <section class="idea" aria-labelledby="i8">
+    <div class="idea-head">
+      <span class="rank" aria-hidden="true">8</span>
+      <h2 id="i8">The look: chalk on a board <span class="chips"><span class="chip effort">Effort M</span><span class="chip">J1 · build first</span></span></h2>
+      <p>Shared colors and fonts that items 1, 2, 3 and 6 reuse, so it's built first even though it ranks last. This page is wearing it. Light mode is a green board and dark mode is slate, with chalk-white writing, a barely-there chalk dust and a thin wooden edge. The sketchy chalk font is kept for the big title and the stamp only. Red chalk is reserved for the stamp, the final seconds and errors. Answers keep the system font so long text wraps predictably.</p>
+    </div>
+    <div class="idgrid">
+      <div class="idp l">
+        <span class="eyebrow" style="color:var(--sw-s)">Light mode: green board</span>
+        <div class="swatches">
+          <span class="sw"><b style="background:var(--sw-p)"></b>Board</span>
+          <span class="sw"><b style="background:var(--sw-i)"></b>Chalk</span>
+          <span class="sw"><b style="background:var(--sw-t)"></b>Teal chalk</span>
+          <span class="sw"><b style="background:var(--sw-w)"></b>Water</span>
+          <span class="sw"><b style="background:var(--sw-r)"></b>Red chalk</span>
+        </div>
+        <span class="disp">Class is in session.</span>
+        <span>Waiting for the host to start.</span>
+        <span class="pen">SCHOOLED −1</span>
+      </div>
+      <div class="idp d">
+        <span class="eyebrow" style="color:var(--sw-s)">Dark mode: slate board</span>
+        <div class="swatches">
+          <span class="sw"><b style="background:var(--sw-p)"></b>Slate</span>
+          <span class="sw"><b style="background:var(--sw-i)"></b>Chalk</span>
+          <span class="sw"><b style="background:var(--sw-t)"></b>Teal chalk</span>
+          <span class="sw"><b style="background:var(--sw-w)"></b>Water</span>
+          <span class="sw"><b style="background:var(--sw-r)"></b>Red chalk</span>
+        </div>
+        <span class="disp">Class is in session.</span>
+        <span>Waiting for the host to start.</span>
+        <span class="pen">SCHOOLED −1</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- FILING -->
+  <section aria-labelledby="file-h" style="display:flex;flex-direction:column;gap:20px;padding-top:28px;border-top:2px dashed var(--rule)">
+    <div>
+      <p class="eyebrow">How it would be filed</p>
+      <h2 id="file-h">One chore for the words, one milestone for the look</h2>
+    </div>
+    <div class="filing">
+      <div class="fcard">
+        <span class="tag">Standalone chore</span>
+        <h3>Voice pass</h3>
+        <p class="soft">All the copy changes in one ticket. Many tests check exact strings, so one ticket avoids conflicts. The tone guide is saved in the README so later copy follows it.</p>
+        <ul><li>Items 4 and 5 in full</li><li>The words from items 1, 2, 3 and 6</li><li>Confirm-button labels ("Yes, end it" / "Never mind")</li></ul>
+      </div>
+      <div class="fcard">
+        <span class="tag">Milestone</span>
+        <h3>Schools looks like a school</h3>
+        <ol>
+          <li>Colors, fonts, and the shared fish and bubble drawings (item 8)</li>
+          <li>The reveal and the buzz (items 1 and 7)</li>
+          <li>Lobby tank, water-line countdown, bubble loader (items 3 and 6)</li>
+          <li>Report card (item 2)</li>
+        </ol>
+        <p class="soft">Each step is checked at 375 px in both themes and with reduced motion on.</p>
+      </div>
+      <div class="fcard">
+        <span class="tag">Left out</span>
+        <h3>Sound and a mascot</h3>
+        <p class="soft">Sound stays unfiled: a room full of phones near speakers. A mascot is dropped because the school of fish already plays that role.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- DECISIONS -->
+  <section class="decisions" id="calls" aria-labelledby="calls-h">
+    <div style="display:flex;flex-direction:column;gap:6px">
+      <p class="eyebrow">Your calls</p>
+      <h2 id="calls-h">Seven calls before anything is filed</h2>
+      <p class="soft">Pick, then copy your answers and paste them back into Claude Code. Calls marked <span class="live">changes the mockups</span> update the screens above.</p>
+    </div>
+    <form id="callsForm" style="display:flex;flex-direction:column;gap:22px">
+      <fieldset>
+        <legend><span class="l">a</span>How much wordplay?</legend>
+        <div class="opts">
+          <label class="opt"><input type="radio" name="a" id="a1" value="One pun per screen, rest plain (as proposed)"><span>One pun per screen, rest plain (as proposed)</span></label>
+          <label class="opt"><input type="radio" name="a" id="a2" value="Fish pictures only, plain copy, no puns"><span>Fish pictures only, no puns</span></label>
+          <label class="opt"><input type="radio" name="a" id="a3" value="Looser: puns welcome, including reef-ort card"><span>Looser: "reef-ort card" welcome</span></label>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend><span class="l">b</span>Fish colors <span class="live">changes the mockups</span></legend>
+        <div class="opts">
+          <label class="opt"><input type="radio" name="b" id="b1" value="Each player keeps their own color (as proposed)"><span>Each player keeps their own color (as proposed)</span></label>
+          <label class="opt"><input type="radio" name="b" id="b2" value="One color per school, so the clump reads at a glance"><span>One color per school</span></label>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend><span class="l">c</span>Drinks on the report card <span class="live">changes the mockups</span></legend>
+        <div class="opts">
+          <label class="opt"><input type="radio" name="c" id="c1" value="Fish tally plus the number (as proposed)"><span>Fish tally plus the number (as proposed)</span></label>
+          <label class="opt"><input type="radio" name="c" id="c2" value="Plain text only"><span>Plain text only</span></label>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend><span class="l">d</span>Name a "Most schooled" and a "Teacher's pet"? <span class="live">changes the mockups</span></legend>
+        <div class="opts">
+          <label class="opt"><input type="radio" name="d" id="d1" value="Yes, show both labels"><span>Yes, show both labels</span></label>
+          <label class="opt"><input type="radio" name="d" id="d2" value="No, plain ranked list only"><span>No, plain ranked list</span></label>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend><span class="l">e</span>The Android-only buzz</legend>
+        <div class="opts">
+          <label class="opt"><input type="radio" name="e" id="e1" value="Ship it, no off switch"><span>Ship it, no off switch</span></label>
+          <label class="opt"><input type="radio" name="e" id="e2" value="Ship it with an off switch"><span>Ship it with an off switch</span></label>
+          <label class="opt"><input type="radio" name="e" id="e3" value="Skip the buzz"><span>Skip it</span></label>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend><span class="l">f</span>Should copy ever mention drinking outright?</legend>
+        <div class="opts">
+          <label class="opt"><input type="radio" name="f" id="f1" value="No, keep it implied (as proposed)"><span>No, keep it implied (as proposed)</span></label>
+          <label class="opt"><input type="radio" name="f" id="f2" value="Yes, where it helps"><span>Yes, where it helps</span></label>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend><span class="l">g</span>Filing</legend>
+        <div class="opts">
+          <label class="opt"><input type="radio" name="g" id="g1" value="File the chore and the milestone as proposed"><span>Chore + milestone, as proposed</span></label>
+          <label class="opt"><input type="radio" name="g" id="g2" value="File only the voice-pass chore for now"><span>Only the voice-pass chore for now</span></label>
+          <label class="opt"><input type="radio" name="g" id="g3" value="Hold, don't file yet"><span>Hold</span></label>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend><label for="notes">Anything else? Ideas to cut, lines you love or hate</label></legend>
+        <textarea id="notes" name="notes" placeholder="e.g. Drop the rotating lobby lines. Love &quot;Swam alone. Safe.&quot;"></textarea>
+      </fieldset>
+      <div class="copyrow">
+        <button class="btn solid" type="submit" id="copyBtn">Copy my answers</button>
+        <span id="copyStatus" role="status"></span>
+      </div>
+      <textarea id="copyFallback" hidden readonly aria-label="Your answers, select and copy"></textarea>
+    </form>
+  </section>
+</main>
+
+<script>
+(function () {
+  var root = document.documentElement;
+  try { if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) root.classList.add('still'); } catch (e) {}
+  var stillBtn = document.getElementById('stillBtn');
+  function isStill() { return root.classList.contains('still'); }
+  stillBtn.setAttribute('aria-pressed', String(isStill()));
+
+  var COLORS = ['var(--f1)', 'var(--f2)', 'var(--f3)', 'var(--f4)', 'var(--f5)'];
+  var PLAYERS = ['Ana', 'Ben', 'Cy', 'Dana', 'Eli', 'Fran', 'Gus'];
+  function pcolor(name) { return COLORS[PLAYERS.indexOf(name) % COLORS.length]; }
+  function fish(color, cls, sym, delay) {
+    return '<svg class="fish ' + (cls || '') + '" viewBox="0 0 28 14" aria-hidden="true" style="color:' + color + (delay != null ? ';animation-delay:' + delay + 's' : '') + '"><use href="#' + (sym || 'fish') + '"/></svg>';
+  }
+  var state = { b: 'player', c: 'fish', d: false };
+
+  // header fish
+  document.getElementById('headerFish').innerHTML =
+    fish('var(--f1)', 'lg bob', null, 0) + fish('var(--f4)', 'bob', null, .4) + fish('var(--f2)', 'bob', null, .8) +
+    '<span style="width:18px"></span>' + fish('var(--f3)', 'flip bob', null, .2);
+
+  // 1. reveal
+  var GROUPS = [
+    { answer: 'Texas', names: ['Ana', 'Ben', 'Cy'], kind: 'school', stamp: 'SCHOOLED', sc: 'var(--f1)' },
+    { answer: 'California', names: ['Dana', 'Eli'], kind: 'school', stamp: 'SEE ME', sc: 'var(--f4)' },
+    { answer: 'Ohio', names: ['Fran'], kind: 'alone' },
+    { answer: null, names: ['Gus'], kind: 'none' }
+  ];
+  function renderReveal() {
+    var h = '<span class="kicker">Prompt 2 of 7</span><h4>Name a US state</h4>';
+    GROUPS.forEach(function (g, i) {
+      var d = (i * 0.08).toFixed(2);
+      var top = '';
+      if (g.kind === 'school') {
+        top = '<div class="school">' + g.names.map(function (n, j) {
+          return fish(state.b === 'school' ? g.sc : pcolor(n), 'bob', null, (j * 0.3).toFixed(1));
+        }).join('') + '</div><span class="stamp" style="animation-delay:' + (+d + 0.15) + 's">' + g.stamp + ' <small>−1</small></span>';
+      } else if (g.kind === 'alone') {
+        top = '<div style="padding-left:30px">' + fish(pcolor(g.names[0]), 'flip bob') + '</div><span class="caption">Swam alone. Safe.</span>';
+      } else {
+        top = '<div class="floating" style="color:var(--ink-soft)">' + fish('var(--ink-soft)', '', 'fish-o') + '</div><span class="caption">Floating.</span>';
+      }
+      h += '<div class="grp" style="animation-delay:' + d + 's"><div class="grp-top">' + top + '</div>' +
+        '<h5>' + (g.answer || 'No answer') + '</h5>' +
+        '<span class="names">' + g.names.join(' · ') + '</span>' +
+        (g.kind !== 'alone' ? '<span class="sr">Schooled!</span>' : '') + '</div>';
+    });
+    document.getElementById('revealScreen').innerHTML = h;
+  }
+
+  // 2. report card
+  var DRINKS = [['Gus', 6], ['Ana', 3], ['Ben', 3], ['Cy', 2], ['Dana', 2], ['Eli', 1], ['Fran', 0]];
+  function tally(n, name) {
+    var out = '', left = n;
+    while (left > 0) {
+      var k = Math.min(5, left);
+      var f = '';
+      for (var i = 0; i < k; i++) f += fish(state.b === 'school' ? 'var(--teal)' : pcolor(name));
+      out += '<span class="five' + (k === 5 ? ' full' : '') + '">' + f + '</span>';
+      left -= k;
+    }
+    return out;
+  }
+  function renderCard() {
+    var h = '<div class="doodle" aria-hidden="true">' + fish('var(--f3)', 'lg flip') + '</div>' +
+      '<h4>Report card</h4><span class="kicker">Class dismissed.</span><div class="card-rows">';
+    DRINKS.forEach(function (r) {
+      var sup = '';
+      if (r[0] === 'Gus') sup = '<span class="superl"' + (state.d ? '' : ' hidden') + '>Most schooled</span>';
+      if (r[0] === 'Fran') sup = '<span class="superl"' + (state.d ? '' : ' hidden') + '>Teacher\'s pet</span>';
+      h += '<div class="rc-row"><span class="nm">' + r[0] + (r[0] === 'Dana' ? '<span class="you">you</span>' : '') + sup + '</span>' +
+        '<span class="ct">' + r[1] + (r[1] === 1 ? ' drink' : ' drinks') + '</span>' +
+        '<span class="tally" aria-hidden="true">' + tally(r[1], r[0]) + '</span></div>';
+    });
+    h += '</div><span class="water-note">Water is also a beverage.</span><span class="pbtn">Start a new term</span>';
+    var el = document.getElementById('cardScreen');
+    el.innerHTML = h;
+    el.setAttribute('data-tally', state.c);
+  }
+
+  // 3. lobby
+  var SPOTS = [[8, 18], [52, 50], [30, 58], [70, 16], [16, 54], [78, 46], [44, 22]];
+  var lobbyTimer = null, rotTimer = null;
+  var LINES = ['Still filling up.', 'Everyone is here that is coming.', 'The host is stalling. Probably.'];
+  function addFish(i) {
+    var tank = document.getElementById('tank');
+    var s = document.createElement('span');
+    s.className = 'swim';
+    s.style.left = SPOTS[i][0] + '%'; s.style.top = SPOTS[i][1] + '%';
+    s.innerHTML = fish(state.b === 'school' ? 'var(--teal)' : pcolor(PLAYERS[i]), 'bob' + (i === 3 ? ' flip' : ''), null, (i * 0.37 % 1.2).toFixed(2));
+    tank.appendChild(s);
+    var li = document.createElement('li'); li.textContent = PLAYERS[i];
+    document.getElementById('plist').appendChild(li);
+    document.getElementById('pcount').textContent = (i + 1) + (i === 0 ? ' player' : ' players');
+  }
+  function resetLobby() {
+    clearTimeout(lobbyTimer);
+    var tank = document.getElementById('tank');
+    tank.querySelectorAll('.swim').forEach(function (n) { n.remove(); });
+    document.getElementById('plist').innerHTML = '';
+    document.getElementById('pcount').textContent = '0 players';
+    if (isStill()) { for (var i = 0; i < PLAYERS.length; i++) addFish(i); return; }
+    var n = 0;
+    (function step() {
+      if (n < PLAYERS.length) { addFish(n++); lobbyTimer = setTimeout(step, 1100); }
+      else lobbyTimer = setTimeout(resetLobby, 5000);
+    })();
+  }
+  var rotI = 0;
+  rotTimer = setInterval(function () {
+    if (isStill()) return;
+    rotI = (rotI + 1) % LINES.length;
+    document.getElementById('rot').textContent = LINES[rotI];
+  }, 4000);
+
+  // 5. lock-in row
+  document.getElementById('lockrow').innerHTML = ['Ana', 'Ben', 'Cy', 'Dana', 'Eli', 'Fran'].map(function (n, i) {
+    var done = [0, 1, 3, 4].indexOf(i) !== -1;
+    return done ? fish(state.b === 'school' ? 'var(--teal)' : pcolor(n)) : fish('var(--ink-soft)', '', 'fish-o');
+  }).join('');
+
+  // 6. countdown
+  var LEN = 10000, HOLD = 2500, t0 = performance.now(), cdTimer = null;
+  function tick() {
+    var el = performance.now() - t0;
+    var cdT = document.getElementById('cdToday'), cdN = document.getElementById('cdNum'), bar = document.getElementById('cdBar'), fill = document.getElementById('cdFill');
+    var tuT = document.getElementById('tuToday'), tuP = document.getElementById('tuProp');
+    if (el >= LEN + HOLD) { t0 = performance.now(); el = 0; }
+    var left = Math.max(0, LEN - el);
+    var secs = Math.ceil(left / 1000);
+    cdT.textContent = secs; cdN.textContent = secs;
+    var frac = isStill() ? secs / 10 : left / LEN;
+    fill.style.transform = 'scaleX(' + frac + ')';
+    var urgent = secs <= 5 && secs > 0;
+    bar.classList.toggle('urgent', secs <= 5);
+    cdN.classList.toggle('urgent', urgent);
+    tuT.textContent = left === 0 ? "Time's up" : '';
+    tuP.textContent = left === 0 ? "Time's up. Pencils down." : '';
+  }
+  function startCountdown() { clearInterval(cdTimer); cdTimer = setInterval(tick, isStill() ? 250 : 100); tick(); }
+
+  // 7. buzz
+  document.getElementById('buzzBtn').addEventListener('click', function () {
+    var m = document.getElementById('minip');
+    m.classList.remove('go'); void m.offsetWidth; m.classList.add('go');
+  });
+
+  function renderAll() { renderReveal(); renderCard(); resetLobby(); }
+
+  stillBtn.addEventListener('click', function () {
+    root.classList.toggle('still');
+    stillBtn.setAttribute('aria-pressed', String(isStill()));
+    renderAll(); startCountdown();
+  });
+  document.getElementById('replayBtn').addEventListener('click', function () {
+    renderAll(); t0 = performance.now(); startCountdown();
+  });
+
+  // decisions
+  var form = document.getElementById('callsForm');
+  var KEY = 'schools-flair-calls-v1';
+  function applyLive() {
+    var b = form.querySelector('input[name="b"]:checked');
+    var c = form.querySelector('input[name="c"]:checked');
+    var d = form.querySelector('input[name="d"]:checked');
+    state.b = b && b.id === 'b2' ? 'school' : 'player';
+    state.c = c && c.id === 'c2' ? 'text' : 'fish';
+    state.d = !!(d && d.id === 'd1');
+  }
+  function save() {
+    var data = {};
+    form.querySelectorAll('input[type=radio]:checked').forEach(function (r) { data[r.name] = r.id; });
+    data.notes = document.getElementById('notes').value;
+    try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) {}
+  }
+  try {
+    var saved = JSON.parse(localStorage.getItem(KEY) || 'null');
+    if (saved) {
+      Object.keys(saved).forEach(function (k) {
+        if (k === 'notes') document.getElementById('notes').value = saved.notes || '';
+        else { var el = document.getElementById(saved[k]); if (el) el.checked = true; }
+      });
+    }
+  } catch (e) {}
+  applyLive();
+
+  form.addEventListener('change', function (e) {
+    save();
+    if (e.target.name === 'b' || e.target.name === 'c' || e.target.name === 'd') {
+      applyLive();
+      renderReveal(); renderCard();
+      document.getElementById('lockrow').innerHTML = ['Ana', 'Ben', 'Cy', 'Dana', 'Eli', 'Fran'].map(function (n, i) {
+        var done = [0, 1, 3, 4].indexOf(i) !== -1;
+        return done ? fish(state.b === 'school' ? 'var(--teal)' : pcolor(n)) : fish('var(--ink-soft)', '', 'fish-o');
+      }).join('');
+      if (e.target.name === 'b') resetLobby();
+    }
+  });
+  document.getElementById('notes').addEventListener('input', save);
+
+  var LABELS = { a: 'a) Wordplay', b: 'b) Fish colors', c: 'c) Drinks on report card', d: 'd) Most schooled / Teacher\'s pet', e: 'e) Android buzz', f: 'f) Mention drinking', g: 'g) Filing' };
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var lines = ['Flair review answers (schools, revision 2):'];
+    Object.keys(LABELS).forEach(function (k) {
+      var r = form.querySelector('input[name="' + k + '"]:checked');
+      lines.push(LABELS[k] + ': ' + (r ? r.value : '(no answer)'));
+    });
+    var notes = document.getElementById('notes').value.trim();
+    if (notes) lines.push('Notes: ' + notes);
+    var text = lines.join('\n');
+    var status = document.getElementById('copyStatus'), fb = document.getElementById('copyFallback');
+    function fallback() {
+      fb.hidden = false; fb.value = text; fb.focus(); fb.select();
+      status.textContent = 'Copy blocked here. Your answers are selected below; copy them by hand.';
+    }
+    try {
+      navigator.clipboard.writeText(text).then(function () {
+        fb.hidden = true; status.textContent = 'Copied. Paste it into Claude Code.';
+      }, fallback);
+    } catch (err) { fallback(); }
+  });
+
+  renderAll();
+  startCountdown();
+})();
+</script>
