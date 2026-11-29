@@ -58,6 +58,7 @@ that both add to the list conflict at the batch merge; the later one sets Depend
 - `normalize.ts` and `match.ts`: answer normalization and reveal grouping (`computeReveal`).
 - `suggest.ts` (`suggestEntry`, server-only) and `fuzzy.ts` (`editDistance`, `maxEdits`, `isClose`, server-only): submit-time correction and closeness. `AnswerSuggestion` and `SubmitAnswerResult` are the types; `submitAnswer` now returns `SubmitAnswerResult`.
 - Claude answer drafting: `POST /api/drafts` (`draftAnswers`, `DraftAnswersRequestSchema`), server-only modules `src/lib/draft/*`, and `DraftStore` in `src/lib/store/draft-store.ts`; env key `ANTHROPIC_API_KEY`.
+- Prompt packs (M4): `POST /api/packs` (`UnlockPacksRequestSchema`; error codes `wrong_password`, `packs_unavailable` 503), server-only modules `src/lib/packs/*` (`PROMPT_PACKS`, `getPack`, `unlock.ts`) with client-safe `src/lib/packs/types.ts`; env key `PACKS_PASSWORD` (server-only).
 
 HTTP endpoints (`src/app/api/rooms/**`), authorized with the Bearer header above (host or player):
 `POST /api/rooms`, `POST /api/rooms/[roomId]/join`, `GET /api/rooms/[roomId]/state`,

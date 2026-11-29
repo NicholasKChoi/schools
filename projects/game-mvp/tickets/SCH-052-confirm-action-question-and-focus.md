@@ -49,3 +49,14 @@ Single-component change outside the core control loop; no diagram required.
 ## Open questions
 
 none
+
+## Rework 1 - 2026-11-28 (review)
+
+### Findings
+
+- src/components/room/confirm-action.test.tsx:70, :71, :80 have no recorded break that fails on their own line; the :58 and :62 rows predate commit 477aba7.
+
+### Required fixes
+
+- [ ] src/components/room/confirm-action.test.tsx:70 - In a `mutate-052` scratch at the tip, add a mutation row with tip line numbers for each of `:70`, `:71`, and `:80`, with a break that fails at that item's own line: drop `onConfirm()` in the Confirm onClick (confirm-action.tsx:67) for `:70`; drop `setOpen(false)` from the Confirm onClick (confirm-action.tsx:66) for `:71`; `useState(true)` (confirm-action.tsx:20) for `:80`. Re-run the `:58` and `:62` breaks at the tip, since `477aba7` changed that test after they were recorded. Delete any of these assertions that no break fails at its own line.
+- [ ] (non-blocking, optional) rename the test at confirm-action.test.tsx:75 so its name says "remounts" only.

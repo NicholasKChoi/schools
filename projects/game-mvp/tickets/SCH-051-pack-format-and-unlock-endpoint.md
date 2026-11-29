@@ -30,7 +30,10 @@ Changed files:
 - `src/lib/game/schemas.ts`: add `UnlockPacksRequestSchema` (`password: trimmedText(PASSWORD_MAX_LEN)`), `UnlockPacksRequest`, and `UnlockPacksResponse` (`{ packs: PromptPack[] }`, importing the type from `src/lib/packs/types.ts`). `PromptSchema` stays unexported and unchanged.
 - `src/lib/game/errors.ts`: add `packs_unavailable` to `ErrorCode` and `ERROR_STATUS` (503). `wrong_password` (403) exists and is reused.
 - `src/lib/client/api.ts`: add `unlockPacks(req)` as `request("POST", "/api/packs", null, req)`, returning `Promise<ApiResult<UnlockPacksResponse>>`.
-- `src/lib/game/server-only-boundary.test.ts`: add `src/lib/packs/index` and `src/lib/packs/unlock` to `SERVER_ONLY_MODULES`. `types.ts` is not listed: it is client-safe by design.
+- `src/lib/game/server-only-boundary.test.ts`: add `src/lib/packs/index` and `src/lib/packs/unlock` to `SERVER_ONLY_MODULES`. `types.ts` is not listed: it is client-safe by design. Add two checks, reusing the file's `MODULE_SPECIFIER`, `resolveSpecifier`, and `sourceFilesOnDisk` helpers and following the `clientImportersOfServerOnly` table and the "source tree" test:
+  - a pack-import boundary: a pure function over `[file, source]` pairs that flags any file outside the new `src/lib/packs/` and `src/app/api/packs/` directories (the route and its test) that imports `src/lib/packs/index` or `src/lib/packs/unlock`, by any specifier form (`@/` alias or relative path, `import`, `import type`, or re-export), whether or not the file is `"use client"`. This covers room routes, the `/api/rooms` response builders, and `src/lib/game/*`, the places pack content must not reach. A table test of the function, plus an assertion that the source tree on disk has no such importer. (respec 2) `sourceFilesOnDisk()` also returns `server-only-boundary.test.ts`, whose table rows hold pack imports inside template-string sources; the source-tree assertion skips that one file (the table test still covers the function), and no other file.
+  - the client-safe pack modules: the new `src/lib/packs/types.ts` has no `server-only` import, no `node:*` import, and no import of a module in `SERVER_ONLY_MODULES`; and the only `src/lib/packs/*` module `src/lib/game/schemas.ts` imports is `src/lib/packs/types`.
+- `src/lib/game/errors.test.ts`: add `packs_unavailable: 503` to `designStatus` (a `Record<ErrorCode, number>`, so the typecheck fails without it); the "covers exactly the codes of the design" test and the `it.each(codes)` status and wire-body table then cover the new code.
 - `README.md`: document `POST /api/packs` and the server-only `PACKS_PASSWORD` next to "Answer drafting" (never a `NEXT_PUBLIC_` name; unset or blank gives `packs_unavailable`, HTTP 503; the password is checked on the server and packs reach the browser only after it). No existing README statement becomes untrue (search of README for `packs`, `PACKS_PASSWORD`, `/api/packs` found none).
 
 Tests (new unless noted; follow the named siblings):
@@ -40,7 +43,7 @@ Tests (new unless noted; follow the named siblings):
 - `src/app/api/packs/route.test.ts` (new): follows `src/app/api/drafts/route.test.ts` (`send`/`expectError` helpers, `ERROR_STATUS`), with `PACKS_PASSWORD` set through `vi.stubEnv`.
 - `src/lib/client/api.test.ts`: one new row in the `calls` table for `unlockPacks`.
 
-Existing tests: a search of the unit and acceptance tests found none that pin the `ErrorCode` list or `ERROR_STATUS` keys as a set (`src/app/api/rooms/api.test.ts` and `src/app/api/drafts/route.test.ts` only index it by code), and the client's `ErrorBodySchema` derives its codes from `ERROR_STATUS`, so the new code needs no other edit. Any other test the implementer finds that pins the whole set takes the new member; none else changes.
+Existing tests: a search of the unit and acceptance tests for `ErrorCode`, `ERROR_STATUS`, and the sibling codes found one test that pins the whole error-code set, `src/lib/game/errors.test.ts` (`designStatus` and its exact-key-set test), which takes the new member as above. The others only index the set by code (for example `src/app/api/rooms/api.test.ts`, `src/app/api/drafts/route.test.ts`, the `ClientErrorCode` tables in the component tests), and the client's `ErrorBodySchema` derives its codes from `ERROR_STATUS`, so they need no edit. Rule: any test that pins the whole error-code set takes the new member; every other test keeps its expected values.
 
 **Out of scope:** any pack content (`classics.ts`, `pop-culture.ts`, any `PROMPT_PACKS` entry, any count guard on `PROMPT_PACKS`); the picker UI, `loadPack`, and `create-room-form.tsx`; the `ConfirmAction` change; `e2e/prompt-packs.spec.ts` and `playwright.config.ts`; rate limiting of password guesses; changing `CreateRoomRequest`, `/api/rooms`, or matching; exporting `PromptSchema`.
 
@@ -64,17 +67,40 @@ flowchart LR
 - [ ] A wrong password throws `wrong_password`, both when its UTF-8 byte length differs from the configured one and when it has the same length but different bytes; a multi-byte (non-ASCII) password whose character count equals the configured one but whose byte length differs is `wrong_password` and does not throw a `RangeError` from `timingSafeEqual`.
 - [ ] `getPacksDeps` reads `PACKS_PASSWORD` on every call, not at import, and returns `PROMPT_PACKS` as `packs`.
 - [ ] `POST /api/packs` returns: 200 with `{ packs }` and `Cache-Control: no-store` for the right password; 400 `invalid_request` for a body that is not JSON, a missing or blank password, and a password over `PASSWORD_MAX_LEN` (accepting one of exactly `PASSWORD_MAX_LEN`); 403 `wrong_password`; 503 `packs_unavailable` when `PACKS_PASSWORD` is unset or blank. Error responses carry `no-store` and the `ApiError` body shape. A test calls it twice with the right password and gets 200 both times (stateless, no rate limit).
-- [ ] `PROMPT_PACKS` is empty in this change, and a test of the route with the real list returns 200 with `packs` equal to `[]`; no file under `src/lib/packs/` other than `packs.test.ts` fixtures holds pack prompt content.
+- [ ] (respec 1) `PROMPT_PACKS` is empty in this change, and a test of the route with the real list returns 200 with `packs` equal to `[]`.
 - [ ] `checkPack` accepts a valid fixture pack and reports a failure for each of these fixtures, each broken in only that one way: a prompt that fails the room-create prompt rule (blank prompt text), an entry list over `PACK_MAX_ENTRIES`, an empty entry list, two forms in one prompt that share a `normalizeAnswer` key (a name and an alias, and two aliases of different entries), an entry whose `aliases` key is present but empty, an answer with a doubled inner space (round-trip fails), a pack with fewer or more than `MAX_PROMPTS` prompts, two prompts equal after `normalizeAnswer`, a duplicate pack id across a list, an id that fails `PACK_ID_PATTERN` (uppercase, trailing hyphen), and a `name` or `theme` outside its bounds or a `theme` with a newline. A test fails if any one rule check is deleted.
 - [ ] The test loop over `PROMPT_PACKS` runs `checkPack` on every shipped pack, so a pack added later that breaks a rule fails `packs.test.ts`.
 - [ ] `getPack` returns the pack for a known id and `undefined` for an unknown id and for a mixed-case form of a known id.
 - [ ] `unlockPacks` (client wrapper) sends `POST /api/packs` with the typed body, no `Authorization` header, and `no-store`, via a new row in the `api.test.ts` `calls` table; a 403 response maps to `{ ok: false, error: { code: "wrong_password" } }` and a 503 `packs_unavailable` body parses (the code is in `ERROR_STATUS`).
-- [ ] `src/lib/packs/index` and `src/lib/packs/unlock` are in `SERVER_ONLY_MODULES`, and `server-only-boundary.test.ts` passes: both start with `import "server-only"` and no `"use client"` file reaches them. A client-side file that imports `src/lib/packs/types.ts` passes the build (the types module is not server-only).
-- [ ] `src/lib/packs/types.ts` and `src/lib/game/schemas.ts` import no server-only module, so a client bundle importing `UnlockPacksResponse` does not pull in `PROMPT_PACKS` (typecheck and `npm run build` pass; `UnlockPacksResponse` imports only the type).
+- [ ] (respec 1) `src/lib/packs/index` and `src/lib/packs/unlock` are in `SERVER_ONLY_MODULES`, and `server-only-boundary.test.ts` passes: both start with `import "server-only"` and no `"use client"` file reaches them.
+- [ ] (respec 1) Pack content reaches no module but the packs route: a test in `server-only-boundary.test.ts` fails when any file outside `src/lib/packs/` and `src/app/api/packs/` imports `src/lib/packs/index` or `src/lib/packs/unlock`, client or server alike. Its table covers an alias and a relative-path import, a type-only import, and a re-export from a server file (a room route, a `src/lib/game/*` module), and does not flag the packs route or a file under `src/lib/packs/`, nor a file that imports only `src/lib/packs/types`; a test fails if the check is narrowed to `"use client"` files only, and the source-tree assertion fails if `src/lib/game/schemas.ts` imports `PROMPT_PACKS`. (respec 2) The source-tree assertion passes with the table's pack-import rows present in `server-only-boundary.test.ts` (that file is the only one it skips), and still fails when any other file outside the allowed directories imports the pack list.
+- [ ] (respec 1) `src/lib/packs/types.ts` stays client-safe and `src/lib/game/schemas.ts` reaches the packs only through it, so a client bundle importing `UnlockPacksResponse` does not pull in `PROMPT_PACKS`: a test in `server-only-boundary.test.ts` fails when `types.ts` gains a `server-only` import, a `node:*` import, or an import of a `SERVER_ONLY_MODULES` module, or when `schemas.ts` imports any `src/lib/packs/*` module other than `types`.
 - [ ] The README documents `POST /api/packs` and `PACKS_PASSWORD` as server-only, and says unset gives `packs_unavailable`; no README sentence gives it a `NEXT_PUBLIC_` name.
-- [ ] Lint, typecheck, and the unit suite pass; every pre-existing test keeps its assertions except the one where a test of the changed behavior takes the new expected value (an error-code set, if any is found).
-- [ ] No INVARIANTS.md regressions: in particular no room payload, `/api/rooms` response, or matching function gains pack content, and the pack contents reach a response only through `POST /api/packs` after the password check.
+- [ ] (respec 1) Lint, typecheck, and the unit suite pass; every pre-existing test keeps its assertions except `src/lib/game/errors.test.ts`, whose `designStatus` gains `packs_unavailable` at 503, so its exact-code-set test and status and wire-body table cover the new code.
+- [ ] No INVARIANTS.md regressions: in particular no room payload, `/api/rooms` response, or matching function gains pack content (the pack-import boundary test above proves no module outside the packs route and `src/lib/packs/` imports the pack list).
 
 ## Open questions
 
 none
+
+## Re-spec 1 - 2026-11-28
+
+- Underspecified: the ticket claimed no test pins the error-code set (`src/lib/game/errors.test.ts` does), kept a code-search criterion on pack content, and proved the pack secrecy and the client safety of `types.ts`/`schemas.ts` only by review or by a typecheck and build that cannot fail for them.
+- Changed: Scope adds the `errors.test.ts` `designStatus` edit and two new checks in `server-only-boundary.test.ts` (a pack-import boundary over every file, client or server, and the client-safe `types.ts`/`schemas.ts` imports); the content-search clause and the build-based criteria are replaced by those tests.
+- Branch work: none (no branch yet).
+
+## Re-spec 2 - 2026-11-28
+
+- Underspecified: the pack-import source-tree assertion would flag `server-only-boundary.test.ts` itself, whose table rows contain pack imports in string sources.
+- Changed: Scope states the assertion skips that one file, and a criterion requires it to pass with the rows present while still catching any other importer.
+- Branch work: none (no branch yet).
+
+## Rework 1 - 2026-11-28 (review, text)
+
+### Findings
+
+- README.md:89-90: the sentence claims 503 whatever password is sent, but `parseBody` runs before `unlockPacks`, so a blank, missing, or over-64-character password gets 400 `invalid_request` first.
+
+### Required fixes
+
+- [x] README.md:89 - (text) Replace the sentence "Without it, or with a blank value, the endpoint answers `packs_unavailable` (HTTP 503) whatever password is sent." with exactly: "Without it, or with a blank value, the endpoint answers `packs_unavailable` (HTTP 503) whatever password is sent, once the body holds one of 1 to 64 characters after trimming (anything else is `invalid_request`, HTTP 400)."
