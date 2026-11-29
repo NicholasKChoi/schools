@@ -87,7 +87,8 @@ address is stored only as a hash.
 `POST /api/packs` takes the pack password in its body and returns the ready-made prompt packs. It needs
 `PACKS_PASSWORD`, a server-only variable: never give it a `NEXT_PUBLIC_` name, which would ship it to
 the browser. Without it, or with a blank value, the endpoint answers `packs_unavailable` (HTTP 503)
-whatever password is sent. The server checks the password (trimmed on both sides) and answers a wrong
+whatever password is sent, once the body holds one of 1 to 64 characters after trimming (anything else
+is `invalid_request`, HTTP 400). The server checks the password (trimmed on both sides) and answers a wrong
 one with `wrong_password` (HTTP 403); pack content reaches the browser only in the response to the
 right password. Every call checks again, with no rate limit.
 
