@@ -32,11 +32,11 @@ afterEach(() => {
 });
 
 describe("POST /api/packs", () => {
-  it("returns 200 with the shipped (empty) pack list, no-store, on every right call", async () => {
-    expect(PROMPT_PACKS).toEqual([]);
+  it("returns 200 with the shipped pack list, no-store, on every right call", async () => {
+    expect(PROMPT_PACKS.length).toBeGreaterThanOrEqual(1);
     for (let call = 0; call < 2; call++) {
       const res = await send({ password: PASSWORD });
-      expect({ status: res.status, body: res.body }).toEqual({ status: 200, body: { packs: [] } });
+      expect({ status: res.status, body: res.body }).toEqual({ status: 200, body: { packs: PROMPT_PACKS } });
       expect(res.headers.get("cache-control")).toBe("no-store");
     }
   });

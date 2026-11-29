@@ -17,6 +17,7 @@ const SERVER_ONLY_MODULES = [
   "src/lib/draft/claude",
   "src/lib/draft/deps",
   "src/lib/store/draft-store",
+  "src/lib/packs/classics",
   "src/lib/packs/index",
   "src/lib/packs/unlock",
 ];

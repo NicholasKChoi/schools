@@ -6,6 +6,7 @@ import { normalizeAnswer } from "@/lib/game/normalize";
 import { formatAnswerLines, parseAnswerLines } from "@/lib/game/parse-answer-lines";
 import { CreateRoomRequestSchema } from "@/lib/game/schemas";
 import type { Prompt } from "@/lib/game/types";
+import { CLASSICS_PACK } from "./classics";
 import { PROMPT_PACKS, getPack } from "./index";
 import { PACK_ID_PATTERN, PACK_MAX_ENTRIES, type PromptPack } from "./types";
 
@@ -169,8 +170,35 @@ describe("checkPackList", () => {
 
 describe("shipped packs", () => {
   it("each pass every rule, with unique ids", () => {
+    expect(PROMPT_PACKS.length).toBeGreaterThanOrEqual(1);
     for (const pack of PROMPT_PACKS) expect(checkPack(pack), pack.id).toEqual([]);
     expect(checkPackList(PROMPT_PACKS)).toEqual([]);
+  });
+});
+
+describe("Classics", () => {
+  const SET_SIZES: [string, number][] = [
+    ["Name a planet in our solar system", 8],
+    ["Name a continent", 7],
+    ["Name a US state", 50],
+    ["Name a month of the year", 12],
+    ["Name a color of the rainbow", 7],
+    ["Name a zodiac sign", 12],
+    ["Name one of the Seven Dwarfs", 7],
+  ];
+
+  it("is in PROMPT_PACKS and found by id", () => {
+    expect(PROMPT_PACKS).toContain(CLASSICS_PACK);
+    expect(getPack("classics")).toBe(CLASSICS_PACK);
+  });
+
+  it("has one prompt per row below, in order", () => {
+    expect(CLASSICS_PACK.prompts.map((p) => p.text)).toEqual(SET_SIZES.map(([text]) => text));
+  });
+
+  it.each(SET_SIZES)("%s lists %i entries", (text, size) => {
+    const prompt = CLASSICS_PACK.prompts.find((p) => p.text === text);
+    expect(prompt?.answers).toHaveLength(size);
   });
 });
 
