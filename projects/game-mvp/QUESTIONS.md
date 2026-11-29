@@ -66,49 +66,17 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q53
+next: Q54
 
-## Q50: Triage: Guests join by scanning a QR code
+## Q53: Triage: keep phones awake during a round (Screen Wake Lock)?
 kind: decision
-blocks: none
-options: A) Standalone bug | B) Standalone chore | C) Debug | D) Milestone | E) Docs | F) Drop
-recommendation: D: new behavior needing a small design
+blocks: BACKLOG
+options: A) standalone bug: no | B) standalone chore: ticket author refused (user-visible) | C) debug: no | D) milestone: small feature in a milestone | E) docs: no | F) drop
+recommendation: D: it is new user-visible behavior; needs a milestone home
 priority: low
-thread: 1576471567393624165
-answered: 2026-11-29T05:37Z discord
+thread: 1576518977012895794
 
-Lobby shows only a text link plus Copy; Kahoot offers QR join. Password stays spoken.
-- Evidence and report: discovery/milestone-2026-11-28-1.md
+Backlog item: keep phones awake during a round with the Screen Wake Lock API (no wakeLock in src/ today). The ticket author found it adds user-visible behavior, so it is not a chore.
+- Small: one client hook, ~40-60 lines, re-requests on visibilitychange, silent where unsupported.
 
 ### Answer
-D) Milestone
-
-## Q51: Triage: Same group plays again without rebuilding the room
-kind: decision
-blocks: none
-options: A) Standalone bug | B) Standalone chore | C) Debug | D) Milestone | E) Docs | F) Drop
-recommendation: D: new behavior needing a design
-priority: low
-thread: 1576471571134939138
-answered: 2026-11-29T05:38Z discord
-
-Summary has no next step; ended rooms reject joins with game_ended. Needs a no-accounts design.
-- Evidence and report: discovery/milestone-2026-11-28-1.md
-
-### Answer
-D) Milestone
-
-## Q52: Triage: Keep phones awake during a round (Screen Wake Lock)
-kind: decision
-blocks: none
-options: A) Standalone bug | B) Standalone chore | C) Debug | D) Milestone | E) Docs | F) Drop
-recommendation: B: small chore, low priority
-priority: low
-thread: 1576471582812016640
-answered: 2026-11-29T05:37Z discord
-
-No wakeLock in src/; Baseline since Mar 2025, iOS 18.4+. Re-request on visibilitychange.
-- Evidence and report: discovery/milestone-2026-11-28-1.md
-
-### Answer
-B) Standalone chore

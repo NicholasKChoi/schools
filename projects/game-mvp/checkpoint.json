@@ -1,8 +1,13 @@
 {
- "openPRs": {},
+ "openPRs": {
+  "50": {
+   "headSha": "50d4edf3f580648a080a32792705db5ea6cd347b",
+   "rerunTally": 0
+  }
+ },
  "retro": {
   "lastRun": "2026-11-28",
   "stateSha": "52eee2e3015054385c03eebb340f5d6a3bda3d51"
  },
- "lastBaseSha": "a69587adfac5e068815e8cbf23a2366c09ae5846"
+ "lastBaseSha": "ce2060e2385027a388d88507888090e31253fdc3"
 }
