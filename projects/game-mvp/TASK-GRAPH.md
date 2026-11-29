@@ -34,5 +34,5 @@ Statuses: `draft` → `spec_ready` → `ready` → `in_progress` → `needs_revi
 | SCH-052 | ConfirmAction trigger content, visible question, and focus return | M4 | M4.1 | | standard | none | | sch-052-confirm-action-question-and-focus | | integrated | 1 | 47 | tickets/SCH-052-confirm-action-question-and-focus.md |
 | SCH-051 | Pack format, password-gated POST /api/packs, and pack validation test | M4 | M4.2 | | high | none | | sch-051-pack-format-and-unlock-endpoint | | integrated | | 48 | tickets/SCH-051-pack-format-and-unlock-endpoint.md |
 | SCH-053 | Classics prompt pack | M4 | M4.3 | | standard | SCH-051 | | sch-053-classics-pack | 47284784224c7529545c57aadbeb173e0b8e929c | integrated | | 49 | tickets/SCH-053-classics-pack.md |
-| SCH-054 | Pop culture prompt pack | M4 | M4.3 | | standard | SCH-053 | | | | spec_ready | | | tickets/SCH-054-pop-culture-pack.md |
-| SCH-055 | Password-gated pack picker on the create form | M4 | M4.1,M4.2 | | high | SCH-051,SCH-052,SCH-053 | | | | spec_ready | | | tickets/SCH-055-pack-picker.md |
+| SCH-054 | Pop culture prompt pack | M4 | M4.3 | | standard | SCH-053 | | sch-054-pop-culture-pack | bace791de1deda8938a35c52fa6d22e81c3d754c | needs_review | 1 | | tickets/SCH-054-pop-culture-pack.md |
+| SCH-055 | Password-gated pack picker on the create form | M4 | M4.1,M4.2 | | high | SCH-051,SCH-052,SCH-053 | | sch-055-pack-picker | f8ebdff6034f29816355e66a7ef29c0bb2c8ce21 | needs_spec | | | tickets/SCH-055-pack-picker.md |

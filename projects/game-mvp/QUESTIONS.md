@@ -75,11 +75,13 @@ options: A) Standalone bug | B) Standalone chore | C) Debug | D) Milestone | E) 
 recommendation: D: new behavior needing a small design
 priority: low
 thread: 1576471567393624165
+answered: 2026-11-29T05:37Z discord
 
 Lobby shows only a text link plus Copy; Kahoot offers QR join. Password stays spoken.
 - Evidence and report: discovery/milestone-2026-11-28-1.md
 
 ### Answer
+D) Milestone
 
 ## Q51: Triage: Same group plays again without rebuilding the room
 kind: decision
@@ -88,11 +90,13 @@ options: A) Standalone bug | B) Standalone chore | C) Debug | D) Milestone | E) 
 recommendation: D: new behavior needing a design
 priority: low
 thread: 1576471571134939138
+answered: 2026-11-29T05:38Z discord
 
 Summary has no next step; ended rooms reject joins with game_ended. Needs a no-accounts design.
 - Evidence and report: discovery/milestone-2026-11-28-1.md
 
 ### Answer
+D) Milestone
 
 ## Q52: Triage: Keep phones awake during a round (Screen Wake Lock)
 kind: decision
@@ -101,8 +105,10 @@ options: A) Standalone bug | B) Standalone chore | C) Debug | D) Milestone | E) 
 recommendation: B: small chore, low priority
 priority: low
 thread: 1576471582812016640
+answered: 2026-11-29T05:37Z discord
 
 No wakeLock in src/; Baseline since Mar 2025, iOS 18.4+. Re-request on visibilitychange.
 - Evidence and report: discovery/milestone-2026-11-28-1.md
 
 ### Answer
+B) Standalone chore

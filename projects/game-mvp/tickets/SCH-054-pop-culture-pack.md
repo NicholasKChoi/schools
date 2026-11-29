@@ -72,3 +72,16 @@ none
 - Underspecified: list completeness was a review-only criterion over runnable data, the set boundaries (Pete Best, non-Eon Bonds, Rogue One and Solo, Cursed Child) were left open, and the "repeated under another spelling" clause sat in a criterion no test could meet.
 - Changed: Scope fixes each prompt's set size and boundary cases and adds a Pop culture set-size table test in `packs.test.ts`, mirroring SCH-053; the completeness criterion became that test, and ordering, alias quality, the duplicate-member case, and boundary handling became an owner-reviewed criterion.
 - Branch work: none (no branch exists).
+
+## Rework 1 - 2026-11-28 (review)
+
+### Findings
+
+- `e2e/packs-api.spec.ts:59`: still expects the unlocked ids to be `["classics"]`; fails with `PACKS_PASSWORD` set now that `PROMPT_PACKS = [CLASSICS_PACK, POP_CULTURE_PACK]`.
+- `e2e/packs-classics.spec.ts:31,33`: same `["classics"]` expectation, and the test name says "holds exactly one pack".
+
+### Required fixes
+
+- [ ] criterion: new: `e2e/packs-api.spec.ts` and `e2e/packs-classics.spec.ts` expect the unlocked ids `["classics", "pop-culture"]`; rename the "holds exactly one pack" test to match. (rework 1)
+- [ ] Run each of the two specs alone with `PACKS_PASSWORD` set (they skip without it) and confirm each fails when `src/lib/packs/index.ts` is set back to `[CLASSICS_PACK]`; list both specs as one-pack pins in the report.
+- [ ] Note: sibling SCH-055 also edits these two specs (password constant); expect a trivial merge adjustment, do not touch SCH-055's changes.
