@@ -11,6 +11,8 @@ import type {
   ReviewRequest,
   SkipRequest,
   SubmitAnswerRequest,
+  UnlockPacksRequest,
+  UnlockPacksResponse,
 } from "@/lib/game/schemas";
 import type {
   AnswerSuggestion,
@@ -152,4 +154,10 @@ export function draftAnswers(
   req: DraftAnswersRequest,
 ): Promise<ApiResult<DraftAnswersResponse>> {
   return request("POST", "/api/drafts", null, req);
+}
+
+export function unlockPacks(
+  req: UnlockPacksRequest,
+): Promise<ApiResult<UnlockPacksResponse>> {
+  return request("POST", "/api/packs", null, req);
 }

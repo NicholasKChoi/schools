@@ -82,6 +82,15 @@ calling Claude; a regenerate request skips the cache and replaces the entry. Cal
 miss the cache are rate-limited per client address per clock hour (`rate_limited`, HTTP 429); the
 address is stored only as a hash.
 
+### Prompt packs
+
+`POST /api/packs` takes the pack password in its body and returns the ready-made prompt packs. It needs
+`PACKS_PASSWORD`, a server-only variable: never give it a `NEXT_PUBLIC_` name, which would ship it to
+the browser. Without it, or with a blank value, the endpoint answers `packs_unavailable` (HTTP 503)
+whatever password is sent. The server checks the password (trimmed on both sides) and answers a wrong
+one with `wrong_password` (HTTP 403); pack content reaches the browser only in the response to the
+right password. Every call checks again, with no rate limit.
+
 ### Answer correction and merge suggestions
 
 Two aids deal with close answers. Neither merges anything on its own: sameness stays the server's

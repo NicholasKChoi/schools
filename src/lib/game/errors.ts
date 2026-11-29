@@ -20,6 +20,7 @@ export type ErrorCode =
   | "store_unavailable"
   | "draft_unavailable"
   | "rate_limited"
+  | "packs_unavailable"
   | "internal";
 
 export const ERROR_STATUS: Record<ErrorCode, number> = {
@@ -42,6 +43,7 @@ export const ERROR_STATUS: Record<ErrorCode, number> = {
   store_unavailable: 503,
   draft_unavailable: 503,
   rate_limited: 429,
+  packs_unavailable: 503,
   internal: 500,
 };
 

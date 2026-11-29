@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { PromptPack } from "@/lib/packs/types";
 import {
   ANSWER_MAX_LEN,
   MAX_ACCEPTED_PER_PROMPT,
@@ -104,6 +105,12 @@ export const DraftAnswersRequestSchema = z.object({
   regenerate: z.boolean().default(false),
 });
 export type DraftAnswersRequest = z.infer<typeof DraftAnswersRequestSchema>;
+
+export const UnlockPacksRequestSchema = z.object({
+  password: trimmedText(PASSWORD_MAX_LEN),
+});
+export type UnlockPacksRequest = z.infer<typeof UnlockPacksRequestSchema>;
+export type UnlockPacksResponse = { packs: PromptPack[] };
 
 /** What Claude must return; also the JSON schema passed as its structured output format. */
 export const DraftOutputSchema = z.object({
