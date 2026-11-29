@@ -49,13 +49,14 @@ test.describe("POST /api/packs", () => {
     }
   });
 
-  test("the right password, padded with spaces, returns the empty pack list with no-store, every time", async ({ request }) => {
+  test("the right password, padded with spaces, returns the shipped pack list with no-store", async ({ request }) => {
     test.skip(configured === undefined, "PACKS_PASSWORD is not set for this run");
     for (const password of [configured!, `  ${configured}  `, configured!]) {
       const res = await request.post("/api/packs", { data: { password } });
       expect(res.status()).toBe(200);
       expect(res.headers()["cache-control"]).toBe("no-store");
-      expect(await res.json()).toEqual({ packs: [] });
+      const body = (await res.json()) as { packs: { id: string }[] };
+      expect(body.packs.map((p) => p.id)).toEqual(["classics"]);
     }
   });
 });
