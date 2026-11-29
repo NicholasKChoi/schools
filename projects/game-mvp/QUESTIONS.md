@@ -66,33 +66,16 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q48
+next: Q50
 
-## Q46: SCH-051 follow-ups: 2 items
-kind: decision
-blocks: backlog
-options: A) Keep defects only | B) Triage each | C) Drop all
-recommendation: A: the over-long password is wrong behavior, the test gap harms nothing today
-priority: low
-thread: 1576459566105890977
-
-SCH-051 follow-ups, one per line. Recommend A: keep the defect, drop the nit.
-- Defect: a PACKS_PASSWORD longer than 64 characters can never be unlocked, because the request schema caps the sent password at 64 (src/lib/packs/unlock.ts, src/lib/game/schemas.ts). Only a misconfigured env var triggers it. Recommended: standalone bug.
-- Nit: the server-only boundary test's resolveSpecifier does not map a directory import to its index file, so a future client file importing a server-only index that way would slip past the test. Nothing breaks today. Recommended: drop.
-
-### Answer
-
-## Q47: Set PACKS_PASSWORD on Vercel (M4.5)
+## Q49: Review and merge PR #49 (Classics pack content)
 kind: handoff
-blocks: M4.5 (`PACKS_PASSWORD` is set as a server-only Vercel env var.)
+blocks: SCH-053 (Classics prompt pack)
 options: A) Done | B) Not now
-recommendation: B: nothing needs it until the pack picker ships
-priority: low
-thread: 1576459629301604372
+thread: 1576463721599869060
 
-M4.5: pack content only reaches a browser once PACKS_PASSWORD is set. SCH-051 is merged, so POST /api/packs returns packs_unavailable until it is.
-- Where: Vercel project settings, Environment Variables, add PACKS_PASSWORD (server-only, not NEXT_PUBLIC), then redeploy.
-- Waits on it: the live check of M4.2 and M4.5; the pack picker (SCH-055) is not built yet.
-- Proceeds without it: all code tickets (SCH-053 onward).
+PR #49 (SCH-053, Classics prompt pack) is open as a draft. It holds pack content, so it is never auto-merged (PROJECT.md Decisions 2026-11-28).
+- Read src/lib/packs/classics.ts and the entries in reports/SCH-053-implementer-5.md; merge on GitHub when happy.
+- Tech-lead note: state abbreviation aliases (IN, OR, ME, OK, HI, LA, MA, ID) are also common words; your call.
 
 ### Answer
