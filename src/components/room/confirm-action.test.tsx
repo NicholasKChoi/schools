@@ -72,7 +72,7 @@ describe("ConfirmAction focus", () => {
     expect(document.activeElement).not.toBe(named("Replace"));
   });
 
-  it("does not move focus when the caller unmounts or remounts an open confirmation", () => {
+  it("does not move focus when the caller remounts an open confirmation", () => {
     const { rerender } = render(<ConfirmAction key="a" label="Replace" disabled={false} onConfirm={onConfirm} className="btn" />);
     fireEvent.click(named("Replace")!);
     rerender(<ConfirmAction key="b" label="Replace" disabled={false} onConfirm={onConfirm} className="btn" />);
