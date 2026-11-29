@@ -21,7 +21,9 @@ import {
   CreateRoomRequestSchema,
   type CreateRoomRequest,
 } from "@/lib/game/schemas";
-import type { DraftAnswersResponse } from "@/lib/game/types";
+import type { DraftAnswersResponse, Prompt } from "@/lib/game/types";
+import type { PromptPack } from "@/lib/packs/types";
+import { PromptPackPicker, type PromptPackPickerProps } from "./prompt-pack-picker";
 
 type PromptDraft = {
   id: number;
@@ -51,6 +53,17 @@ function newCard(id: number, text: string, answers: string): PromptDraft {
 
 function toDrafts(prompts: CreateRoomRequest["prompts"]): PromptDraft[] {
   return prompts.map((p, id) => newCard(id, p.text, formatAnswerLines(p.answers)));
+}
+
+/** The cards a pack replaces the form's cards with; ids continue from `nextId` so no earlier card's late draft result can land on one. */
+export function packCards(cards: readonly PromptDraft[], prompts: readonly Prompt[], nextId: number) {
+  return {
+    removedIds: cards.map((c) => c.id),
+    cards: prompts.map(
+      (p, i): PromptDraft => ({ ...newCard(nextId + i, p.text, formatAnswerLines(p.answers)), draft: "drafted" }),
+    ),
+    nextId: nextId + prompts.length,
+  };
 }
 
 function isDraftTarget(p: PromptDraft): boolean {
@@ -161,8 +174,10 @@ function fieldOrder(prompts: PromptDraft[]): string[] {
 
 export function CreateRoomForm({
   initialPrompts,
+  unlock,
 }: {
   initialPrompts?: CreateRoomRequest["prompts"];
+  unlock?: PromptPackPickerProps["unlock"];
 }) {
   const router = useRouter();
   const [password, setPassword] = useState("");
@@ -183,6 +198,7 @@ export function CreateRoomForm({
   const removedIds = useRef(new Set<number>());
 
   const drafting = prompts.some((p) => p.pending !== null);
+  const hasContent = prompts.some((p) => p.text.trim() !== "" || p.answers.trim() !== "");
 
   useLayoutEffect(() => {
     if (focusAfterRender.current === null) return;
@@ -260,6 +276,20 @@ export function CreateRoomForm({
     updatePrompt(card.id, { pending: "card" });
     const result = await draftAnswers({ prompt: card.text, regenerate: card.draft === "drafted" });
     settleDraft(card.id, result);
+  }
+
+  function loadPack(pack: PromptPack) {
+    const next = packCards(prompts, pack.prompts, nextPromptId.current);
+    nextPromptId.current = next.nextId;
+    for (const id of next.removedIds) removedIds.current.add(id);
+    draftQueue.current = [];
+    setOpenPromptId(null);
+    setFieldErrors({});
+    setFormError(null);
+    setRateLimited(false);
+    const [first] = next.cards;
+    if (first !== undefined) focusAfterRender.current = promptTextField(first.id);
+    setPrompts(next.cards);
   }
 
   function toggleOpen(id: number) {
@@ -379,6 +409,13 @@ export function CreateRoomForm({
         </select>
         {errorText(TIMER_FIELD)}
       </div>
+
+      <PromptPackPicker
+        confirm={hasContent}
+        disabled={submitting || drafting}
+        onPick={loadPack}
+        unlock={unlock}
+      />
 
       <div className="flex flex-col gap-1">
         <button

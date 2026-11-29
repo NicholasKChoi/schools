@@ -1,4 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
+import { PACKS_PASSWORD } from "./e2e/packs-password";
 
 const PORT = 3100;
 
@@ -20,12 +21,13 @@ export default defineConfig({
     // A reused server would keep its own store variables instead of the blanked ones below.
     reuseExistingServer: false,
     timeout: 120_000,
-    // Empty strings force the in-memory store whatever the shell or a .env file sets.
+    // Empty strings force the in-memory store, and PACKS_PASSWORD is the test value, whatever the shell or a .env file sets.
     env: {
       KV_REST_API_URL: "",
       KV_REST_API_TOKEN: "",
       UPSTASH_REDIS_REST_URL: "",
       UPSTASH_REDIS_REST_TOKEN: "",
+      PACKS_PASSWORD,
     },
   },
 });

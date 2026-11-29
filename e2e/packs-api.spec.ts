@@ -1,8 +1,9 @@
 import { expect, test } from "@playwright/test";
 import { PASSWORD_MAX_LEN } from "../src/lib/game/limits";
+import { PACKS_PASSWORD } from "./packs-password";
 
-// The dev server inherits this process's environment, so the password it enforces is the one set here.
-const configured = process.env.PACKS_PASSWORD?.trim() || undefined;
+// playwright.config.ts gives the dev server this PACKS_PASSWORD.
+const configured: string | undefined = PACKS_PASSWORD;
 
 async function errorOf(res: { status(): number; json(): Promise<unknown>; headers(): Record<string, string> }) {
   const body = (await res.json()) as { error?: { code: string; message: string } };

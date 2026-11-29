@@ -1,7 +1,7 @@
 import { Activity } from "react";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createRoom, draftAnswers, type ApiResult, type ClientErrorCode } from "@/lib/client/api";
+import { createRoom, draftAnswers, unlockPacks, type ApiResult, type ClientErrorCode } from "@/lib/client/api";
 import { saveSession } from "@/lib/client/session";
 import {
   ANSWER_MAX_LEN,
@@ -12,13 +12,16 @@ import {
   MAX_PROMPTS,
   PROMPT_MAX_LEN,
 } from "@/lib/game/limits";
-import type { DraftAnswersRequest } from "@/lib/game/schemas";
+import { formatAnswerLines } from "@/lib/game/parse-answer-lines";
+import type { DraftAnswersRequest, UnlockPacksRequest, UnlockPacksResponse } from "@/lib/game/schemas";
 import type { AcceptedAnswer, CreateRoomResponse, DraftAnswersResponse } from "@/lib/game/types";
-import { CreateRoomForm } from "./create-room-form";
+import type { PromptPack } from "@/lib/packs/types";
+import { CreateRoomForm, packCards } from "./create-room-form";
+import { APPLE_PACK, TWO_PACKS, ZEBRA_PACK, unlocked } from "./prompt-pack-fixture";
 
 const { push } = vi.hoisted(() => ({ push: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
-vi.mock("@/lib/client/api", () => ({ createRoom: vi.fn(), draftAnswers: vi.fn() }));
+vi.mock("@/lib/client/api", () => ({ createRoom: vi.fn(), draftAnswers: vi.fn(), unlockPacks: vi.fn() }));
 vi.mock("@/lib/client/session", () => ({ saveSession: vi.fn() }));
 
 const createRoomMock = vi.mocked(createRoom);
@@ -427,8 +430,8 @@ const draftButton = () => button("Draft answers");
 const cardButton = (n: number) => button(new RegExp(`^(Draft|Redraft) prompt ${n} answers$`));
 const REDRAFT_FAILED_TEXT = "Could not redraft. The answers are unchanged.";
 
-function renderPrompts(texts: string[]) {
-  render(<CreateRoomForm />);
+function renderPrompts(texts: string[], unlock?: UnlockFn) {
+  render(<CreateRoomForm unlock={unlock} />);
   texts.forEach((text, i) => {
     if (i > 0) fireEvent.click(button("Add prompt"));
     type(`Prompt ${i + 1} text`, text);
@@ -1049,5 +1052,279 @@ describe("CreateRoomForm Create while drafting", () => {
     expect(createButton().disabled).toBe(false);
     await submit();
     expect(createRoomMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+type UnlockFn = (req: UnlockPacksRequest) => Promise<ApiResult<UnlockPacksResponse>>;
+const unlockPacksMock = vi.mocked(unlockPacks);
+const injectedUnlock = vi.fn<UnlockFn>();
+const loadButton = (pack: PromptPack) => button(`Load ${pack.name} pack`);
+const confirmLoad = (pack: PromptPack) => button(`Confirm load ${pack.name} pack`);
+const packButtons = () => screen.queryAllByRole("button", { name: /^Load .* pack$/ }) as HTMLButtonElement[];
+const replaceQuestion = (pack: PromptPack) => screen.queryByText(`Replace your prompts with ${pack.name}?`);
+const cardTexts = () => (promptTexts() as HTMLInputElement[]).map((el) => el.value);
+const countText = (n: number) => `${n} ${n === 1 ? "entry" : "entries"}`;
+
+async function unlockInForm() {
+  injectedUnlock.mockResolvedValueOnce(unlocked(TWO_PACKS));
+  type("Pack password", "open sesame");
+  await act(async () => {
+    fireEvent.click(button("Unlock"));
+  });
+}
+
+/** Picks the pack, through its confirmation when the form has content. */
+function pick(pack: PromptPack) {
+  fireEvent.click(loadButton(pack));
+  if (replaceQuestion(pack) !== null) fireEvent.click(confirmLoad(pack));
+}
+
+/** Checks the cards are the pack's prompts as collapsed drafted cards with fresh ids, focus on the first. */
+function expectLoaded(pack: PromptPack, earlierIds: Set<string>) {
+  const inputs = promptTexts();
+  expect(cardTexts()).toEqual(pack.prompts.map((p) => p.text));
+  expect(document.activeElement).toBe(inputs[0]);
+  for (const el of inputs) expect(earlierIds.has(el.id)).toBe(false);
+  for (const [i, p] of pack.prompts.entries()) {
+    expect(answersBox(i + 1)).toBeNull();
+    expect(card(i + 1).getByText(countText(p.answers.length))).toBeTruthy();
+  }
+  for (const [i, p] of pack.prompts.entries()) {
+    fireEvent.click(editButton(i + 1));
+    expect(answersBox(i + 1)?.value).toBe(formatAnswerLines(p.answers));
+  }
+}
+
+describe("CreateRoomForm prompt packs", () => {
+  it("uses the client unlockPacks when no unlock prop is given", async () => {
+    unlockPacksMock.mockResolvedValueOnce(unlocked(TWO_PACKS));
+    render(<CreateRoomForm />);
+    type("Pack password", "open sesame");
+    await act(async () => {
+      fireEvent.click(button("Unlock"));
+    });
+    expect(unlockPacksMock.mock.calls).toEqual([[{ password: "open sesame" }]]);
+    expect(packButtons()).toHaveLength(2);
+  });
+
+  it("passes its unlock prop to the picker", async () => {
+    renderPrompts([""], injectedUnlock);
+    await unlockInForm();
+    expect(injectedUnlock).toHaveBeenCalledTimes(1);
+    expect(unlockPacksMock).not.toHaveBeenCalled();
+  });
+
+  it("Enter in the pack password is default-prevented, unlocks once, and creates no room", async () => {
+    renderPrompts(["Name a fruit"], injectedUnlock);
+    type("Room password", "pizza");
+    injectedUnlock.mockResolvedValueOnce(unlocked(TWO_PACKS));
+    type("Pack password", "open sesame");
+    let notPrevented = true;
+    await act(async () => {
+      notPrevented = fireEvent.keyDown(field("Pack password"), { key: "Enter" });
+    });
+    expect(notPrevented).toBe(false);
+    expect(injectedUnlock).toHaveBeenCalledTimes(1);
+    expect(createRoomMock).not.toHaveBeenCalled();
+  });
+
+  it.each<[string, () => void, boolean]>([
+    ["every card blank", () => {}, false],
+    [
+      "whitespace-only text and answers",
+      () => {
+        type("Prompt 1 text", "   ");
+        type(answersLabel(1), " \n\t ");
+      },
+      false,
+    ],
+    ["prompt text", () => type("Prompt 1 text", "Name a fruit"), true],
+    ["answers only", () => type(answersLabel(1), "Kiwi"), true],
+  ])("with %s, a pick replaces at once or asks first; Cancel and Escape keep the cards, Confirm replaces", async (_name, setup, asks) => {
+    renderPrompts([""], injectedUnlock);
+    setup();
+    const before = { text: field("Prompt 1 text").value, answers: answersBox(1)?.value };
+    await unlockInForm();
+    expect(loadButton(ZEBRA_PACK)).toBeTruthy();
+
+    fireEvent.click(loadButton(ZEBRA_PACK));
+    if (!asks) {
+      expect(cardTexts()).toEqual(ZEBRA_PACK.prompts.map((p) => p.text));
+      return;
+    }
+    expect(replaceQuestion(ZEBRA_PACK)).not.toBeNull();
+    for (const dismiss of [
+      () => fireEvent.click(button("Cancel")),
+      () => fireEvent.keyDown(confirmLoad(ZEBRA_PACK), { key: "Escape" }),
+    ]) {
+      act(dismiss);
+      expect(replaceQuestion(ZEBRA_PACK)).toBeNull();
+      expect({ text: field("Prompt 1 text").value, answers: answersBox(1)?.value }).toEqual(before);
+      expect(document.activeElement).toBe(loadButton(ZEBRA_PACK));
+      fireEvent.click(loadButton(ZEBRA_PACK));
+    }
+    fireEvent.click(confirmLoad(ZEBRA_PACK));
+    expect(cardTexts()).toEqual(ZEBRA_PACK.prompts.map((p) => p.text));
+  });
+
+  it.each<[string, (note: () => void) => Promise<void>]>([
+    [
+      "typed, drafted, open, and removed cards, the rate-limit notice, and a form error",
+      async (note) => {
+        renderPrompts(["Typed", "Drafted", "Limited"], injectedUnlock);
+        type(answersLabel(1), "Kiwi");
+        fireEvent.click(button("Add prompt"));
+        note();
+        fireEvent.click(button("Remove prompt 4"));
+        await tapDraft();
+        await settle(0, draftOk(cities));
+        await settle(1, rateLimited);
+        fireEvent.click(editButton(2));
+        type("Room password", "pizza");
+        type("Answer timer", "90");
+        createRoomMock.mockResolvedValueOnce({
+          ok: false,
+          status: 503,
+          error: { code: "store_unavailable", message: "The game store is unavailable." },
+        });
+        await submit();
+        expect(screen.getByRole("alert").textContent).toBe("The game store is unavailable.");
+        expect(screen.getAllByText(RATE_LIMIT_TEXT)).toHaveLength(1);
+        expect(answersBox(2)?.value).toBe(citiesText);
+      },
+    ],
+    [
+      "a field error",
+      async () => {
+        renderPrompts(["Typed"], injectedUnlock);
+        type("Answer timer", "90");
+        await submit();
+        type("Room password", "pizza");
+        expect(errorFor(field("Room password"))).toEqual(expect.stringMatching(/\S/));
+      },
+    ],
+  ])("a load over %s replaces every card and clears the errors, keeping password, timer, and the packs", async (_name, setup) => {
+    const earlierIds = new Set<string>();
+    const note = () => promptTexts().forEach((el) => earlierIds.add(el.id));
+    await setup(note);
+    note();
+    await unlockInForm();
+
+    pick(ZEBRA_PACK);
+
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByText(RATE_LIMIT_TEXT)).toBeNull();
+    expect(document.querySelectorAll("[aria-invalid]")).toHaveLength(0);
+    expect(field("Room password").value).toBe("pizza");
+    expect(field("Answer timer").value).toBe("90");
+    expect(packButtons()).toHaveLength(2);
+    expectLoaded(ZEBRA_PACK, earlierIds);
+  });
+
+  it("loaded cards act as drafted ones, and picking the same pack again resets edits", async () => {
+    renderPrompts(["Name a fruit"], injectedUnlock);
+    expect(draftButton().disabled).toBe(false);
+    expect(button("Add prompt").disabled).toBe(false);
+    await unlockInForm();
+    pick(ZEBRA_PACK);
+
+    expect(draftButton().disabled).toBe(true);
+    expect(button("Add prompt").disabled).toBe(true);
+    await pressCard(1);
+    expect(drafts.map((d) => d.req)).toEqual([{ prompt: ZEBRA_PACK.prompts[0].text, regenerate: true }]);
+    await settle(0, draftOk(fruits));
+    expect(card(1).getByText("2 entries")).toBeTruthy();
+
+    fireEvent.click(button("Remove prompt 2"));
+    expect(cardTexts()).toEqual(ZEBRA_PACK.prompts.filter((_, i) => i !== 1).map((p) => p.text));
+    expect(button("Add prompt").disabled).toBe(false);
+
+    type("Prompt 1 text", "edited");
+    fireEvent.click(loadButton(ZEBRA_PACK));
+    expect(replaceQuestion(ZEBRA_PACK)).not.toBeNull();
+    fireEvent.click(confirmLoad(ZEBRA_PACK));
+    expect(cardTexts()).toEqual(ZEBRA_PACK.prompts.map((p) => p.text));
+    expect(card(1).getByText(countText(ZEBRA_PACK.prompts[0].answers.length))).toBeTruthy();
+  });
+
+  it("creates the room with exactly the pack's prompts and no pack field", async () => {
+    renderPrompts([""], injectedUnlock);
+    type("Room password", "pizza");
+    await unlockInForm();
+    pick(APPLE_PACK);
+
+    await submit();
+
+    expect(createRoomMock).toHaveBeenCalledTimes(1);
+    const sent = createRoomMock.mock.calls[0][0];
+    expect(Object.keys(sent).sort()).toEqual(["password", "prompts", "timerSeconds"]);
+    expect(sent.prompts).toEqual(APPLE_PACK.prompts);
+  });
+
+  it.each<[string, () => Promise<() => Promise<void>>]>([
+    [
+      "a draft is in flight",
+      async () => {
+        renderPrompts(["Name a fruit"], injectedUnlock);
+        await pressCard(1);
+        return () => settle(0, draftOk(fruits));
+      },
+    ],
+    [
+      "the form is submitting",
+      async () => {
+        let fail!: (r: ApiResult<CreateRoomResponse>) => void;
+        createRoomMock.mockReturnValue(new Promise((resolve) => (fail = resolve)));
+        renderPrompts(["Name a fruit"], injectedUnlock);
+        type("Room password", "pizza");
+        await submit();
+        return () =>
+          act(async () =>
+            fail({ ok: false, status: 0, error: { code: "network_error", message: "Failed to fetch" } }),
+          );
+      },
+    ],
+  ])("disables every pack button while %s, leaving the pack password and Unlock enabled", async (_name, start) => {
+    const release = await start();
+    type("Pack password", "open sesame");
+    expect(field("Pack password").disabled).toBe(false);
+    expect(button("Unlock").disabled).toBe(false);
+
+    await unlockInForm();
+    expect(packButtons().map((b) => b.disabled)).toEqual([true, true]);
+    await release();
+    expect(packButtons().map((b) => b.disabled)).toEqual([false, false]);
+  });
+});
+
+describe("packCards", () => {
+  type Card = Parameters<typeof packCards>[0][number];
+  const current: Card[] = [9, 3, 5].map((id) => ({
+    id,
+    text: `card ${id}`,
+    answers: "",
+    draft: "idle",
+    pending: null,
+    redraftFailed: false,
+  }));
+
+  it("removes every current id and numbers the new drafted cards from the counter upward", () => {
+    const next = packCards(current, ZEBRA_PACK.prompts, 12);
+
+    expect(next.removedIds).toEqual([9, 3, 5]);
+    const ids = next.cards.map((c) => c.id);
+    expect(new Set(ids).size).toBe(ZEBRA_PACK.prompts.length);
+    for (const id of ids) expect(id).toBeGreaterThanOrEqual(12);
+    expect(next.nextId).toBeGreaterThan(Math.max(...ids));
+    expect(next.cards).toEqual(
+      ZEBRA_PACK.prompts.map((p) =>
+        expect.objectContaining({
+          text: p.text,
+          answers: formatAnswerLines(p.answers),
+          draft: "drafted",
+          pending: null,
+        }),
+      ),
+    );
   });
 });

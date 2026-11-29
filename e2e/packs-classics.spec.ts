@@ -1,8 +1,9 @@
 import { expect, test, type APIRequestContext } from "@playwright/test";
 import { createRoom } from "./helpers";
+import { PACKS_PASSWORD } from "./packs-password";
 
-// The dev server inherits this process's environment, so the password it enforces is the one set here.
-const configured = process.env.PACKS_PASSWORD?.trim() || undefined;
+// playwright.config.ts gives the dev server this PACKS_PASSWORD.
+const configured: string | undefined = PACKS_PASSWORD;
 
 type Entry = { text: string; aliases?: string[] };
 type Pack = { id: string; name: string; theme: string; prompts: { text: string; answers: Entry[] }[] };
