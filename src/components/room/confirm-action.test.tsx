@@ -29,10 +29,10 @@ describe("ConfirmAction trigger", () => {
 
 describe("ConfirmAction question", () => {
   it("is visible only while open", () => {
-    renderAction({ question: "Replace everything?" });
+    renderAction({ question: "Replace everything?", subject: "Ann" });
     expect(screen.queryByText("Replace everything?")).toBeNull();
 
-    fireEvent.click(named("Replace")!);
+    fireEvent.click(named("Replace Ann")!);
     expect(screen.queryByText("Replace everything?")).not.toBeNull();
 
     fireEvent.click(named("Cancel")!);
