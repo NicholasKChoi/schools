@@ -266,6 +266,7 @@ describe("HostControls skip and end", () => {
 
     expect(named("Confirm")).toBeNull();
     expect(named("End game")).not.toBeNull();
+    expect(document.activeElement).toBe(named("End game"));
     expect(endMock).not.toHaveBeenCalled();
   });
 
@@ -278,6 +279,7 @@ describe("HostControls skip and end", () => {
 
     expect(named("Confirm")).toBeNull();
     expect(named("End game")).not.toBeNull();
+    expect(document.activeElement).not.toBe(named("End game"));
   });
 
   it("closes the confirmation when the phase changes", () => {
