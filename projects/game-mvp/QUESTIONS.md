@@ -66,4 +66,19 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q45
+next: Q46
+
+## Q45: Triage backlog item: voice pass (copy rewrite)
+kind: decision
+blocks: backlog
+options: A) Standalone bug | B) Standalone chore: copy only, no behavior change | C) Debug | D) Milestone | E) Docs | F) Drop
+recommendation: B: copy and tone-guide change with no behavior change
+priority: low
+thread: 1576446250742587558
+
+Backlog item has the tag (chore), which no pipeline pulls (standalone items need (standalone chore)).
+- Item: voice pass, rewrite game copy to the fish-school + classroom tone, save tone guide in README.md.
+- Source: discovery flair 2026-11-28; the item itself recommends standalone.
+- No visible behavior changes beyond copy; exact-string tests update in the same ticket.
+
+### Answer
