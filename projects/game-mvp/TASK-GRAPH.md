@@ -31,3 +31,6 @@ Statuses: `draft` → `spec_ready` → `ready` → `in_progress` → `needs_revi
 | SCH-045 | Per-card draft button on the create form | M3 | M3.4 | | high | | | sch-045-draft-button-per-card | 01b2efe534152eba5daebf2fcb93cd181720b46f | integrated | 1 | 42 | tickets/SCH-045-draft-button-per-card.md |
 | SCH-046 | User text wraps by default | none | none | | standard | | | sch-046-user-text-wraps-by-default | 62af4aec456a42935a56fe5ee7fb7f8be77c1389 | integrated | 1 | 41 | tickets/SCH-046-user-text-wraps-by-default.md |
 | SCH-048 | Document phone screen fit | none | none | | low | none | | sch-048-document-phone-screen-fit | 2105b973a7b92c246b121f10ed61cde531a6c570 | integrated | | 43 | tickets/SCH-048-document-phone-screen-fit.md |
+| SCH-052 | ConfirmAction trigger content, visible question, and focus return | M4 | M4.1 | | standard | none | | | | draft | | | tickets/SCH-052-confirm-action-question-and-focus.md |
+| SCH-051 | Pack format, password-gated POST /api/packs, and pack validation test | M4 | M4.2 | | high | none | | | | draft | | | tickets/SCH-051-pack-format-and-unlock-endpoint.md |
+| SCH-053 | Classics prompt pack | M4 | M4.3 | | standard | SCH-051 | | | | draft | | | tickets/SCH-053-classics-pack.md |
