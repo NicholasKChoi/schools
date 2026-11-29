@@ -3,7 +3,7 @@ import { createRoom } from "./helpers";
 import { PACKS_PASSWORD } from "./packs-password";
 
 // playwright.config.ts gives the dev server this PACKS_PASSWORD.
-const configured: string | undefined = PACKS_PASSWORD;
+const configured: string = PACKS_PASSWORD;
 
 type Entry = { text: string; aliases?: string[] };
 type Pack = { id: string; name: string; theme: string; prompts: { text: string; answers: Entry[] }[] };
@@ -27,8 +27,6 @@ async function unlockedPacks(request: APIRequestContext): Promise<Pack[]> {
 const forms = (entries: Entry[]) => entries.flatMap((e) => [e.text, ...(e.aliases ?? [])]).map((f) => f.toLowerCase());
 
 test.describe("the Classics pack over POST /api/packs", () => {
-  test.skip(configured === undefined, "PACKS_PASSWORD is not set for this run");
-
   test("the unlocked list holds exactly one pack, Classics, with a theme and the seven prompts in order", async ({ request }) => {
     const packs = await unlockedPacks(request);
     expect(packs.map((p) => p.id)).toEqual(["classics"]);

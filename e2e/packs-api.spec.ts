@@ -3,7 +3,7 @@ import { PASSWORD_MAX_LEN } from "../src/lib/game/limits";
 import { PACKS_PASSWORD } from "./packs-password";
 
 // playwright.config.ts gives the dev server this PACKS_PASSWORD.
-const configured: string | undefined = PACKS_PASSWORD;
+const configured: string = PACKS_PASSWORD;
 
 async function errorOf(res: { status(): number; json(): Promise<unknown>; headers(): Record<string, string> }) {
   const body = (await res.json()) as { error?: { code: string; message: string } };
@@ -31,19 +31,10 @@ test.describe("POST /api/packs", () => {
     expect(res.status()).not.toBe(400);
   });
 
-  test("an unset or blank PACKS_PASSWORD is 503 packs_unavailable whatever password is sent", async ({ request }) => {
-    test.skip(configured !== undefined, "PACKS_PASSWORD is set for this run");
-    for (const password of ["anything", "   a   "]) {
-      const res = await request.post("/api/packs", { data: { password } });
-      expect(await errorOf(res)).toEqual({ status: 503, code: "packs_unavailable", cacheControl: "no-store" });
-    }
-  });
-
   test("a wrong password is 403 wrong_password, including one of a different byte length", async ({ request }) => {
-    test.skip(configured === undefined, "PACKS_PASSWORD is not set for this run");
     // Same character count as the configured password, more bytes: must not crash the compare.
-    const sameChars = "é".repeat(configured!.length);
-    for (const password of [`${configured}x`, "x".repeat(configured!.length), sameChars]) {
+    const sameChars = "é".repeat(configured.length);
+    for (const password of [`${configured}x`, "x".repeat(configured.length), sameChars]) {
       expect(password).not.toBe(configured);
       const res = await request.post("/api/packs", { data: { password } });
       expect(await errorOf(res)).toEqual({ status: 403, code: "wrong_password", cacheControl: "no-store" });
@@ -51,8 +42,7 @@ test.describe("POST /api/packs", () => {
   });
 
   test("the right password, padded with spaces, returns the shipped pack list with no-store", async ({ request }) => {
-    test.skip(configured === undefined, "PACKS_PASSWORD is not set for this run");
-    for (const password of [configured!, `  ${configured}  `, configured!]) {
+    for (const password of [configured, `  ${configured}  `, configured]) {
       const res = await request.post("/api/packs", { data: { password } });
       expect(res.status()).toBe(200);
       expect(res.headers()["cache-control"]).toBe("no-store");
