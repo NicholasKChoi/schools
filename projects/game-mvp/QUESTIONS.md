@@ -67,15 +67,3 @@ An example, one of three items split from a backlog triage:
     - A deleted build's link shows a blank page instead of "not found". Low.
 
 next: Q58
-
-## Q57: Start M5 interactively: /code-factory:manage game-mvp milestone M5
-kind: handoff
-blocks: M5
-options: A) Done | B) Not now
-thread: 1576697634952056883
-
-M1-M4 are done and the retro ran. The next milestone (M5) has backlog candidates but its criteria and design are interactive (designQuestions: chat), so a drive cannot start it.
-- Run in a terminal in the code repo: /code-factory:manage game-mvp milestone M5
-- Nothing else waits on it.
-
-### Answer

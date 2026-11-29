@@ -128,3 +128,38 @@ for host-written prompts (PROJECT.md Decisions 2026-11-21: the host sets prompts
 - Matching stays programmatic (PROJECT.md Decisions). A pack is only a prefilled accepted-answer list the matcher reads.
 - Pack contents reach the browser only after the pack password, on the create form, before a room exists; once a room is created its prompts and lists are stored and hidden exactly like host-written ones (invariants: prompts stay hidden until played, no answer shown before the reveal).
 - Pack PRs wait for the owner's review and merge (M4.4); they are never auto-merged.
+
+## M5: Schools looks and sounds like a school
+
+**Outcome:** The app gets its own identity: a quiet chalkboard look, fish that show the mechanic
+(matching answers swim together as a school, a lone answer swims alone), and dry fish-school plus
+classroom copy, so the game feels like itself without getting in the way of play. The agreed design
+is `discovery/flair-2026-11-28-1.mockup.html` (state dir), the source of truth for tokens, copy, and
+layouts, with the owner decisions in `discovery/flair-2026-11-28-1.md` (2026-11-28): one pun per
+screen, none on the round screen or destructive controls; each player keeps their own fish color;
+never mention drinking outright; no haptic buzz, no sound.
+
+### Exit criteria
+
+| id | criterion | kind | covered by | status |
+|----|-----------|------|------------|--------|
+| M5.1 | Every screen uses the mockup's chalkboard color and font tokens, in both light and dark themes. Shared SVG `Fish` and `Bubble` components exist, and each player's fish keeps one color for the whole game. | code | | open |
+| M5.2 | Voice pass: loading, error, and join lines; round and submit copy (including "4 of 6 locked in" and "Locked in: X. No take-backs."); the words for the reveal, report card, lobby, and countdown; and confirm-button labels all match the mockup's copy. API error codes stay the same, and exact-string tests are updated with the copy. The tone guide is saved in README.md. | code | | open |
+| M5.3 | On the reveal, matching answers form a school of fish (each fish in its player's color) under a red-chalk SCHOOLED stamp, and a lone answer is a single fish captioned "Swam alone. Safe." The no-answer section, host merge and reject, and merge suggestions behave as before. | code | | open |
+| M5.4 | The lobby shows a fish tank where each player's fish swims in as they join, the round countdown drains as a water line, and loading shows the bubble loader. | code | | open |
+| M5.5 | The end screen is a report card: each player's drinks as a fish tally plus the number, with "Most schooled" and "Teacher's pet" labels, still fitting one 375 px phone screen for a screenshot. | code | | open |
+| M5.6 | Every changed screen fits a 375 px screen without horizontal scroll in both themes, shows a still version under `prefers-reduced-motion`, and wraps long names and answers (acceptance specs check all three). | code | | open |
+| M5.7 | A full game with at least 3 phones is played on a Vercel preview deployment, and the owner confirms the screens match the mockup. | evidence | | open |
+
+### Delivery sequence
+
+1. Chalkboard tokens and the shared `Fish` and `Bubble` components; voice pass and tone guide.
+2. The reveal: schools, the SCHOOLED stamp, and lone fish.
+3. Lobby tank, water-line countdown, and bubble loader.
+4. The report card.
+
+### Safety and contracts
+
+- Look and copy only: no change to matching, scoring, room state, or API error codes.
+- Invariants still hold: no answer shown before the reveal, and prompts stay hidden until played.
+- Motion is decorative and turns off under `prefers-reduced-motion`; no sound, no haptics.
