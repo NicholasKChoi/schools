@@ -55,7 +55,7 @@ Single-component change outside the core control loop; no diagram required.
 - [ ] `expectFitsBothThemes` checks the dark scheme as well as the light one and leaves the page on light: a test injects a style that widens the body only under `prefers-color-scheme: dark` and asserts the helper rejects; after a passing call, `prefers-color-scheme: dark` does not match.
 - [ ] `look-home.spec.ts` runs `expectFitsBothThemes` and `expectStillUnderReducedMotion` on the home page and on the join form at 375 px, and passes. `long-text-wrap.spec.ts` and the other existing specs keep passing unchanged.
 - [ ] `LoadingStatus` renders a `role="status"` element whose accessible name text is the label, containing three `aria-hidden` bubbles before it, and `BubbleLoader` alone renders three `aria-hidden` bubbles and no text; tests in `bubble-loader.test.tsx` fail if the status role, the label, or `aria-hidden` on the bubbles is dropped.
-- [ ] The palette-guard unit test fails when any non-test file under `src/` uses a Tailwind default-palette color utility (a color name with a numeric shade, `bg-white`, `text-white`, and the like) or a `dark:` variant, and fails when `globals.css` still defines `--background`, `--foreground`, `--color-background`, or `--color-foreground`; it passes at the end state. Test files are excluded from the scan.
+- [ ] The palette-guard unit test fails when any non-test file under `src/` uses a Tailwind default-palette color utility (a color name with a numeric shade, `bg-white`, `text-white`, and the like) or a `dark:` variant, and fails when `globals.css` still defines `--background`, `--foreground`, `--color-background`, or `--color-foreground`; it passes at the end state. Test files are excluded from the scan. Every palette name in the installed Tailwind's `theme.css` (including `mauve`, `mist`, `olive`, `taupe`) and the `drop-shadow`, `text-shadow`, `inset-shadow`, and `inset-ring` color utilities are covered. (rework 1)
 - [ ] `body` still sets `overflow-wrap: anywhere`: a test asserts the computed value on the home page.
 - [ ] `npm run build`, `npm run lint`, `npm test`, and `npm run test:e2e` pass.
 - [ ] No INVARIANTS.md regressions
@@ -63,3 +63,17 @@ Single-component change outside the core control loop; no diagram required.
 ## Open questions
 
 none
+
+## Rework 1 - 2026-11-29 (review)
+
+Source: reports/SCH-057-review-4.md; review bounced tip dfa38135fe0c7eb45d68247471cebb369d7d9663.
+
+### Findings
+
+- `src/palette-guard.test.ts:13`: the guard omits the Tailwind 4.3.3 palettes `mauve`, `mist`, `olive`, `taupe` and the `drop-shadow`, `text-shadow`, `inset-shadow`, `inset-ring` utilities, so `bg-olive-500` and `drop-shadow-zinc-500` pass it.
+- `src/palette-guard.test.ts:30`: mutation record is stale (recorded at a3a05aa, tip dfa3813).
+
+### Required fixes
+
+- [ ] src/palette-guard.test.ts:13 - Add `mauve|mist|olive|taupe` to `DEFAULT_COLORS`, and `drop-shadow|text-shadow|inset-shadow|inset-ring` to `COLOR_UTILITY` (line 11). Add detect rows to the `it.each` at :30: `["a newer palette", 'className="bg-olive-500"']` and `["a drop shadow color", 'className="drop-shadow-zinc-500"']`. Both rows fail at :39 at the current tip and pass after the fix.
+- [ ] src/palette-guard.test.ts:30 - Stale mutation record: the test file changed after the breaks ran (record at `a3a05aa`, tip `dfa3813`). After the fix above, run the palette-guard breaks again at the new tip, including rows for the added items. Record them against the current line numbers, and quote the new `mutation-items.sh` hash in Mutation checks.
