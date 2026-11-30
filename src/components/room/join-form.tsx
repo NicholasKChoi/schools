@@ -15,7 +15,7 @@ type JoinFormProps = {
 type FieldErrors = { password?: string; name?: string };
 
 const inputClass =
-  "w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-base dark:border-zinc-700 dark:bg-zinc-900";
+  "w-full rounded-lg border border-rule bg-paper px-3 py-2 text-base text-ink";
 
 export function JoinForm({ roomId, onJoined }: JoinFormProps) {
   const [password, setPassword] = useState("");
@@ -84,7 +84,7 @@ export function JoinForm({ roomId, onJoined }: JoinFormProps) {
           })}
         />
         {fieldErrors.password && (
-          <p id="join-password-error" className="text-sm text-red-700 dark:text-red-400">
+          <p id="join-password-error" className="text-sm text-red">
             {fieldErrors.password}
           </p>
         )}
@@ -108,20 +108,20 @@ export function JoinForm({ roomId, onJoined }: JoinFormProps) {
           })}
         />
         {fieldErrors.name && (
-          <p id="join-name-error" className="text-sm text-red-700 dark:text-red-400">
+          <p id="join-name-error" className="text-sm text-red">
             {fieldErrors.name}
           </p>
         )}
       </div>
       {formError !== null && (
-        <p role="alert" className="text-sm text-red-700 dark:text-red-400">
+        <p role="alert" className="text-sm text-red">
           {formError}
         </p>
       )}
       <button
         type="submit"
         disabled={submitting}
-        className="rounded-lg bg-zinc-900 px-4 py-3 text-base font-semibold text-white disabled:opacity-60 dark:bg-zinc-100 dark:text-zinc-900"
+        className="rounded-lg bg-teal px-4 py-3 text-base font-semibold text-bg disabled:opacity-60"
       >
         {submitting ? "Joining…" : "Join"}
       </button>

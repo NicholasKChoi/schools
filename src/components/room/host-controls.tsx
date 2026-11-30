@@ -19,7 +19,7 @@ type HostControlsProps = Pick<RoomStateHook, "applyView" | "refresh"> & {
 };
 
 const buttonClass =
-  "rounded-lg bg-zinc-900 px-4 py-3 text-base font-semibold text-white disabled:opacity-60 dark:bg-zinc-100 dark:text-zinc-900";
+  "rounded-lg bg-teal px-4 py-3 text-base font-semibold text-bg disabled:opacity-60";
 
 function advanceFrom(view: RoomView): From | null {
   if (view.phase === "lobby") return { phase: "lobby", roundIndex: null };
@@ -133,7 +133,7 @@ function ControlPanel({
         </p>
       )}
       {error !== null && (
-        <p role="alert" className="text-sm text-red-700 dark:text-red-400">
+        <p role="alert" className="text-sm text-red">
           {error}
         </p>
       )}

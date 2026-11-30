@@ -10,7 +10,7 @@ import type { RoomView, Session } from "@/lib/game/types";
 const NOT_SAVED_MESSAGE = "The review edit was not saved. Try again.";
 
 export const BUTTON_CLASS =
-  "rounded-lg border border-zinc-400 px-3 py-1 text-sm font-semibold disabled:opacity-60 dark:border-zinc-600";
+  "rounded-lg border border-rule px-3 py-1 text-sm font-semibold disabled:opacity-60";
 
 export type Review = {
   selected: ReadonlySet<number>;
@@ -116,7 +116,7 @@ function ReviewState({
           Merge
         </button>
         {error !== null && (
-          <p role="alert" className="text-sm text-red-700 dark:text-red-400">
+          <p role="alert" className="text-sm text-red">
             {error}
           </p>
         )}
@@ -126,7 +126,7 @@ function ReviewState({
 }
 
 const PRESSED_CLASS =
-  "aria-pressed:border-zinc-800 aria-pressed:bg-zinc-800 aria-pressed:text-white dark:aria-pressed:border-zinc-200 dark:aria-pressed:bg-zinc-200 dark:aria-pressed:text-zinc-900";
+  "aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-bg";
 
 export function SelectToggle({ review, group, label }: { review: Review; group: number; label: string }) {
   const isSelected = review.selected.has(group);

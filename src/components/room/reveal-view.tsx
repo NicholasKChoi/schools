@@ -31,7 +31,7 @@ function groupRuns(entries: RevealEntry[]): RevealEntry[][] {
 
 function Phrase({ entry }: { entry: RevealEntry }) {
   if (entry.phrase === undefined) return null;
-  return <p className="text-sm italic text-zinc-600 dark:text-zinc-400">{entry.phrase}</p>;
+  return <p className="text-sm italic text-ink-soft">{entry.phrase}</p>;
 }
 
 function runHeading(run: RevealEntry[]): string {
@@ -141,7 +141,7 @@ function EntryList({ entries, review }: { entries: RevealEntry[]; review: Review
       {groupRuns(entries).map((run) => (
         <li
           key={run[0].playerId}
-          className="rounded-lg border border-zinc-300 p-2 dark:border-zinc-700"
+          className="rounded-lg border border-rule p-2"
         >
           <EntryRun run={run} review={review} />
         </li>

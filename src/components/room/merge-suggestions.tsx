@@ -21,7 +21,7 @@ export function MergeSuggestions({ suggestions, review }: MergeSuggestionsProps)
   if (shown.length === 0) return null;
 
   return (
-    <section className="flex flex-col gap-2 rounded-lg border border-dashed border-zinc-400 p-2 dark:border-zinc-600">
+    <section className="flex flex-col gap-2 rounded-lg border border-dashed border-rule p-2">
       <p className="font-semibold">Same answer?</p>
       <ul className="flex flex-col gap-2">
         {shown.map((suggestion) => {

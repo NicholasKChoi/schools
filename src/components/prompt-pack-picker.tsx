@@ -20,7 +20,7 @@ const PASSWORD_INPUT = "pack-password";
 const ERROR_ID = `${PASSWORD_INPUT}-error`;
 
 export const secondaryButtonClass =
-  "rounded-lg border border-zinc-300 px-3 py-2 text-sm font-medium disabled:opacity-40 dark:border-zinc-700";
+  "rounded-lg border border-rule px-3 py-2 text-sm font-medium disabled:opacity-40";
 
 function unlockErrorMessage(error: UnlockError): string {
   if (error.code === "wrong_password") return "That pack password is wrong.";
@@ -32,7 +32,7 @@ function PackSummary({ pack }: { pack: PromptPack }) {
   return (
     <span className="flex flex-col items-start gap-0.5 text-left">
       <span className="font-semibold">{pack.name}</span>
-      <span className="text-zinc-600 dark:text-zinc-400">{pack.theme}</span>
+      <span className="text-ink-soft">{pack.theme}</span>
       <span>{pack.prompts.length} prompts</span>
     </span>
   );
@@ -100,7 +100,7 @@ export function PromptPackPicker({ confirm, disabled, onPick, unlock = unlockPac
                 void tryUnlock();
               }}
               aria-describedby={error === null ? undefined : ERROR_ID}
-              className="min-w-0 flex-1 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-base dark:border-zinc-700 dark:bg-zinc-900"
+              className="min-w-0 flex-1 rounded-lg border border-rule bg-paper px-3 py-2 text-base text-ink"
             />
             <button
               type="button"
@@ -112,7 +112,7 @@ export function PromptPackPicker({ confirm, disabled, onPick, unlock = unlockPac
             </button>
           </div>
           {error !== null && (
-            <p id={ERROR_ID} className="wrap-anywhere text-sm text-red-700 dark:text-red-400">
+            <p id={ERROR_ID} className="wrap-anywhere text-sm text-red">
               {error}
             </p>
           )}
