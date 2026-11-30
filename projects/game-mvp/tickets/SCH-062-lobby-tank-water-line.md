@@ -85,6 +85,15 @@ Source: reports/SCH-062-review-6.md; passed tips: none; bounced tip: ff4f2da4e9e
 
 ### Required fixes
 
-- [ ] src/components/room/round-view.test.tsx:531 - Replace with `expect(fish[2].color).toBe(fishColorVar(fallbackFishColor(GHOST)));` and import `fallbackFishColor` and `fishColorVar` from `@/lib/game/fish-color`. It must fail when `src/components/room/round-view.tsx:190` uses `view.players.find((p) => p.playerId === id)?.color ?? 0` in place of `playerColor(view.players, id)`: `var(--f3)` before, `var(--f1)` under the break.
-- [ ] e2e/look-lobby-round.spec.ts:148 - Replace `await page.clock.runFor(25_000);` with four steps, each `await page.clock.runFor(8_000);` then `await expect(line).toHaveText("Still filling up.");`. It must fail when `if (prefersReducedMotion()) return;` is deleted at `src/components/room/lobby-tank.tsx:78`.
-- [ ] src/components/room/lobby-tank.test.tsx:27 - Record a failing break, with this item's own file:line, for every item in review report 6 finding 1 with no row (e2e specs, lobby-tank rows 27-28 and lines 46-51, 58, 60, 72, 75, 87, 91, 111, 149, countdown 142/144/146, lobby-view 63-114, room-rejoin 76, round-view 151, 195, 227, 498, 522, 529-531, 537, 542, 544, 553, 556, 560, 561). Put them in the next implementer report's Mutation checks with the new mutation-items.sh hash, and delete any assertion or row that no break can fail.
+- [x] src/components/room/round-view.test.tsx:531 - Replace with `expect(fish[2].color).toBe(fishColorVar(fallbackFishColor(GHOST)));` and import `fallbackFishColor` and `fishColorVar` from `@/lib/game/fish-color`. It must fail when `src/components/room/round-view.tsx:190` uses `view.players.find((p) => p.playerId === id)?.color ?? 0` in place of `playerColor(view.players, id)`: `var(--f3)` before, `var(--f1)` under the break.
+- [x] e2e/look-lobby-round.spec.ts:148 - Replace `await page.clock.runFor(25_000);` with four steps, each `await page.clock.runFor(8_000);` then `await expect(line).toHaveText("Still filling up.");`. It must fail when `if (prefersReducedMotion()) return;` is deleted at `src/components/room/lobby-tank.tsx:78`.
+- [x] src/components/room/lobby-tank.test.tsx:27 - Record a failing break, with this item's own file:line, for every item in review report 6 finding 1 with no row (e2e specs, lobby-tank rows 27-28 and lines 46-51, 58, 60, 72, 75, 87, 91, 111, 149, countdown 142/144/146, lobby-view 63-114, room-rejoin 76, round-view 151, 195, 227, 498, 522, 529-531, 537, 542, 544, 553, 556, 560, 561). Put them in the next implementer report's Mutation checks with the new mutation-items.sh hash, and delete any assertion or row that no break can fail.
+
+## Rework 2 - 2026-11-29 (review)
+
+Source: reports/SCH-062-review-8.md; passed tips: none; bounced tip: ccb4528686c71e412dcd0e71c6830be75f194127
+
+### Required fixes
+
+- [ ] e2e/look-lobby-round.spec.ts:102 - Record a failing break for `toHaveCount(1)`: for example `players.slice(1, MAX_FISH)` at `src/components/room/lobby-tank.tsx:28` must fail at :102. Put the row in the implementer report's Mutation checks with the new mutation-items.sh hash.
+- [ ] e2e/look-lobby-round.spec.ts:120 - Rename the test to exactly "the rotating line advances with no preference and stops advancing once reduced motion is set", leave the body unchanged, and re-record the rows for :129, :132, :134, :138 with the new hash. The unit test already pins the exact 8 s.
