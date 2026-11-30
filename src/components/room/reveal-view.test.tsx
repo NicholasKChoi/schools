@@ -303,11 +303,14 @@ describe("RevealView rejected section", () => {
     expect(bars.map((bar) => bar.style.transform)).toEqual(["rotate(-14deg)", "rotate(-14deg)"]);
   });
 
-  it.each<[string, RevealEntry]>([
-    ["a schooled card", mk("ssssssssssss", "Sue", "Taco", 4, { schooled: true })],
-    ["a lone card", mk("uuuuuuuuuuuu", "Uma", "Taco", 4)],
-  ])("does not group a rejected entry into %s that has the same group", (_name, neighbour) => {
-    const view = makeView("revealed", playerViewer, [neighbour, rejectedEntry("rrrrrrrrrrrr", "Ray", "Spam", 4)]);
+  it.each<[string, RevealEntry, boolean]>([
+    ["a schooled card before it", mk("ssssssssssss", "Sue", "Taco", 4, { schooled: true }), false],
+    ["a lone card before it", mk("uuuuuuuuuuuu", "Uma", "Taco", 4), false],
+    ["a schooled card after it", mk("ssssssssssss", "Sue", "Taco", 4, { schooled: true }), true],
+    ["a lone card after it", mk("uuuuuuuuuuuu", "Uma", "Taco", 4), true],
+  ])("does not group a rejected entry into %s that has the same group", (_name, neighbour, neighbourLast) => {
+    const ray = rejectedEntry("rrrrrrrrrrrr", "Ray", "Spam", 4);
+    const view = makeView("revealed", playerViewer, neighbourLast ? [ray, neighbour] : [neighbour, ray]);
     const { container } = renderReveal(view, playerSession);
 
     const rejected = cardsOf(container).filter((card) => cardHeadings(card).includes("Rejected"));
