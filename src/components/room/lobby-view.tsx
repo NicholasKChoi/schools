@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { RoomStateHook } from "@/lib/client/use-room-state";
 import type { RoomView, Session } from "@/lib/game/types";
 import { HostControls } from "./host-controls";
+import { LobbyRotatingLine, LobbyTank } from "./lobby-tank";
 import { PlayerList } from "./player-list";
 
 type LobbyViewProps = Pick<RoomStateHook, "applyView" | "refresh"> & {
@@ -17,10 +18,18 @@ export function LobbyView(props: LobbyViewProps) {
   const isHost = view.viewer.role === "host";
   return (
     <section className="flex flex-col gap-4">
-      {isHost && (
+      {isHost ? (
         <>
           <h2 className="text-2xl font-semibold">You are hosting this room</h2>
           <RoomLink roomId={roomId} />
+          <LobbyTank players={view.players} />
+        </>
+      ) : (
+        <>
+          <h2 className="text-2xl font-semibold">Class is in session.</h2>
+          <p>Waiting for the host to start.</p>
+          <LobbyTank players={view.players} />
+          <LobbyRotatingLine />
         </>
       )}
       <p>
@@ -30,7 +39,7 @@ export function LobbyView(props: LobbyViewProps) {
       <p>
         {view.promptCount} {view.promptCount === 1 ? "prompt" : "prompts"}
       </p>
-      {isHost ? <HostControls {...props} /> : <p>Waiting for the host to start</p>}
+      {isHost && <HostControls {...props} />}
     </section>
   );
 }

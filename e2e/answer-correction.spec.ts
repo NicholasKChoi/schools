@@ -30,7 +30,7 @@ test("a close typo shows the entry name and the second Submit stores it", async 
   await expect(answer).toHaveValue("krillion");
 
   await page.getByRole("button", { name: "Submit" }).click();
-  await expect(page.getByText("Your answer: Krillin")).toBeVisible();
+  await expect(page.getByText("Locked in: Krillin. No take-backs.")).toBeVisible();
 });
 
 test("an alias shows the entry name it is corrected to", async ({ page, request }) => {

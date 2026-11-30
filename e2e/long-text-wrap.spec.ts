@@ -35,7 +35,8 @@ test("long unbroken names and answers fit 375 px in the lobby, round, and reveal
   expect(await computed(suggestion, "wordBreak")).toBe("normal");
 
   await page.getByRole("button", { name: "Submit" }).click();
-  const own = page.getByText(`Your answer: ${LONG_ANSWER}`);
+  await expect(page.getByText(`Locked in: ${LONG_ANSWER}. No take-backs.`)).toBeVisible();
+  const own = page.getByText(LONG_ANSWER, { exact: true });
   await expect(own).toBeVisible();
   await expectNoHorizontalOverflow(page);
   expect(await computed(own, "overflowWrap")).toBe("anywhere");
