@@ -5,6 +5,7 @@ import {
   type ClientErrorCode,
 } from "@/lib/client/api";
 import { POLL_INTERVAL_MS, ROUND_GRACE_MS } from "@/lib/game/limits";
+import { useWakeLock } from "@/lib/client/use-wake-lock";
 import type { RoomView, Session } from "@/lib/game/types";
 
 export type RoomStateHook = {
@@ -192,5 +193,6 @@ export function useRoomState(roomId: string, session: Session): RoomStateHook {
   const refresh = useCallback(() => pollerRef.current?.refresh(), []);
 
   if (state.key !== key) setState({ key, snapshot: INITIAL });
+  useWakeLock(state.key === key && state.snapshot.view?.phase === "answering");
   return { ...state.snapshot, applyView, refresh };
 }
