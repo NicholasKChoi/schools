@@ -1,3 +1,5 @@
+import type { FishColor } from "./fish-color";
+
 export type GamePhase = "lobby" | "answering" | "revealed" | "ended";
 
 export type AcceptedAnswer = { text: string; aliases?: string[] };
@@ -50,6 +52,8 @@ export type PlayerRecord = {
   nameKey: string;
   joinedAt: number;
   tokenHash: string;
+  /** Absent on records stored before colors were assigned. */
+  color?: FishColor;
 };
 
 /** The credential a browser holds for one room; also the parsed Authorization header. */
@@ -69,6 +73,7 @@ export type PlayerView = {
    * up; a review edit can lower this round's part until the round is locked.
    */
   drinks: number;
+  color: FishColor;
 };
 
 export type RoundView = {

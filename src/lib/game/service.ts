@@ -10,6 +10,7 @@ import {
   verifyToken,
 } from "./auth";
 import { GameError } from "./errors";
+import { nextFishColor } from "./fish-color";
 import {
   MAX_PLAYERS,
   MIN_PLAYERS_TO_START,
@@ -173,6 +174,8 @@ export async function joinRoom(
   }
   const token = newToken();
   const tokenHash = hashToken(token);
+  // Removed players' records stay in the store, so their slots are never reused.
+  const color = nextFishColor((await deps.store.listPlayers(roomId)).length);
   for (let attempt = 0; attempt < ROOM_ID_ATTEMPTS; attempt++) {
     const record: PlayerRecord = {
       playerId: newPlayerId(),
@@ -180,6 +183,7 @@ export async function joinRoom(
       nameKey: named.nameKey,
       joinedAt: deps.now(),
       tokenHash,
+      color,
     };
     const result = await deps.store.addPlayer(
       roomId,

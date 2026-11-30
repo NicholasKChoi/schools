@@ -1,4 +1,5 @@
 import "server-only";
+import { fallbackFishColor } from "./fish-color";
 import { ROUND_GRACE_MS } from "./limits";
 import { roundDrinks } from "./review";
 import type {
@@ -302,6 +303,7 @@ export function buildRoomView(input: ViewInput): RoomView {
         playerId: p.playerId,
         name: p.name,
         drinks: (locked[p.playerId] ?? 0) + (live[p.playerId] ?? 0),
+        color: p.color ?? fallbackFishColor(p.playerId),
       })),
     promptCount: doc.promptCount,
     timerSeconds: doc.timerSeconds,

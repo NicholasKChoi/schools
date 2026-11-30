@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { reviewRound, type ApiResult } from "@/lib/client/api";
+import type { FishColor } from "@/lib/game/fish-color";
 import type { GamePhase, MergeSuggestion, RevealEntry, RoomView, Session } from "@/lib/game/types";
 import { RevealView } from "./reveal-view";
 import { makeRoomView, ROOM_ID } from "./room-view-fixture";
@@ -31,7 +32,12 @@ function makeView(
 ): RoomView {
   return makeRoomView({
     viewer,
-    players: entries.map(({ playerId, name }) => ({ playerId, name, drinks: 0 })),
+    players: entries.map(({ playerId, name }, i) => ({
+      playerId,
+      name,
+      drinks: 0,
+      color: (i % 5) as FishColor,
+    })),
     promptCount: 5,
     phase,
     round: {

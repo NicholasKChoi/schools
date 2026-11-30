@@ -156,6 +156,18 @@ describe("wire statuses and bodies", () => {
     expect(annView.viewer).toEqual({ role: "player", playerId: ann.playerId, name: "Ann" });
   });
 
+  it("state gives every player in the view a color from 0 to 4", async () => {
+    const { roomId, host } = await newRoom();
+    for (const name of ["Ann", "Ben", "Cy", "Di", "Ed", "Flo"]) {
+      clock.now += 1_000;
+      await join(roomId, name);
+    }
+
+    const { players } = view(await send("state", { roomId, auth: host }));
+
+    expect(players.map((p) => p.color)).toEqual([0, 1, 2, 3, 4, 0]);
+  });
+
   it("answer returns 200 with the trimmed text as myAnswer", async () => {
     const { roomId, ann } = await startedRoom();
     const res = await send("answer", {
