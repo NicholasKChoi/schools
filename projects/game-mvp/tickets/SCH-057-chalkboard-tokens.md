@@ -91,3 +91,15 @@ Source: reports/SCH-057-review-4.md; review bounced tip dfa38135fe0c7eb45d682474
 - Underspecified: criterion 10 named what the guard must catch only by example (palettes from `theme.css`, a few shadow utilities), so each review found more utilities the hand-written lists missed (rework 1, then review 6: `border-bs`/`border-be`, `scrollbar-thumb`/`scrollbar-track`, `mask-*-from`/`-to`).
 - Changed: Scope 6 and criterion 10 now require the palette names to come from the installed `tailwindcss/colors`, and a coverage test that checks the guard against Tailwind's own class list in both directions (every color utility flagged, no other class flagged), plus variant and opacity-modifier source forms. The prefix-matching approach is left to the implementer.
 - Still stands: everything on `sch-057-chalkboard-tokens` except `src/palette-guard.test.ts`. Its scan, `dark:`, `--background`/`--foreground`, and file-listing tests stay; only the matcher and its detect coverage change. The mutation record for that file is redone at the new tip.
+
+## Rework 2 - 2026-11-29 (review)
+
+Source: reports/SCH-057-review-10.md; review bounced tip 1de083fd98351b158e6109041b687440e8c0dfdc.
+
+### Findings
+
+- `src/palette-guard.test.ts:77`: the coverage test builds its expected set from `palettes`, the same variable the matcher's names come from, so replacing the read with the old 22-name list still passes it (only the `olive` check fails). Criterion 10's "replacing the read with the old 22-name list fails the coverage test" does not hold.
+
+### Required fixes
+
+- [ ] src/palette-guard.test.ts:87 - In the "flags every color utility prefix with every palette, shade, white and black" test, after the :87 prefix precondition, add `const classListPalettes = [...new Set(classNames.flatMap((name) => /^bg-([a-z]+)-500$/.exec(name)?.[1] ?? []))];` and `expect([...PALETTE_NAMES].sort()).toEqual(classListPalettes.sort());`. At 4.3.3 both sides hold the same 26 names, so it passes at the tip. Record a break that replaces the palette read at :14-16 with the same entries filtered to the old 22 names: the new assertion fails on its own line (22 against 26). Quote the new `mutation-items.sh` hash in Mutation checks.

@@ -37,9 +37,9 @@ Statuses: `draft` → `spec_ready` → `ready` → `in_progress` → `needs_revi
 | SCH-054 | Pop culture prompt pack | M4 | M4.3 | | standard | SCH-053 | | sch-054-pop-culture-pack | 50d4edf3f580648a080a32792705db5ea6cd347b | integrated | 1 | 50 | tickets/SCH-054-pop-culture-pack.md |
 | SCH-055 | Password-gated pack picker on the create form | M4 | M4.1,M4.2 | | high | SCH-051,SCH-052,SCH-053 | | sch-055-pack-picker | 267cc92a3223a8fb712e5b69693ede6bffd3abed | integrated | | 51 | tickets/SCH-055-pack-picker.md |
 | SCH-058 | Each player's fish color, assigned at join | M5 | M5.1 | | standard | none | | sch-058-fish-color | ec248fd37e924eca1ef059f613df175ec8a38b59 | integrated | 1 | 52 | tickets/SCH-058-fish-color.md |
-| SCH-057 | Chalkboard tokens, token swap, bubble loader, e2e look helpers | M5 | M5.1,M5.6 | | standard | none | | sch-057-chalkboard-tokens | 6ad942d99528084d181826b42588bc433659548d | rework | 2 | | tickets/SCH-057-chalkboard-tokens.md |
-| SCH-059 | Shared Fish and FishSchool components, home header fish | M5 | M5.1,M5.2,M5.6 | | low | SCH-057,SCH-058 | | | | spec_ready | | | tickets/SCH-059-fish-components.md |
-| SCH-060 | Voice pass for loading, errors, join, create, confirm labels, and README tone guide | M5 | M5.2,M5.4,M5.6 | | standard | SCH-057,SCH-058 | | | | spec_ready | | | tickets/SCH-060-voice-pass.md |
+| SCH-057 | Chalkboard tokens, token swap, bubble loader, e2e look helpers | M5 | M5.1,M5.6 | | standard | none | | sch-057-chalkboard-tokens | cab09b6fb36194b3abcdea5baee6c99a9574b6a2 | integrated | 3 | 53 | tickets/SCH-057-chalkboard-tokens.md |
+| SCH-059 | Shared Fish and FishSchool components, home header fish | M5 | M5.1,M5.2,M5.6 | | low | SCH-057,SCH-058 | | | | ready | | | tickets/SCH-059-fish-components.md |
+| SCH-060 | Voice pass for loading, errors, join, create, confirm labels, and README tone guide | M5 | M5.2,M5.4,M5.6 | | standard | SCH-057,SCH-058 | | | | ready | | | tickets/SCH-060-voice-pass.md |
 | SCH-061 | Reveal: schools of fish, SCHOOLED stamp, lone fish | M5 | M5.3,M5.2,M5.6 | | standard | SCH-057,SCH-058,SCH-059 | | | | spec_ready | | | tickets/SCH-061-reveal-schools.md |
 | SCH-064 | Load the three chalkboard font faces | M5 | M5.1 | | standard | SCH-057,SCH-059,SCH-060,SCH-063 | | | | spec_ready | | | tickets/SCH-064-chalkboard-fonts.md |
 | SCH-063 | Report card: fish tally, Most schooled and Teacher's pet | M5 | M5.5,M5.2,M5.6 | | standard | SCH-058,SCH-059,SCH-060 | | | | spec_ready | | | tickets/SCH-063-report-card.md |

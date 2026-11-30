@@ -67,19 +67,3 @@ An example, one of three items split from a backlog triage:
     - A deleted build's link shows a blank page instead of "not found". Low.
 
 next: Q59
-
-## Q58: Wake lock backlog item: how to handle it?
-kind: decision
-blocks: none
-options: A) Milestone: fold into the next milestone | B) Standalone feature: lock only while answering | C) Drop
-recommendation: A: it changes visible behavior and needs the hold-duration decision
-research: reports/SCH-065-ticket-1.md
-priority: low
-thread: 1576783998871670816
-
-Backlog item: keep phone screens awake during a round (Screen Wake Lock). The ticket agent says it cannot be a chore: it changes what players see, so it needs a milestone or a decision.
-- No wakeLock exists in src/. Estimated 40-60 lines, low-standard risk.
-- Open: hold the lock only while answering, or in every phase of a started game? Battery cost on a 2-hour evening acceptable?
-- Report: reports/SCH-065-ticket-1.md
-
-### Answer
