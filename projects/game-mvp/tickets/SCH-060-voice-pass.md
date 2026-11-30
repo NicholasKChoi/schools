@@ -80,3 +80,20 @@ none
 - Underspecified: the How to play criterion required the matching bullet to say "schooled" while Scope 9's proposed bullet ("That costs you one.") had none, and no test rule replaced the old drink row; the e2e loading step left out the stored session `RoomGate` needs, and the Tone section did not say it governs in-game copy.
 - Changed: Scope 9 states the content rule and proposes "Match someone and you joined a school. You got schooled."; Scope 10 and 12 and the How to play, Tone, and look-copy criteria are tagged `(respec 1)`. The "Join" accessible name stays (owner decision B1).
 - Branch work: no task branch exists yet; nothing to keep or discard.
+
+## Rework 1 - 2026-11-29 (review)
+
+Source: reports/SCH-060-review-6.md; passed tips: none; bounced tip: d46aebd9700e914f58bda6abf9ed4298d6e72639
+
+### Findings
+
+1. create-room-form.tsx:535 bubble loader invisible on the teal Create button (criterion 8).
+2. host-controls.test.tsx:266 deleted pre-existing assertion; only string/query edits allowed.
+3. confirm-action.test.tsx:82 focus table not run with custom labels (criterion 11).
+4. look-copy.spec.ts:52 test name claims a position no assertion checks.
+
+### Required fixes
+- [ ] src/components/create-room-form.tsx:535 - Make the submitting Create button's bubbles visible on the teal button without changing `BubbleLoader`'s `{}` contract, e.g. wrap the loader as `<span className="[&_i]:border-current"><BubbleLoader /></span>` (or add `[&_i]:border-current` to the button's className) so the bubbles take the button's `text-bg` color; today their border equals the button background (rgb(143, 227, 214)) in both themes.
+- [ ] src/components/room/host-controls.test.tsx:266 - Restore the deleted pre-existing assertion right after `close();` as `expect(named("Yes, end it")).toBeNull();`, and record its mutation row: break `cancel()` in confirm-action.tsx:36 by dropping `setOpen(false)`; the restored line fails first ("Yes, end it" present before close at :264, expected null after).
+- [ ] src/components/room/confirm-action.test.tsx:82 - Run the existing `ConfirmAction focus` table with custom labels: add a labels column (`undefined` and `{ confirmLabel: "Yes", cancelLabel: "Never mind" }`) over all four Cancel/Escape × subject rows, querying `named(cancelLabel ?? "Cancel")` and `named(confirmLabel ?? "Confirm")` (the subject Escape row keeps `/^Confirm/`), delete the separate test at :72-79, and record mutation rows for the new rows.
+- [ ] e2e/look-copy.spec.ts:52 - Rename the test to "the removed notice shows with the join form and fits both themes" (or keep the name and add a bounding-box assertion that the notice's y is less than the Room password field's y, which fails if room-screen.tsx renders the notice after `<JoinForm>`), and update its mutation row.
