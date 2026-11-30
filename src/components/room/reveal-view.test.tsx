@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { reviewRound, type ApiResult } from "@/lib/client/api";
-import type { FishColor } from "@/lib/game/fish-color";
+import { fallbackFishColor, type FishColor } from "@/lib/game/fish-color";
 import type { GamePhase, MergeSuggestion, RevealEntry, RoomView, Session } from "@/lib/game/types";
 import { RevealView } from "./reveal-view";
 import { makeRoomView, ROOM_ID } from "./room-view-fixture";
@@ -65,37 +65,69 @@ afterEach(() => {
   cleanup();
 });
 
-const sectionNames = (section: HTMLElement) =>
-  Array.from(section.querySelectorAll("li"), (li) => li.firstElementChild?.textContent);
+const cardsOf = (container: HTMLElement) => Array.from(container.querySelectorAll<HTMLElement>("ol > li"));
+const nameElements = (card: HTMLElement) =>
+  Array.from(card.querySelectorAll("p.font-medium > span > span:first-child, li > span:first-child"), (n) => n.textContent);
+const fishOf = (card: HTMLElement) => Array.from(card.querySelectorAll<SVGElement>("svg"));
+const fishColors = (card: HTMLElement) => fishOf(card).map((fish) => fish.style.color);
+const stampsOf = (card: HTMLElement) =>
+  Array.from(card.querySelectorAll('[aria-hidden="true"]')).filter((el) => (el.textContent ?? "").includes("−1"));
+const cardHeadings = (card: HTMLElement) => Array.from(card.querySelectorAll("h3"), (h) => h.textContent);
+const cssVar = (color: FishColor) => `var(--f${color + 1})`;
 
-const unschooledRows = (container: HTMLElement) =>
-  Array.from(container.querySelectorAll("ol > li > ul > li"), (li) => `${li.children[0].textContent}${li.children[1].textContent}`);
+const mk = (playerId: string, name: string, answer: string | null, group: number | null, extra: Partial<RevealEntry> = {}): RevealEntry => ({
+  playerId,
+  name,
+  answer,
+  group,
+  schooled: answer === null || group === null || Boolean(extra.schooled),
+  ...extra,
+});
 
 describe("RevealView entries", () => {
-  it("renders one section per schooled group in server order, with a heading, names and one marker", () => {
+  it("renders a school as one section with the server heading, a stamp, member-colored fish in order and one hidden marker", () => {
     const { container } = renderReveal(makeView("revealed", hostViewer), hostSession);
 
     expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("Name a food");
-    const sections = Array.from(container.querySelectorAll("ol > li > section"), (s) => s as HTMLElement);
-    expect(sections).toHaveLength(2);
+    const cards = cardsOf(container);
+    expect(cards).toHaveLength(4);
+    const [tacos, mia, bob, none] = cards;
 
-    const [tacos, none] = sections;
-    expect(within(tacos).getAllByRole("heading").map((h) => [h.tagName, h.textContent])).toEqual([["H3", "taco"]]);
-    expect(sectionNames(tacos)).toEqual(["Zoe", "Ann"]);
+    expect(tacos.querySelectorAll("section")).toHaveLength(1);
+    expect(cardHeadings(tacos)).toEqual(["taco"]);
+    expect(nameElements(tacos)).toEqual(["Zoe", "Ann"]);
+    expect(fishColors(tacos)).toEqual([cssVar(0), cssVar(1)]);
+    expect(stampsOf(tacos).map((s) => s.textContent)).toEqual(["SCHOOLED −1"]);
     expect(within(tacos).getAllByText("Schooled!")).toHaveLength(1);
     expect(tacos.textContent).not.toMatch(/tacos|Taco/);
 
-    expect(within(none).getByRole("heading").textContent).toBe("No answer");
-    expect(sectionNames(none)).toEqual(["Eve"]);
-    expect(within(none).getAllByText("Schooled!")).toHaveLength(1);
+    expect([mia, bob].map((card) => card.querySelectorAll("section").length)).toEqual([0, 0]);
+    expect(cardHeadings(none)).toEqual(["No answer"]);
+    expect(nameElements(none)).toEqual(["Eve"]);
+    expect(screen.getAllByText("Schooled!")).toHaveLength(2);
   });
 
-  it("renders an unschooled entry as name and answer with no marker or section heading", () => {
+  it("separates the names of a school with a middle dot", () => {
+    const { container } = renderReveal(makeView("revealed", playerViewer), playerSession);
+
+    expect(container.querySelector("p.font-medium")?.textContent).toBe("Zoe · Ann");
+  });
+
+  it("renders each lone answer as its own card with a flipped bobbing fish in the player's color, a caption, the name and the answer once", () => {
     const { container } = renderReveal(makeView("revealed", hostViewer), hostSession);
 
-    expect(unschooledRows(container)).toEqual(["MiaPizza", "BobPIZZA"]);
-    expect(screen.getAllByRole("heading").map((h) => h.textContent)).toEqual(["Name a food", "taco", "No answer"]);
-    expect(screen.getAllByText("Schooled!")).toHaveLength(2);
+    const [, mia, bob] = cardsOf(container);
+    expect(mia.textContent).toContain("Swam alone. Safe.");
+    expect(mia.textContent?.match(/Pizza/g)).toHaveLength(1);
+    expect(bob.textContent?.match(/PIZZA/g)).toHaveLength(1);
+    expect(fishColors(mia)).toEqual([cssVar(2)]);
+    expect(fishColors(bob)).toEqual([cssVar(3)]);
+    expect(fishOf(mia)[0].getAttribute("class")).toContain("motion-safe:animate-bobflip");
+    for (const card of [mia, bob]) {
+      expect(stampsOf(card)).toHaveLength(0);
+      expect(within(card).queryByText("Schooled!")).toBeNull();
+      expect(card.querySelectorAll("h3")).toHaveLength(0);
+    }
   });
 
   it("falls back to the first entry's answer as the heading when a stored reveal has no heading", () => {
@@ -104,67 +136,113 @@ describe("RevealView entries", () => {
 
     expect(screen.getByRole("heading", { level: 3, name: "Taco" })).toBeTruthy();
   });
+
+  it("draws an entry whose player left the room in the id's fallback color", () => {
+    const stray = "zzzzzzzzzzzz";
+    expect(fallbackFishColor(stray)).not.toBe(0);
+    const view = makeView("revealed", playerViewer, [mk(stray, "Zed", "Taco", 0)]);
+    const { container } = renderReveal({ ...view, players: [] }, playerSession);
+
+    expect(fishColors(cardsOf(container)[0])).toEqual([cssVar(fallbackFishColor(stray))]);
+  });
+});
+
+describe("RevealView stamps", () => {
+  const school = (group: number, ...names: string[]): RevealEntry[] =>
+    names.map((name) => mk(`${name}${group}`.padEnd(12, "x"), name, `Answer ${group}`, group, { schooled: true }));
+  const lone = mk("llllllllllll", "Lou", "Solo", 5);
+  const none = mk("nnnnnnnnnnnn", "Nia", null, null);
+  const rejected = mk("rrrrrrrrrrrr", "Ray", "Spam", null, { rejected: true });
+
+  it("reads SCHOOLED on the first school in render order, SEE ME on each later one, and none on other cards", () => {
+    const entries = [lone, ...school(1, "Ann", "Bea"), ...school(2, "Cal", "Dee"), ...school(3, "Eli", "Fay"), none, rejected];
+    const { container } = renderReveal(makeView("revealed", playerViewer, entries), playerSession);
+
+    const cards = cardsOf(container);
+    expect(cards).toHaveLength(6);
+    expect(cards.map((card) => stampsOf(card).map((s) => s.textContent))).toEqual([
+      [],
+      ["SCHOOLED −1"],
+      ["SEE ME −1"],
+      ["SEE ME −1"],
+      [],
+      [],
+    ]);
+  });
+
+  it("hides every stamp from assistive tech so Schooled! is read once per school", () => {
+    renderReveal(makeView("revealed", playerViewer, [...school(1, "Ann", "Bea"), ...school(2, "Cal", "Dee")]), playerSession);
+
+    const stamps = screen.getAllByText(/^(SCHOOLED|SEE ME)/);
+    expect(stamps).toHaveLength(2);
+    expect(stamps.map((stamp) => stamp.getAttribute("aria-hidden"))).toEqual(["true", "true"]);
+    expect(screen.getAllByText("Schooled!")).toHaveLength(2);
+  });
+
+  it.each<[string, number, number]>([
+    ["8 members", 8, 0],
+    ["9 members", 9, 1],
+  ])("caps the fish of a school at 8 and shows the count past it: %s", (_name, size, counts) => {
+    const names = Array.from({ length: size }, (_, i) => `Pal${i}`);
+    const { container } = renderReveal(makeView("revealed", playerViewer, school(1, ...names)), playerSession);
+
+    const card = cardsOf(container)[0];
+    expect(fishOf(card)).toHaveLength(8);
+    expect(card.textContent?.match(/×/g)?.length ?? 0).toBe(counts);
+    if (counts) expect(card.textContent).toContain("×9");
+    expect(nameElements(card)).toEqual(names);
+  });
+});
+
+describe("RevealView lone answers", () => {
+  it("renders two lone answers the server grouped apart as two cards, never merged by text", () => {
+    const entries = [mk("aaaaaaaaaaaa", "Ann", "Pizza", 1), mk("bbbbbbbbbbbb", "Bob", "PIZZA", 2)];
+    const { container } = renderReveal(makeView("revealed", playerViewer, entries), playerSession);
+
+    const cards = cardsOf(container);
+    expect(cards).toHaveLength(2);
+    expect(cards.map((card) => stampsOf(card).length)).toEqual([0, 0]);
+  });
 });
 
 describe("RevealView phrases", () => {
-  const withPhrase = (entry: RevealEntry, phrase?: string): RevealEntry => ({ ...entry, phrase });
-  const phraseEntries = (): RevealEntry[] => [
-    withPhrase(defaultEntries[0], "Phrase for the tacos"),
-    withPhrase(defaultEntries[1], "Phrase for the tacos"),
-    withPhrase(defaultEntries[2], "Stray unschooled phrase"),
-    withPhrase(defaultEntries[3], "Stray unschooled phrase"),
-    withPhrase(defaultEntries[4], "Phrase for the quiet ones"),
-  ];
+  it("renders none of an entry's phrase anywhere", () => {
+    const withPhrase = defaultEntries.map((entry) => ({ ...entry, phrase: `Phrase for ${entry.name}` }));
+    const rejected = mk("rrrrrrrrrrrr", "Ray", "Spam", null, { rejected: true, phrase: "Phrase for Ray" });
+    const { container } = renderReveal(makeView("revealed", hostViewer, [...withPhrase, rejected]), hostSession);
 
-  it("shows each group's server phrase once, inside its own section, and none in an unschooled row", () => {
-    const { container } = renderReveal(makeView("revealed", hostViewer, phraseEntries()), hostSession);
-
-    const [tacos, none] = Array.from(container.querySelectorAll<HTMLElement>("ol > li > section"));
-    expect(within(tacos).getAllByText("Phrase for the tacos")).toHaveLength(1);
-    expect(within(tacos).queryByText("Phrase for the quiet ones")).toBeNull();
-    expect(within(none).getAllByText("Phrase for the quiet ones")).toHaveLength(1);
-    expect(within(none).queryByText("Phrase for the tacos")).toBeNull();
-    expect(screen.getAllByText(/^Phrase for/)).toHaveLength(2);
-    expect(screen.queryByText("Stray unschooled phrase")).toBeNull();
-    expect(sectionNames(tacos)).toEqual(["Zoe", "Ann"]);
-    expect(unschooledRows(container)).toEqual(["MiaPizza", "BobPIZZA"]);
-  });
-
-  it("renders a stored reveal without a phrase with no phrase text and no extra paragraph", () => {
-    const { container } = renderReveal(makeView("revealed", hostViewer), hostSession);
-
-    expect(container.querySelectorAll("ol > li > section p")).toHaveLength(0);
-    expect(screen.queryByText(/phrase/i)).toBeNull();
+    expect(container.textContent).not.toMatch(/Phrase for/);
   });
 });
 
 describe("RevealView no-answer entries", () => {
-  const noAnswer = (playerId: string, name: string): RevealEntry => ({
-    playerId,
-    name,
-    answer: null,
-    group: null,
-    schooled: true,
-  });
-  const taco = { playerId: "tttttttttttt", name: "Tom", answer: "Taco", group: 0, schooled: false };
+  const noAnswer = (playerId: string, name: string): RevealEntry => mk(playerId, name, null, null);
+  const taco = mk("tttttttttttt", "Tom", "Taco", 0);
 
-  it("shows neighbouring no-answer entries as one section", () => {
+  it("shows neighbouring no-answer entries as one card", () => {
     const view = makeView("revealed", hostViewer, [taco, noAnswer("n1n1n1n1n1n1", "Nia"), noAnswer("n2n2n2n2n2n2", "Ned")]);
     const { container } = renderReveal(view, hostSession);
 
-    const sections = container.querySelectorAll<HTMLElement>("ol > li > section");
-    expect(sections).toHaveLength(1);
-    expect(sectionNames(sections[0])).toEqual(["Nia", "Ned"]);
+    const cards = cardsOf(container);
+    expect(cards).toHaveLength(2);
+    expect(nameElements(cards[1])).toEqual(["Nia", "Ned"]);
   });
 
-  it("shows a lone no-answer entry as a section headed no answer with one marker", () => {
+  it("shows a no-answer run as a muted outline belly-up fish, a caption, a heading, a hidden marker and no stamp", () => {
     const view = makeView("revealed", hostViewer, [taco, noAnswer("n1n1n1n1n1n1", "Nia")]);
     const { container } = renderReveal(view, hostSession);
 
-    const section = container.querySelector<HTMLElement>("ol > li > section")!;
-    expect(within(section).getByRole("heading", { level: 3 }).textContent).toBe("No answer");
-    expect(sectionNames(section)).toEqual(["Nia"]);
-    expect(within(section).getAllByText("Schooled!")).toHaveLength(1);
+    const [lone, none] = cardsOf(container);
+    expect(cardHeadings(none)).toEqual(["No answer"]);
+    expect(none.textContent).toContain("Floating.");
+    expect(within(none).getAllByText("Schooled!")).toHaveLength(1);
+    expect(stampsOf(none)).toHaveLength(0);
+    const [fish] = fishOf(none);
+    expect(fishOf(none)).toHaveLength(1);
+    expect(fish.style.color).toBe("var(--ink-soft)");
+    expect(fish.querySelector("path[fill='none']")).not.toBeNull();
+    expect(fish.style.transform).toBe("rotate(180deg)");
+    expect(fishOf(lone)[0].style.transform).toBe("");
   });
 });
 
@@ -184,15 +262,8 @@ describe("RevealView role", () => {
 });
 
 describe("RevealView rejected section", () => {
-  const rejectedEntry = (playerId: string, name: string, answer: string, group: number | null): RevealEntry => ({
-    playerId,
-    name,
-    answer,
-    group,
-    schooled: true,
-    rejected: true,
-    phrase: "Nothing to see here",
-  });
+  const rejectedEntry = (playerId: string, name: string, answer: string, group: number | null): RevealEntry =>
+    mk(playerId, name, answer, group, { schooled: true, rejected: true });
   const entries: RevealEntry[] = [
     { playerId: "mmmmmmmmmmmm", name: "Mia", answer: "Pizza", group: 1, schooled: false },
     { playerId: "eeeeeeeeeeee", name: "Eve", answer: null, group: null, schooled: true },
@@ -200,61 +271,99 @@ describe("RevealView rejected section", () => {
     rejectedEntry("xxxxxxxxxxxx", "Rex", "Eggs", 7),
   ];
 
-  it.each<[string, RoomView["viewer"], Session]>([
-    ["host", hostViewer, hostSession],
-    ["player", playerViewer, playerSession],
-  ])("renders every rejected entry as one section after the no-answer section for a %s", (_name, viewer, session) => {
+  it.each<[string, RoomView["viewer"], Session, boolean]>([
+    ["host", hostViewer, hostSession, true],
+    ["player", playerViewer, playerSession, false],
+  ])("renders every rejected entry as one card after the no-answer card for a %s", (_name, viewer, session, undo) => {
     const { container } = renderReveal(makeView("revealed", viewer, entries), session);
 
-    const sections = Array.from(container.querySelectorAll<HTMLElement>("ol > li > section"));
-    expect(sections.map((s) => within(s).getByRole("heading").textContent)).toEqual(["No answer", "Rejected"]);
-    const rejected = sections[1];
-    expect(sectionNames(rejected)).toEqual(["Ray", "Rex"]);
+    const cards = cardsOf(container);
+    expect(cards.map((card) => cardHeadings(card)[0] ?? null)).toEqual([null, "No answer", "Rejected"]);
+    const rejected = cards[2];
+    expect(nameElements(rejected)).toEqual(["Ray", "Rex"]);
     expect(Array.from(rejected.querySelectorAll("del"), (d) => d.textContent)).toEqual(["Spam", "Eggs"]);
     expect(within(rejected).getAllByText("Schooled!")).toHaveLength(1);
-    expect(within(rejected).getAllByText("Nothing to see here")).toHaveLength(1);
-    expect(unschooledRows(container)).toEqual(["MiaPizza"]);
-    expect(sectionNames(sections[0])).toEqual(["Eve"]);
+    expect(within(rejected).getAllByText("Disqualified by the host.")).toHaveLength(1);
+    expect(stampsOf(rejected)).toHaveLength(0);
+    expect(within(rejected).queryAllByRole("button", { name: /^Undo/ }).length > 0).toBe(undo);
+    expect(nameElements(cards[1])).toEqual(["Eve"]);
+  });
+
+  it("draws one fish per rejected entry in that player's color, each with a red bar", () => {
+    const view = makeView("revealed", playerViewer, entries);
+    const { container } = renderReveal(view, playerSession);
+
+    const rejected = cardsOf(container)[2];
+    expect(fishColors(rejected)).toEqual([cssVar(2), cssVar(3)]);
+    const bars = Array.from(rejected.querySelectorAll<HTMLElement>("span.bg-red"));
+    expect(bars).toHaveLength(2);
+    expect(bars.map((bar) => bar.style.transform)).toEqual(["rotate(-14deg)", "rotate(-14deg)"]);
   });
 
   it.each<[string, RevealEntry]>([
-    ["a schooled section", { playerId: "ssssssssssss", name: "Sue", answer: "Taco", group: 4, schooled: true }],
-    ["an unschooled row", { playerId: "uuuuuuuuuuuu", name: "Uma", answer: "Taco", group: 4, schooled: false }],
+    ["a schooled card", mk("ssssssssssss", "Sue", "Taco", 4, { schooled: true })],
+    ["a lone card", mk("uuuuuuuuuuuu", "Uma", "Taco", 4)],
   ])("does not group a rejected entry into %s that has the same group", (_name, neighbour) => {
     const view = makeView("revealed", playerViewer, [neighbour, rejectedEntry("rrrrrrrrrrrr", "Ray", "Spam", 4)]);
     const { container } = renderReveal(view, playerSession);
 
-    const rejected = Array.from(container.querySelectorAll<HTMLElement>("ol > li > section")).filter(
-      (s) => within(s).queryByRole("heading", { name: "Rejected" }) !== null,
-    );
+    const rejected = cardsOf(container).filter((card) => cardHeadings(card).includes("Rejected"));
     expect(rejected).toHaveLength(1);
-    expect(sectionNames(rejected[0])).toEqual(["Ray"]);
+    expect(nameElements(rejected[0])).toEqual(["Ray"]);
     expect(container.textContent).toContain(neighbour.name);
   });
 
-  it("renders no Rejected section when no entry is rejected", () => {
+  it("renders no Rejected card when no entry is rejected", () => {
     renderReveal(makeView("revealed", playerViewer), playerSession);
 
     expect(screen.queryByText("Rejected")).toBeNull();
   });
+});
 
-  it("renders no phrase text and no placeholder when the rejected entries have no phrase", () => {
-    const bare = entries.map((e) => ({ ...e, phrase: undefined }));
-    const { container } = renderReveal(makeView("revealed", playerViewer, bare), playerSession);
+describe("RevealView motion and keys", () => {
+  const sameNodes = (a: HTMLElement[], b: HTMLElement[]) => a.length === b.length && a.every((node, i) => node === b[i]);
 
-    expect(container.querySelectorAll("ol > li > section p")).toHaveLength(0);
+  it("keeps every card's DOM node across a re-render of an equal view", () => {
+    const { container, rerender } = renderReveal(makeView("revealed", hostViewer), hostSession);
+    const before = cardsOf(container);
+
+    const next = makeView("revealed", hostViewer, defaultEntries.map((entry) => ({ ...entry })));
+    rerender(<RevealView view={next} roomId={ROOM_ID} session={hostSession} applyView={vi.fn()} refresh={vi.fn()} />);
+
+    expect(before).toHaveLength(4);
+    expect(sameNodes(before, cardsOf(container))).toBe(true);
+  });
+
+  it("keeps the other cards' nodes when a player joins a later card", () => {
+    const { container, rerender } = renderReveal(makeView("revealed", hostViewer), hostSession);
+    const before = cardsOf(container);
+
+    const joined = [...defaultEntries.slice(0, 3), mk("bbbbbbbbbbbb", "Bob", "PIZZA", 2, { schooled: true }), mk("cccccccccccc", "Cy", "PIZZA", 2, { schooled: true }), defaultEntries[4]];
+    const next = makeView("revealed", hostViewer, joined);
+    rerender(<RevealView view={next} roomId={ROOM_ID} session={hostSession} applyView={vi.fn()} refresh={vi.fn()} />);
+
+    const after = cardsOf(container);
+    expect(nameElements(after[2])).toEqual(["Bob", "Cy"]);
+    expect(sameNodes([before[0], before[1], before[3]], [after[0], after[1], after[3]])).toBe(true);
+  });
+
+  it("puts every animation behind motion-safe and staggers card n by n times 80 ms, with each stamp a little later", () => {
+    const entries = [...defaultEntries, mk("rrrrrrrrrrrr", "Ray", "Spam", null, { rejected: true })];
+    const { container } = renderReveal(makeView("revealed", playerViewer, entries), playerSession);
+
+    const animated = Array.from(container.querySelectorAll("[class]"), (el) => el.getAttribute("class") ?? "")
+      .flatMap((classes) => classes.split(/\s+/))
+      .filter((cls) => cls.includes("animate-"));
+    expect(animated.length).toBeGreaterThan(4);
+    expect(animated.filter((cls) => !cls.startsWith("motion-safe:animate-"))).toEqual([]);
+
+    const cards = cardsOf(container);
+    expect(cards.map((card) => card.style.animationDelay)).toEqual(["0ms", "80ms", "160ms", "240ms", "320ms"]);
+    expect(stampsOf(cards[0]).map((stamp) => (stamp as HTMLElement).style.animationDelay)).toEqual(["150ms"]);
   });
 });
 
 describe("RevealView review controls", () => {
-  const mk = (playerId: string, name: string, answer: string | null, group: number | null, extra: Partial<RevealEntry> = {}): RevealEntry => ({
-    playerId,
-    name,
-    answer,
-    group,
-    schooled: answer === null || group === null || Boolean(extra.schooled),
-    ...extra,
-  });
   const reviewEntries: RevealEntry[] = [
     mk("zzzzzzzzzzzz", "Zoe", "Taco", 3, { schooled: true, heading: "taco", merged: true }),
     mk("aaaaaaaaaaaa", "Ann", "tacos", 3, { schooled: true, heading: "taco", merged: true }),
