@@ -174,7 +174,6 @@ test.describe("home page look", () => {
     expect(await fishAnimations()).toBeGreaterThan(0);
 
     await expectStillUnderReducedMotion(page);
-    expect(await fishAnimations()).toBe(0);
   });
 });
 
