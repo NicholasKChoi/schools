@@ -83,7 +83,7 @@ test.describe("home page look", () => {
     }
   });
 
-  test("the h1 and body stacks start with their loaded face and keep the mockup fallbacks after it", async ({ page }) => {
+  test("the h1 and body stacks no longer start with the literal family names and keep the mockup fallbacks", async ({ page }) => {
     const h1Family = await page.getByRole("heading", { level: 1 }).evaluate((el) => getComputedStyle(el).fontFamily);
     const bodyFamily = await bodyStyle(page, "fontFamily");
 
