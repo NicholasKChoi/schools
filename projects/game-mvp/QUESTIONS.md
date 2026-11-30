@@ -43,6 +43,8 @@ Each item has this shape:
     research: <report path relative to PROJECT_DIR>
     priority: high | standard | low   (optional; orders the queue, default standard)
     queued: yes                       (board.py only: over PROJECT.md maxOpenQuestions, not posted yet)
+    followup: Q<m>                    (optional; the item this one continues: the bot posts this item
+                                      in Q<m>'s thread and keeps the thread open until this item closes)
     thread: <Discord thread id; bot only>
     answered: <UTC time> <source>
 
