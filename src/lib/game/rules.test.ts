@@ -496,9 +496,10 @@ describe("buildRoomView per phase", () => {
   it("gives a record without a stored color the fallback color and keeps a stored one", () => {
     const stored = ((fallbackFishColor("pa") + 1) % 5) as FishColor;
     const view = buildRoomView(
-      viewInput({ players: [{ ...ann, color: stored }, player("pb", "Bob", 7_770_002)] }),
+      viewInput({ players: [{ ...ann, color: stored }, player("pc", "Cy", 7_770_002)] }),
     );
-    expect(view.players.map((p) => p.color)).toEqual([stored, fallbackFishColor("pb")]);
+    expect(fallbackFishColor("pc")).not.toBe(0);
+    expect(view.players.map((p) => p.color)).toEqual([stored, fallbackFishColor("pc")]);
   });
 
   it("leaves removed players out of players but keeps the round's ids", () => {
