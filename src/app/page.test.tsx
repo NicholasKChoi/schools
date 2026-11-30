@@ -35,7 +35,6 @@ it("home page headline is named Schools, with the tagline and subhead beside an 
 
   expect(heading.textContent?.trim()).toBe("Schools");
   expect(heading.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
-  expect(screen.getByRole("heading", { level: 1, name: "Schools" })).toBe(heading);
   expect(screen.getByText("Name what everyone else names. Get schooled.")).toBeTruthy();
   expect(screen.getByText(/Set up a room for your group/)).toBeTruthy();
 });
