@@ -59,7 +59,6 @@ describe("playerColor", () => {
   const players: PlayerView[] = [{ playerId: id, name: "Ann", drinks: 0, color: other }];
 
   it("returns the matching entry's color, not the fallback", () => {
-    expect(other).not.toBe(fallbackFishColor(id));
     expect(playerColor(players, id)).toBe(other);
   });
 

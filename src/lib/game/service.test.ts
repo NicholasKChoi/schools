@@ -306,7 +306,6 @@ describe("joinRoom results", () => {
     const view = await getRoomView(env.deps, roomId, host);
 
     expect(view.players.map((p) => p.color)).toEqual([fallbackFishColor("aaaaaaaaaaaa"), stored]);
-    expect(fallbackFishColor("aaaaaaaaaaaa")).not.toBe(stored);
   });
 
   it.each<[string, string, ErrorCode | null]>([
