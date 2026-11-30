@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
+import { fallbackFishColor, type FishColor } from "./fish-color";
 import { ROUND_GRACE_MS } from "./limits";
 import { applyReview } from "./review";
 import {
@@ -31,18 +32,20 @@ const player = (
   playerId: string,
   name: string,
   joinedAt: number,
+  color?: FishColor,
 ): PlayerRecord => ({
   playerId,
   name,
   nameKey: `namekey-secret-${playerId}`,
   joinedAt,
   tokenHash: `tokenhash-secret-${playerId}`,
+  ...(color === undefined ? {} : { color }),
 });
 
-const ann = player("pa", "Ann", 7_770_001);
-const bob = player("pb", "Bob", 7_770_002);
-const cy = player("pc", "Cy", 7_770_002);
-const dee = player("pd", "Dee", 7_770_003);
+const ann = player("pa", "Ann", 7_770_001, 0);
+const bob = player("pb", "Bob", 7_770_002, 1);
+const cy = player("pc", "Cy", 7_770_002, 2);
+const dee = player("pd", "Dee", 7_770_003, 3);
 // Unsorted, with a joinedAt tie (Bob, Cy) that only the playerId breaks.
 const unsortedPlayers = [dee, cy, ann, bob];
 
@@ -393,10 +396,10 @@ describe("buildRoomView visibility", () => {
   const playersIn = (phase: GamePhase) => {
     const drinks = phase === "revealed" ? 1 : 0;
     return [
-      { playerId: "pa", name: "Ann", drinks },
-      { playerId: "pb", name: "Bob", drinks: 0 },
-      { playerId: "pc", name: "Cy", drinks },
-      { playerId: "pd", name: "Dee", drinks: 0 },
+      { playerId: "pa", name: "Ann", drinks, color: 0 },
+      { playerId: "pb", name: "Bob", drinks: 0, color: 1 },
+      { playerId: "pc", name: "Cy", drinks, color: 2 },
+      { playerId: "pd", name: "Dee", drinks: 0, color: 3 },
     ];
   };
   const baseView = {
@@ -480,22 +483,30 @@ describe("buildRoomView per phase", () => {
     expect(view.round?.myAnswer).toBe(expected);
   });
 
-  it("lists players by join order, then playerId, with only playerId, name, and drinks", () => {
+  it("lists players by join order, then playerId, with only playerId, name, drinks, and color", () => {
     const view = buildRoomView(viewInput());
     expect(view.players).toEqual([
-      { playerId: "pa", name: "Ann", drinks: 0 },
-      { playerId: "pb", name: "Bob", drinks: 0 },
-      { playerId: "pc", name: "Cy", drinks: 0 },
-      { playerId: "pd", name: "Dee", drinks: 0 },
+      { playerId: "pa", name: "Ann", drinks: 0, color: 0 },
+      { playerId: "pb", name: "Bob", drinks: 0, color: 1 },
+      { playerId: "pc", name: "Cy", drinks: 0, color: 2 },
+      { playerId: "pd", name: "Dee", drinks: 0, color: 3 },
     ]);
+  });
+
+  it("gives a record without a stored color the fallback color and keeps a stored one", () => {
+    const stored = ((fallbackFishColor("pa") + 1) % 5) as FishColor;
+    const view = buildRoomView(
+      viewInput({ players: [{ ...ann, color: stored }, player("pb", "Bob", 7_770_002)] }),
+    );
+    expect(view.players.map((p) => p.color)).toEqual([stored, fallbackFishColor("pb")]);
   });
 
   it("leaves removed players out of players but keeps the round's ids", () => {
     const input = phaseInput("revealed", hostViewer);
     const view = buildRoomView({ ...input, doc: { ...input.doc, removedPlayerIds: ["pd", "pb"] } });
     expect(view.players).toEqual([
-      { playerId: "pa", name: "Ann", drinks: 1 },
-      { playerId: "pc", name: "Cy", drinks: 1 },
+      { playerId: "pa", name: "Ann", drinks: 1, color: 0 },
+      { playerId: "pc", name: "Cy", drinks: 1, color: 2 },
     ]);
     expect(view.round?.playerIds).toEqual(["pa", "pb", "pc"]);
   });

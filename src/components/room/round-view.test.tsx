@@ -25,10 +25,10 @@ const hostSession: Session = { role: "host", token: "host-token" };
 const annSession: Session = { role: "player", playerId: ANN, token: "ann-token" };
 
 const players: PlayerView[] = [
-  { playerId: ANN, name: "Annika", drinks: 0 },
-  { playerId: BEN, name: "Benedikt", drinks: 0 },
-  { playerId: CAT, name: "Cosima", drinks: 0 },
-  { playerId: DAN, name: "Dashiell", drinks: 0 },
+  { playerId: ANN, name: "Annika", drinks: 0, color: 0 },
+  { playerId: BEN, name: "Benedikt", drinks: 0, color: 1 },
+  { playerId: CAT, name: "Cosima", drinks: 0, color: 2 },
+  { playerId: DAN, name: "Dashiell", drinks: 0, color: 3 },
 ];
 
 type Viewer = RoomView["viewer"];

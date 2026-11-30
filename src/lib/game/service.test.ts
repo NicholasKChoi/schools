@@ -4,6 +4,7 @@ import { createMemoryRoomStore } from "@/lib/store/memory";
 import type { RoomStore } from "@/lib/store/types";
 import { hashToken, verifyPassword } from "./auth";
 import { GameError, type ErrorCode } from "./errors";
+import { fallbackFishColor, type FishColor } from "./fish-color";
 import {
   HOST_AUTH_ID,
   MAX_PLAYERS,
@@ -256,8 +257,56 @@ describe("joinRoom results", () => {
         nameKey: "bob smith",
         joinedAt: T0 + 5_000,
         tokenHash: hashToken(joined.token),
+        color: 0,
       },
     ]);
+  });
+
+  it("assigns colors in join order, repeating after five records", async () => {
+    const env = setup();
+    const { roomId } = await newRoom(env);
+    for (let i = 0; i < 6; i++) {
+      env.clock.now += 1_000;
+      await join(env, roomId, `p${i}`);
+    }
+
+    const players = await env.inner.listPlayers(roomId);
+    expect(players.map((p) => p.color)).toEqual([0, 1, 2, 3, 4, 0]);
+  });
+
+  it("does not reuse a removed player's slot and keeps every player's color across views", async () => {
+    const env = setup();
+    const { roomId, host } = await newRoom(env);
+    const joinLater = async (name: string) => {
+      env.clock.now += 1_000;
+      return join(env, roomId, name);
+    };
+    const [ann, bob, cy] = [await joinLater("Ann"), await joinLater("Bob"), await joinLater("Cy")];
+    const colorsOf = async () =>
+      Object.fromEntries(
+        (await getRoomView(env.deps, roomId, host)).players.map((p) => [p.playerId, p.color]),
+      );
+    expect(await colorsOf()).toEqual({ [playerId(ann)]: 0, [playerId(bob)]: 1, [playerId(cy)]: 2 });
+
+    await removePlayer(env.deps, roomId, host, { playerId: playerId(bob) });
+    const dee = await joinLater("Dee");
+
+    expect(await colorsOf()).toEqual({ [playerId(ann)]: 0, [playerId(cy)]: 2, [playerId(dee)]: 3 });
+  });
+
+  it("serves a record stored without a color the fallback color, and a stored color as is", async () => {
+    const env = setup();
+    const { roomId, host } = await newRoom(env);
+    const doc = await storedDoc(env, roomId);
+    const base = { joinedAt: T0, tokenHash: "h" };
+    const stored = ((fallbackFishColor("aaaaaaaaaaaa") + 1) % 5) as FishColor;
+    await env.inner.addPlayer(roomId, { ...base, playerId: "aaaaaaaaaaaa", name: "Old", nameKey: "old" }, 50, doc.expiresAt);
+    await env.inner.addPlayer(roomId, { ...base, playerId: "bbbbbbbbbbbb", name: "New", nameKey: "new", color: stored }, 50, doc.expiresAt);
+
+    const view = await getRoomView(env.deps, roomId, host);
+
+    expect(view.players.map((p) => p.color)).toEqual([fallbackFishColor("aaaaaaaaaaaa"), stored]);
+    expect(fallbackFishColor("aaaaaaaaaaaa")).not.toBe(stored);
   });
 
   it.each<[string, string, ErrorCode | null]>([
@@ -417,8 +466,8 @@ describe("getRoomView in the lobby", () => {
         serverNow: T0 + 3_000,
         viewer,
         players: [
-          { playerId: playerId(zed), name: "Zed", drinks: 0 },
-          { playerId: playerId(amy), name: "Amy", drinks: 0 },
+          { playerId: playerId(zed), name: "Zed", drinks: 0, color: 0 },
+          { playerId: playerId(amy), name: "Amy", drinks: 0, color: 1 },
         ],
         promptCount: 2,
         timerSeconds: 45,

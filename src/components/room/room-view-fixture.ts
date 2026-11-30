@@ -1,3 +1,4 @@
+import { FISH_COLORS, type FishColor } from "@/lib/game/fish-color";
 import type { PlayerView, RoomView } from "@/lib/game/types";
 
 export const ROOM_ID = "k3m7pq2xya";
@@ -7,6 +8,7 @@ export function makePlayers(names: string[]): PlayerView[] {
     playerId: `player${String(i).padStart(6, "0")}`,
     name,
     drinks: 0,
+    color: (i % FISH_COLORS) as FishColor,
   }));
 }
 
