@@ -66,7 +66,7 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q60
+next: Q61
 
 ## Q59: SCH-061: SCHOOLED stamp font, Caveat (pencil) or Cabin Sketch (display)?
 kind: decision
@@ -80,5 +80,17 @@ thread: 1576850845130297424
 SCH-061 (reveal: schools of fish) is blocked by a conflict between the ticket and the design on the SCHOOLED stamp font.
 - Ticket Scope 1 and the mockup .stamp: pencil font (Caveat). The code already uses font-pencil (reveal-view.tsx:31).
 - design/M5.md Fonts (owner 2026-11-29): the SCHOOLED stamp uses font-display (Cabin Sketch).
+
+### Answer
+
+## Q60: Restart the question bot (code-factory-bot.service)
+kind: handoff
+blocks: none
+options: A) Done | B) Not now
+recommendation: A: restores Discord posting
+
+The question bot running now does not match this board's start, so new questions may not post to Discord.
+- Run in a shell outside Claude Code: systemctl --user restart code-factory-bot.service
+- Work proceeds without it; answers already on the board still work.
 
 ### Answer

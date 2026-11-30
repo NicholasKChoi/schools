@@ -52,3 +52,13 @@ none
 - Underspecified: the ticket left `adjustFontFallback` at the `next/font/local` default (`'Arial'`), which adds a `"<family> Fallback"` `@font-face` per call and a second entry in each variable, so criterion 4's "three families" and criterion 3's stack read were ambiguous.
 - Changed: Scope 2 sets `adjustFontFallback: false` and says why (keeps the design's mockup fallback stack reachable); criterion 3 reads the first entry of the computed stack and rejects a generated `Fallback` entry; criterion 4 counts only `@font-face` rules with a same-origin `.woff2` source, forbids a `local(` face, and checks origin only for the files the page actually fetches; Unverified assumptions and the LOC estimate updated.
 - Branch work: none exists yet (status was `needs_spec` before any implementation).
+
+## Rework 1 - 2026-11-29 (review, text)
+
+### Findings
+
+- e2e/look-home.spec.ts:86: the test name claims a loaded face and an order its assertions never check.
+
+### Required fixes
+
+- [ ] e2e/look-home.spec.ts:86 - (text) rename the test to exactly `"the h1 and body stacks no longer start with the literal family names and keep the mockup fallbacks"` (keeps: h1 and body stacks; the mockup fallbacks are kept; drops the unchecked "loaded face" and "after it")
