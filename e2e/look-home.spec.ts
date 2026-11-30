@@ -83,12 +83,14 @@ test.describe("home page look", () => {
     }
   });
 
-  test("the display font starts the h1 stack and the body font the body, before any font is loaded", async ({ page }) => {
+  test("the h1 and body stacks start with their loaded face and keep the mockup fallbacks after it", async ({ page }) => {
     const h1Family = await page.getByRole("heading", { level: 1 }).evaluate((el) => getComputedStyle(el).fontFamily);
+    const bodyFamily = await bodyStyle(page, "fontFamily");
 
-    expect(h1Family).toContain("Cabin Sketch");
+    expect(h1Family.split(",")[0]).not.toContain("Cabin Sketch");
     expect(h1Family).toContain("Chalkboard SE");
-    expect(await bodyStyle(page, "fontFamily")).toContain("Atkinson Hyperlegible");
+    expect(bodyFamily.split(",")[0]).not.toContain("Atkinson Hyperlegible");
+    expect(bodyFamily).toContain("Segoe UI");
   });
 
   test("the body keeps overflow-wrap: anywhere", async ({ page }) => {

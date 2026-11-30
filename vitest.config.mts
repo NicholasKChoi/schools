@@ -10,6 +10,9 @@ export default defineConfig({
       "server-only": fileURLToPath(
         new URL("./src/test/server-only-stub.ts", import.meta.url),
       ),
+      "next/font/local": fileURLToPath(
+        new URL("./src/test/next-font-local-stub.ts", import.meta.url),
+      ),
     },
   },
   test: {
