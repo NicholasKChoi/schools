@@ -5,8 +5,7 @@ export function HowToPlay() {
       <ul className="mt-2 flex list-disc flex-col gap-1 pl-5 text-ink-soft">
         <li>Everyone answers the same prompt.</li>
         <li>
-          If your answer matches someone else&apos;s, you got schooled and you
-          drink.
+          Match someone and you joined a school. You got schooled.
         </li>
         <li>No answer counts as schooled too.</li>
         <li>

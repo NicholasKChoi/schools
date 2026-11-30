@@ -143,14 +143,15 @@ describe("PlayerList remove", () => {
     expect(removeMock).not.toHaveBeenCalled();
     expect(remove("Bob")).toBeNull();
     expect(document.activeElement).toBe(named("Confirm remove Bob"));
-    expect(named("Cancel")).not.toBeNull();
+    expect(named("Never mind")).not.toBeNull();
+    expect(named("Confirm remove Bob")!.textContent).toBe("Remove them");
     expect(remove("Ann")).not.toBeNull();
     expect(remove("Cy")).not.toBeNull();
   });
 
   it.each<[string, () => void]>([
     ["Escape", () => fireEvent.keyDown(named("Confirm remove Bob")!, { key: "Escape" })],
-    ["Cancel", () => fireEvent.click(named("Cancel")!)],
+    ["Cancel", () => fireEvent.click(named("Never mind")!)],
   ])("%s restores Remove and sends nothing", (_name, close) => {
     renderList(hostView());
     fireEvent.click(remove("Bob")!);
@@ -158,7 +159,6 @@ describe("PlayerList remove", () => {
 
     expect(remove("Bob")).not.toBeNull();
     expect(document.activeElement).toBe(remove("Bob"));
-    expect(named("Cancel")).toBeNull();
     expect(removeMock).not.toHaveBeenCalled();
   });
 
@@ -234,7 +234,7 @@ describe("PlayerList remove", () => {
 
     rerender(makeRoomView({ players: players.slice(1), phase: "answering" }));
 
-    expect(named("Cancel")).toBeNull();
+    expect(named("Never mind")).toBeNull();
     expect(remove("Bob")).not.toBeNull();
     expect(named("Confirm remove Bob")).toBeNull();
   });

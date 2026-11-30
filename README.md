@@ -128,3 +128,25 @@ merge control (`src/components/room/merge-suggestions.tsx`); a pair the host lea
 The closeness thresholds are tuned in `src/lib/game/fuzzy.ts`.
 
 Pushes to `main` deploy to production; pull requests get preview deployments.
+
+## Tone
+
+This section governs in-game copy: the words the app shows. The product line at the top of this README
+describes the game and is not in-game copy. The voice is a dry teacher standing next to an aquarium.
+
+1. **Instruction first, pun second.** Labels, buttons and error fixes stay in plain words.
+2. **At most one pun per screen.** None on the timed round screen or on any button that removes, ends,
+   or deletes.
+3. **Prefer the picture over the pun.** A lone fish next to "Swam alone." beats wordplay.
+4. **Tease the situation, never the person.** Roast the matching answer, not a player.
+5. **Drinking is a fact, not a goal.** Never urge more, never celebrate the top drinker.
+
+Drinking is never mentioned outright in game copy, except in the "N drinks" counts.
+
+| Do | Don't |
+|----|-------|
+| Wrong password. The host knows it. | That password is just not reef-ally right! |
+| Swam alone. Safe. | Loner alert! |
+| Class is in session. | Class is in session, so fin-ish your drinks, you glub-lovely lot |
+| Waiting on 2 more. | Dana is holding everyone up! |
+| Water is also a beverage. | Who can drink the most? |

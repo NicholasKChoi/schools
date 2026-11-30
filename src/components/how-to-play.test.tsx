@@ -18,7 +18,6 @@ it("hides the rules until the summary is opened, then shows them", () => {
 
 it.each([
   ["everyone answers the same prompt", /same prompt/i],
-  ["matching answers are schooled and drink", /matches someone else.*schooled.*drink/i],
   ["no answer is schooled", /no answer.*schooled/i],
   ["the host creates the room", /host creates the room/i],
   ["the host shares the link", /shares the link/i],
@@ -26,6 +25,13 @@ it.each([
 ])("states that %s", (_, pattern) => {
   render(<HowToPlay />);
   expect(document.body.textContent).toMatch(pattern);
+});
+
+it("says the matching bullet got schooled, and nothing in it or the rest mentions drinking", () => {
+  render(<HowToPlay />);
+  const matching = screen.getAllByRole("listitem").find((li) => /match/i.test(li.textContent ?? ""));
+  expect(matching?.textContent).toMatch(/schooled/i);
+  expect(document.body.textContent).not.toMatch(/drink/i);
 });
 
 it("adds no link or image", () => {

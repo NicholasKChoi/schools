@@ -6,6 +6,7 @@ import { clearSession, loadSession } from "@/lib/client/session";
 import { useRoomState } from "@/lib/client/use-room-state";
 import { ROOM_ID_PATTERN } from "@/lib/game/limits";
 import type { RoomView, Session } from "@/lib/game/types";
+import { LoadingStatus } from "@/components/fish/bubble-loader";
 import { HowToPlay } from "@/components/how-to-play";
 import { JoinForm } from "./join-form";
 import { LobbyView } from "./lobby-view";
@@ -22,12 +23,14 @@ type Gate =
 
 type TerminalCode = "unauthorized" | "room_not_found" | "player_removed";
 
+export const LOADING_LABEL = "Finding the tank…";
+
 const linkClass = "font-medium underline";
 
 function NotFound() {
   return (
     <section className="flex flex-col gap-3">
-      <h2 className="text-2xl font-semibold">Room not found</h2>
+      <h2 className="text-2xl font-semibold">No such room. Check the link, or the person who sent it.</h2>
       <Link href="/" className={linkClass}>
         Back to the home page
       </Link>
@@ -36,7 +39,7 @@ function NotFound() {
 }
 
 function Loading() {
-  return <p role="status">Loading room…</p>;
+  return <LoadingStatus label={LOADING_LABEL} />;
 }
 
 export function RoomScreen({ roomId: rawRoomId }: { roomId: string }) {
@@ -70,7 +73,7 @@ function RoomGate({ roomId }: { roomId: string }) {
         <div className="flex flex-col gap-4">
           {gate.removed && (
             <p role="status" className="font-medium">
-              The host removed you from this room. You can join again with a new name.
+              The host removed you from this room. Hall pass revoked. You can join again with a new name.
             </p>
           )}
           <JoinForm
@@ -126,7 +129,7 @@ function ActiveRoom({
 }
 
 function Reconnecting() {
-  return <p role="status">Reconnecting…</p>;
+  return <p role="status">Lost you for a second. Looking.</p>;
 }
 
 type PhaseViewProps = {

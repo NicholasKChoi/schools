@@ -52,6 +52,8 @@ export function PlayerList({ view, roomId, session, applyView, refresh }: Player
                 <ConfirmAction
                   label="Remove"
                   subject={p.name}
+                  confirmLabel="Remove them"
+                  cancelLabel="Never mind"
                   disabled={busy}
                   onConfirm={() => remove(p.playerId)}
                   className="rounded-lg border border-rule px-3 py-1 text-sm font-medium disabled:opacity-60"

@@ -1,4 +1,5 @@
 import { Activity } from "react";
+import { renderToString } from "react-dom/server";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createRoom, draftAnswers, unlockPacks, type ApiResult, type ClientErrorCode } from "@/lib/client/api";
@@ -57,7 +58,7 @@ const button = (name: string | RegExp) =>
 const answersLabel = (n: number) =>
   `Prompt ${n} accepted answers, one per line (optional); separate aliases with |`;
 const promptTexts = () => screen.queryAllByLabelText(/^Prompt \d+ text$/);
-const createButton = () => button(/^(Create room|Creating room…)$/);
+const createButton = () => button(/^(Create room|Filling the tank…)$/);
 
 function type(label: string | RegExp, value: string) {
   fireEvent.change(field(label), { target: { value } });
@@ -183,6 +184,30 @@ describe("CreateRoomForm prompts", () => {
     }
     expect(promptTexts()).toHaveLength(MAX_PROMPTS);
     expect(button("Add prompt").disabled).toBe(true);
+  });
+});
+
+describe("CreateRoomForm prompt placeholders", () => {
+  const placeholders = () => promptTexts().map((el) => (el as HTMLInputElement).placeholder);
+
+  it("cycle by card index through three examples", () => {
+    render(<CreateRoomForm />);
+    for (let n = 1; n < 4; n++) fireEvent.click(button("Add prompt"));
+    expect(placeholders()).toEqual(["Name a US state", "Name a pizza topping", "Name a sea creature", "Name a US state"]);
+
+    fireEvent.click(button("Remove prompt 1"));
+    expect(placeholders()).toEqual(["Name a US state", "Name a pizza topping", "Name a sea creature"]);
+  });
+
+  it("render the same on the server and in the browser", () => {
+    const initialPrompts = [
+      { text: "", answers: [] },
+      { text: "", answers: [] },
+    ];
+    const server = renderToString(<CreateRoomForm initialPrompts={initialPrompts} />);
+    render(<CreateRoomForm initialPrompts={initialPrompts} />);
+    expect(placeholders()).toEqual(["Name a US state", "Name a pizza topping"]);
+    for (const text of placeholders()) expect(server).toContain(`placeholder="${text}"`);
   });
 });
 
@@ -320,7 +345,8 @@ describe("CreateRoomForm submit", () => {
     expect(createButton().disabled).toBe(false);
     await submit();
     expect(createButton().disabled).toBe(true);
-    expect(createButton().textContent).toBe("Creating room…");
+    expect(createButton().textContent).toBe("Filling the tank…");
+    expect(createButton().firstElementChild?.getAttribute("aria-hidden")).toBe("true");
     await act(async () => {
       fireEvent.submit(createButton().closest("form")!);
     });
@@ -744,7 +770,7 @@ describe("CreateRoomForm draft results", () => {
 
     expect(screen.queryByRole("button", { name: /^Edit/ })).toBeNull();
     expect(answersBox(1)?.value).toBe("Kiwi");
-    expect(card(1).queryByText("Drafting…")).toBeNull();
+    expect(card(1).queryByText("Making a list of acceptable answers…")).toBeNull();
 
     await draftAgain();
     expect(drafts.map((d) => d.req)).toEqual([
@@ -786,7 +812,7 @@ describe("CreateRoomForm draft results", () => {
   ])("%s: marks the card failed, keeps its textarea, and retargets it once its answers are blank", async (code, status) => {
     renderPrompts(["Name a fruit"]);
     await tapDraft();
-    expect(card(1).getByText("Drafting…")).toBeTruthy();
+    expect(card(1).getByText("Making a list of acceptable answers…")).toBeTruthy();
 
     await settle(0, draftFailure(code, status));
 
@@ -873,7 +899,7 @@ describe("CreateRoomForm card draft button", () => {
 
     await pressCard(1);
     expect(drafts[0].req).toEqual({ prompt: "Name a red fruit", regenerate: false });
-    expect(card(1).getByText("Drafting…")).toBeTruthy();
+    expect(card(1).getByText("Making a list of acceptable answers…")).toBeTruthy();
     await settle(0, draftOk(fruits));
     expect(answersBox(1)).toBeNull();
     expect(cardButton(1).textContent).toBe("Redraft prompt 1 answers");

@@ -85,7 +85,7 @@ describe("RoomScreen room id", () => {
     expect(ROOM_ID_PATTERN.test(id.toLowerCase())).toBe(false);
     await renderScreen(id);
 
-    expect(screen.getByText("Room not found")).toBeTruthy();
+    expect(screen.getByText("No such room. Check the link, or the person who sent it.")).toBeTruthy();
     expect(homeLink(/home/i)).toBe("/");
     expect(loadMock).not.toHaveBeenCalled();
     expect(hookMock).not.toHaveBeenCalled();
@@ -94,7 +94,7 @@ describe("RoomScreen room id", () => {
   it("does not show not-found for an id that passes only after lowercasing", async () => {
     expect(ROOM_ID_PATTERN.test(UPPER)).toBe(false);
     await renderScreen(UPPER);
-    expect(screen.queryByText("Room not found")).toBeNull();
+    expect(screen.queryByText("No such room. Check the link, or the person who sent it.")).toBeNull();
   });
 
   it("passes only the lowercased id to the session, the hook, and the room link", async () => {
@@ -159,7 +159,7 @@ describe("RoomScreen session", () => {
   it("polls with the id and stored session and shows loading until the first view", async () => {
     await renderScreen();
     expect(hookMock).toHaveBeenCalledWith(ROOM_ID, hostSession);
-    expect(screen.getByText("Loading room…")).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toBe("Finding the tank…");
     expect(passwordField()).toBeNull();
   });
 
@@ -167,7 +167,8 @@ describe("RoomScreen session", () => {
     const html = renderToString(<RoomScreen roomId={ROOM_ID} />);
     expect(loadMock).not.toHaveBeenCalled();
     expect(html).not.toContain("Room password");
-    expect(html).toContain("Loading room");
+    expect(html).toContain("Finding the tank…");
+    expect(html).toContain('role="status"');
   });
 
   it("starts polling with the saved session right after a successful join, with no reload", async () => {
@@ -195,7 +196,7 @@ describe("RoomScreen session", () => {
 describe("RoomScreen terminal errors", () => {
   it.each<["unauthorized" | "room_not_found" | "player_removed", () => HTMLElement | null]>([
     ["unauthorized", passwordField],
-    ["room_not_found", () => screen.queryByText("Room not found")],
+    ["room_not_found", () => screen.queryByText("No such room. Check the link, or the person who sent it.")],
     ["player_removed", passwordField],
   ])("on %s clears the session once, shows the next screen, and stops the hook", async (code, shown) => {
     setHook({ view: makeRoomView(), error: code });
@@ -239,7 +240,9 @@ describe("RoomScreen removed notice", () => {
     await active.rerenderWith();
     expect(clearMock).toHaveBeenCalledWith(ROOM_ID);
     expect(screen.queryByRole("list", { name: "Players" })).toBeNull();
-    expect(notice()).toBeTruthy();
+    expect(notice()?.textContent).toBe(
+      "The host removed you from this room. Hall pass revoked. You can join again with a new name.",
+    );
     expect(passwordField()).toBeTruthy();
     const position = notice()!.compareDocumentPosition(passwordField()!);
     expect(position & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -273,14 +276,14 @@ describe("RoomScreen reconnecting", () => {
       setHook({ view: makeRoomView({ players: makePlayers(["Ann", "Bob"]) }), error: code });
       const { rerenderWith } = await renderScreen();
 
-      expect(screen.getByText(/reconnecting/i)).toBeTruthy();
+      expect(screen.getByText("Lost you for a second. Looking.")).toBeTruthy();
       const start = screen.getByRole("button", { name: "Start game" }) as HTMLButtonElement;
       expect(start.matches(":disabled")).toBe(false);
       expect(clearMock).not.toHaveBeenCalled();
 
       setHook({ view: makeRoomView({ players: makePlayers(["Ann", "Bob"]) }), error: null });
       await rerenderWith();
-      expect(screen.queryByText(/reconnecting/i)).toBeNull();
+      expect(screen.queryByText("Lost you for a second. Looking.")).toBeNull();
       expect(screen.getByRole("button", { name: "Start game" })).toBeTruthy();
     },
   );
@@ -288,7 +291,7 @@ describe("RoomScreen reconnecting", () => {
   it("shows a reconnecting state, not JoinForm, with no view yet", async () => {
     setHook({ error: "network_error" });
     await renderScreen();
-    expect(screen.getByText(/reconnecting/i)).toBeTruthy();
+    expect(screen.getByText("Lost you for a second. Looking.")).toBeTruthy();
     expect(passwordField()).toBeNull();
     expect(clearMock).not.toHaveBeenCalled();
   });

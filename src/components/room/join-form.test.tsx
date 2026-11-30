@@ -30,7 +30,7 @@ afterEach(() => {
 
 const password = () => screen.getByLabelText("Room password") as HTMLInputElement;
 const nameInput = () => screen.getByLabelText("Your name") as HTMLInputElement;
-const button = () => screen.getByRole("button", { name: /^(Join|Joining…)$/ }) as HTMLButtonElement;
+const button = () => screen.getByRole("button", { name: "Join" }) as HTMLButtonElement;
 
 function renderForm(onJoined = vi.fn()) {
   render(<JoinForm roomId={ROOM_ID} onJoined={onJoined} />);
@@ -102,6 +102,20 @@ describe("JoinForm input", () => {
 });
 
 describe("JoinForm submit", () => {
+  it("reads Dive in, then Diving in… while pending, and is named Join throughout", async () => {
+    let settle!: (r: ApiResult<JoinRoomResponse>) => void;
+    joinMock.mockReturnValueOnce(new Promise((resolve) => (settle = resolve)));
+    renderForm();
+    fill("pizza", "Bob");
+    expect(button().textContent).toBe("Dive in");
+
+    await submit();
+    expect(button().textContent).toBe("Diving in…");
+
+    await act(async () => settle(failure("wrong_password")));
+    expect(button().textContent).toBe("Dive in");
+  });
+
   it("disables the button while pending and sends no second request", async () => {
     let settle!: (r: ApiResult<JoinRoomResponse>) => void;
     joinMock.mockReturnValueOnce(new Promise((resolve) => (settle = resolve)));
