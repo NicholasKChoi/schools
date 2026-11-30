@@ -526,3 +526,46 @@ describe("lifecycle", () => {
     expect(calls).toHaveLength(3);
   });
 });
+
+describe("screen wake lock", () => {
+  const sentinels: { release: ReturnType<typeof vi.fn> }[] = [];
+  const request = vi.fn(async () => {
+    const sentinel = Object.assign(new EventTarget(), { release: vi.fn(async () => {}) });
+    sentinels.push(sentinel);
+    return sentinel;
+  });
+
+  beforeEach(() => {
+    sentinels.length = 0;
+    request.mockClear();
+    Object.defineProperty(navigator, "wakeLock", { configurable: true, value: { request } });
+  });
+
+  afterEach(() => {
+    Reflect.deleteProperty(navigator, "wakeLock");
+  });
+
+  it("is held exactly while the phase is answering", async () => {
+    setup();
+    expect(request).not.toHaveBeenCalled();
+
+    await settle(0, ok(makeView({ phase: "lobby" })));
+    expect(request).not.toHaveBeenCalled();
+
+    await advanceTo(T0 + POLL_INTERVAL_MS);
+    await settle(1, ok(answeringView(T0 + 60_000, 0)));
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(request).toHaveBeenCalledWith("screen");
+    expect(sentinels[0].release).not.toHaveBeenCalled();
+
+    await advanceTo(T0 + 2 * POLL_INTERVAL_MS);
+    await settle(2, ok(makeView({ phase: "revealed" })));
+    expect(sentinels[0].release).toHaveBeenCalledTimes(1);
+  });
+
+  it("is not held for a player in the ended phase", async () => {
+    setup(PLAYER);
+    await settle(0, ok(makeView({ phase: "ended" })));
+    expect(request).not.toHaveBeenCalled();
+  });
+});
