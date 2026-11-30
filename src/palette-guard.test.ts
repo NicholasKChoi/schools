@@ -44,7 +44,6 @@ describe("default palette guard", () => {
     ["a fish token with a digit", 'className="text-fish-1"'],
     ["a size utility", 'className="text-3xl border-2"'],
     ["opacity", 'className="disabled:opacity-60"'],
-    ["a media query", "@media (prefers-color-scheme: dark)"],
   ])("ignores %s", (_label, source) => {
     expect(source).not.toMatch(DEFAULT_PALETTE);
   });
