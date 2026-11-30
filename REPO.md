@@ -6,7 +6,7 @@ host: github.com
 repo: NicholasKChoi/schools
 baseBranch: main
 stateBranch: code-factory-state
-stateVersion: 13
+stateVersion: 14
 pushState: true
 worktreeRoot: worktrees
 upgrade:
@@ -68,6 +68,8 @@ humanReviewSignal: undraft
 autoMerge:
   maxMergeRisk: high
   requireChecks: true             # wait for the `ci` GitHub Actions workflow to pass
+  requiredChecks: []              # names of checks or workflows that must be present and passing on
+                                  #   the head; empty requires only the checks that exist
   method: squash
   admin: false                    # private repo on GitHub Free: no branch protection to bypass
 choreBudget: 2

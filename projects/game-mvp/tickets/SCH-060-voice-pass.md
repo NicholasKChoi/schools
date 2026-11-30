@@ -97,3 +97,15 @@ Source: reports/SCH-060-review-6.md; passed tips: none; bounced tip: d46aebd9700
 - [ ] src/components/room/host-controls.test.tsx:266 - Restore the deleted pre-existing assertion right after `close();` as `expect(named("Yes, end it")).toBeNull();`, and record its mutation row: break `cancel()` in confirm-action.tsx:36 by dropping `setOpen(false)`; the restored line fails first ("Yes, end it" present before close at :264, expected null after).
 - [ ] src/components/room/confirm-action.test.tsx:82 - Run the existing `ConfirmAction focus` table with custom labels: add a labels column (`undefined` and `{ confirmLabel: "Yes", cancelLabel: "Never mind" }`) over all four Cancel/Escape × subject rows, querying `named(cancelLabel ?? "Cancel")` and `named(confirmLabel ?? "Confirm")` (the subject Escape row keeps `/^Confirm/`), delete the separate test at :72-79, and record mutation rows for the new rows.
 - [ ] e2e/look-copy.spec.ts:52 - Rename the test to "the removed notice shows with the join form and fits both themes" (or keep the name and add a bounding-box assertion that the notice's y is less than the Room password field's y, which fails if room-screen.tsx renders the notice after `<JoinForm>`), and update its mutation row.
+
+## Rework 2 - 2026-11-29 (review, text)
+
+Source: reports/SCH-060-review-8.md; passed tips: none; bounced tip: 5da3a3751f26f38c34b05257ba57a55f4d539993
+
+### Findings
+
+1. src/components/room/confirm-action.tsx:16 - (text) the `confirmLabel` doc comment says the accessible name still comes from `label` and `subject`, true only when a `subject` is set.
+
+### Required fixes
+- [ ] src/components/room/confirm-action.tsx:16 - (text) Replace the `confirmLabel` doc comment with exactly:
+  /** Visible text of the open Confirm button. With a `subject`, its accessible name still comes from `label` and `subject`; without one, this text is the name. */
