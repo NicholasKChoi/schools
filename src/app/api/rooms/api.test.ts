@@ -294,6 +294,22 @@ describe("the password gate at the HTTP level", () => {
     const { roomId } = await newRoom();
     expectError(await send("join", { roomId, body }), code);
   });
+
+  it.each<[string, ErrorCode, { password: string; name: string }, string]>([
+    ["a wrong password", "wrong_password", { password: "pasta", name: "Cy" }, "Wrong password. The host knows it."],
+    [
+      "a name taken in another case and spacing",
+      "name_taken",
+      { password: "pizza", name: "  aNN " },
+      "Someone here already has that name. Pick another.",
+    ],
+  ])("join with %s gives %s with its message", async (_name, code, body, message) => {
+    const { roomId } = await newRoom();
+    await join(roomId, "Ann");
+    const res = await send("join", { roomId, body });
+    expectError(res, code);
+    expect(res.body).toEqual({ error: { code, message } });
+  });
 });
 
 describe("room id handling stays in the service", () => {

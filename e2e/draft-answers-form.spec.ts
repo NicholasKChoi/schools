@@ -66,7 +66,7 @@ test("the draft queue keeps DRAFT_CONCURRENCY calls in flight, in prompt order, 
   expect(held.every((h) => !h.regenerate)).toBe(true);
   await expect(createButton(page)).toBeDisabled();
   await expect(draftButton(page)).toBeDisabled();
-  await expect(card(page, 1).getByRole("status")).toHaveText("Drafting…");
+  await expect(card(page, 1).getByRole("status")).toHaveText("Making a list of acceptable answers…");
   await page.getByLabel("Prompt 1 text", { exact: true }).fill(`${promptText(1)} edited`);
 
   // A failure starts the next queued prompt.

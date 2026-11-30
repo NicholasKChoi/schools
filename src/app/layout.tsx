@@ -4,7 +4,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "Schools",
   description:
-    "A party drinking game: everyone answers the same prompt, and anyone who names the same thing as someone else got schooled and drinks.",
+    "A party game: everyone answers the same prompt, and anyone who names the same thing as someone else got schooled.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

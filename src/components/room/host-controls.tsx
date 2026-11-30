@@ -121,6 +121,8 @@ function ControlPanel({
         {end !== null && (
           <ConfirmAction
             label={end.phase === "answering" ? "End game" : "End game early"}
+            confirmLabel="Yes, end it"
+            cancelLabel="Never mind"
             disabled={busy}
             onConfirm={() => send(() => endGame(roomId, session, { from: end }))}
             className={buttonClass}
@@ -129,7 +131,7 @@ function ControlPanel({
       </div>
       {tooFewPlayers && (
         <p className="text-sm">
-          Waiting for at least {MIN_PLAYERS_TO_START} players to join.
+          Waiting for at least {MIN_PLAYERS_TO_START} players to join. A school of one is just a fish.
         </p>
       )}
       {error !== null && (

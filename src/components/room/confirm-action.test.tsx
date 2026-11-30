@@ -9,7 +9,9 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-function renderAction(props: { subject?: string; question?: string; children?: React.ReactNode } = {}) {
+function renderAction(
+  props: { subject?: string; question?: string; children?: React.ReactNode; confirmLabel?: string; cancelLabel?: string } = {},
+) {
   return render(<ConfirmAction label="Replace" disabled={false} onConfirm={onConfirm} className="btn" {...props} />);
 }
 
@@ -46,20 +48,52 @@ describe("ConfirmAction question", () => {
   });
 });
 
+describe("ConfirmAction labels", () => {
+  it("shows the custom texts in the open pair; with a subject Confirm keeps its subject-based name and Cancel is named by its text", () => {
+    renderAction({ subject: "Ann", confirmLabel: "Replace them", cancelLabel: "Never mind" });
+    fireEvent.click(named("Replace Ann")!);
+
+    expect(named("Confirm replace Ann")!.textContent).toBe("Replace them");
+    expect(named("Never mind")).not.toBeNull();
+    expect(named("Cancel")).toBeNull();
+    expect(named("Confirm")).toBeNull();
+  });
+
+  it("without a subject the custom texts are the buttons' names", () => {
+    const { container } = renderAction({ confirmLabel: "Yes, end it", cancelLabel: "Never mind" });
+    fireEvent.click(named("Replace")!);
+
+    expect(container.textContent).toBe("Yes, end itNever mind");
+    expect(named("Yes, end it")).not.toBeNull();
+    fireEvent.click(named("Yes, end it")!);
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("ConfirmAction focus", () => {
-  it.each<[string, string | undefined, () => void]>([
-    ["Cancel", undefined, () => fireEvent.click(named("Cancel")!)],
-    ["Cancel", "Ann", () => fireEvent.click(named("Cancel")!)],
-    ["Escape", undefined, () => fireEvent.keyDown(named("Confirm")!, { key: "Escape" })],
-    ["Escape", "Ann", () => fireEvent.keyDown(screen.getByRole("button", { name: /^Confirm/ }), { key: "Escape" })],
-  ])("%s returns focus to the trigger (subject %s)", (_n, subject, close) => {
-    renderAction({ subject });
-    fireEvent.click(named(subject === undefined ? "Replace" : `Replace ${subject}`)!);
+  const customLabels = { confirmLabel: "Yes", cancelLabel: "Never mind" };
+  it.each<[string, string | undefined, { confirmLabel?: string; cancelLabel?: string } | undefined]>([
+    ["Cancel", undefined, undefined],
+    ["Cancel", "Ann", undefined],
+    ["Escape", undefined, undefined],
+    ["Escape", "Ann", undefined],
+    ["Cancel", undefined, customLabels],
+    ["Cancel", "Ann", customLabels],
+    ["Escape", undefined, customLabels],
+    ["Escape", "Ann", customLabels],
+  ])("%s returns focus to the trigger (subject %s, labels %j)", (how, subject, labels) => {
+    renderAction({ subject, ...labels });
+    const trigger = () => named(subject === undefined ? "Replace" : `Replace ${subject}`);
+    fireEvent.click(trigger()!);
     expect(document.activeElement).not.toBe(document.body);
 
-    close();
+    if (how === "Cancel") fireEvent.click(named(labels?.cancelLabel ?? "Cancel")!);
+    else
+      fireEvent.keyDown(subject === undefined ? named(labels?.confirmLabel ?? "Confirm")! : screen.getByRole("button", { name: /^Confirm/ }), {
+        key: "Escape",
+      });
 
-    expect(document.activeElement).toBe(named(subject === undefined ? "Replace" : `Replace ${subject}`));
+    expect(document.activeElement).toBe(trigger());
   });
 
   it("Confirm calls onConfirm once and does not focus the trigger", () => {

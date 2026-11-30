@@ -13,10 +13,13 @@ type ConfirmActionProps = {
   children?: ReactNode;
   /** Visible text beside Confirm and Cancel while open. */
   question?: string;
+  /** Visible text of the open Confirm button. With a `subject`, its accessible name still comes from `label` and `subject`; without one, this text is the name. */
+  confirmLabel?: string;
+  cancelLabel?: string;
 };
 
 /** A button that swaps for Confirm and Cancel; Escape inside the pair closes it, so it cannot leak across instances. */
-export function ConfirmAction({ label, subject, disabled, onConfirm, className, children, question }: ConfirmActionProps) {
+export function ConfirmAction({ label, subject, disabled, onConfirm, className, children, question, confirmLabel = "Confirm", cancelLabel = "Cancel" }: ConfirmActionProps) {
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const returnFocus = useRef(false);
@@ -68,10 +71,10 @@ export function ConfirmAction({ label, subject, disabled, onConfirm, className, 
         }}
         className={className}
       >
-        Confirm
+        {confirmLabel}
       </button>
       <button type="button" onClick={cancel} className={className}>
-        Cancel
+        {cancelLabel}
       </button>
     </span>
   );

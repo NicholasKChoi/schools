@@ -23,6 +23,7 @@ import {
 } from "@/lib/game/schemas";
 import type { DraftAnswersResponse, Prompt } from "@/lib/game/types";
 import type { PromptPack } from "@/lib/packs/types";
+import { BubbleLoader } from "@/components/fish/bubble-loader";
 import { PromptPackPicker, secondaryButtonClass, type PromptPackPickerProps } from "./prompt-pack-picker";
 
 type PromptDraft = {
@@ -43,6 +44,8 @@ const PASSWORD_FIELD = "password";
 const TIMER_FIELD = "timerSeconds";
 const promptTextField = (id: number) => `prompt-${id}-text`;
 const promptAnswersField = (id: number) => `prompt-${id}-answers`;
+
+const PROMPT_PLACEHOLDERS = ["Name a US state", "Name a pizza topping", "Name a sea creature"];
 
 const RATE_LIMITED_MESSAGE =
   "Too many drafts for now. Wait a while, or type the answers yourself.";
@@ -88,7 +91,7 @@ function applyDraft(p: PromptDraft, result: DraftResult): PromptDraft {
 }
 
 function draftStatus(p: PromptDraft): string | null {
-  if (p.pending !== null) return "Drafting…";
+  if (p.pending !== null) return "Making a list of acceptable answers…";
   if (p.draft === "failed") return "Could not draft answers. Type them below.";
   if (p.redraftFailed) return "Could not redraft. The answers are unchanged.";
   return null;
@@ -447,7 +450,7 @@ export function CreateRoomForm({
             <input
               id={textKey}
               type="text"
-              placeholder="Name a US state"
+              placeholder={PROMPT_PLACEHOLDERS[i % PROMPT_PLACEHOLDERS.length]}
               value={p.text}
               onChange={(e) => updatePrompt(p.id, { text: e.target.value })}
               className={inputClass}
@@ -525,9 +528,16 @@ export function CreateRoomForm({
       <button
         type="submit"
         disabled={submitting || drafting}
-        className="rounded-lg bg-teal px-4 py-3 text-base font-semibold text-bg disabled:opacity-60"
+        className="rounded-lg bg-teal px-4 py-3 text-base font-semibold text-bg disabled:opacity-60 [&_i]:border-current"
       >
-        {submitting ? "Creating room…" : "Create room"}
+        {submitting ? (
+          <>
+            <BubbleLoader />
+            Filling the tank…
+          </>
+        ) : (
+          "Create room"
+        )}
       </button>
     </form>
   );

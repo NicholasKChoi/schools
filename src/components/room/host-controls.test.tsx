@@ -126,7 +126,8 @@ describe("HostControls label", () => {
   ])("lobby with %i players: disabled with a reason is %s", (count, blocked) => {
     renderControls(makeView("lobby", null, { playerCount: count }));
     expect(button()!.disabled).toBe(blocked);
-    expect(screen.queryByText(/at least \d+ players/) !== null).toBe(blocked);
+    const line = `Waiting for at least ${MIN_PLAYERS_TO_START} players to join. A school of one is just a fish.`;
+    expect(screen.queryByText(line) !== null).toBe(blocked);
   });
 });
 
@@ -215,7 +216,7 @@ describe("HostControls skip and end", () => {
 
     expect(skipMock).toHaveBeenCalledTimes(1);
     expect(skipMock).toHaveBeenCalledWith(ROOM_ID, hostSession, { roundIndex: 2 });
-    expect(named("Confirm")).toBeNull();
+    expect(named("Yes, end it")).toBeNull();
     const next = makeView("revealed", 2);
     await call.settle({ ok: true, data: next });
     expect(applyView.mock.calls).toEqual([[next]]);
@@ -227,15 +228,15 @@ describe("HostControls skip and end", () => {
 
     expect(endMock).not.toHaveBeenCalled();
     expect(named("End game")).toBeNull();
-    expect(named("Cancel")).not.toBeNull();
-    expect(document.activeElement).toBe(named("Confirm"));
+    expect(named("Never mind")).not.toBeNull();
+    expect(document.activeElement).toBe(named("Yes, end it"));
   });
 
   it("sends endGame once from answering on Confirm", () => {
     pending(endMock);
     renderControls(answering());
     click("End game");
-    click("Confirm");
+    click("Yes, end it");
 
     expect(endMock).toHaveBeenCalledTimes(1);
     expect(endMock).toHaveBeenCalledWith(ROOM_ID, hostSession, {
@@ -247,7 +248,7 @@ describe("HostControls skip and end", () => {
     pending(endMock);
     renderControls(makeView("revealed", 3));
     click("End game early");
-    click("Confirm");
+    click("Yes, end it");
 
     expect(endMock).toHaveBeenCalledWith(ROOM_ID, hostSession, {
       from: { phase: "revealed", roundIndex: 3 },
@@ -255,16 +256,16 @@ describe("HostControls skip and end", () => {
   });
 
   it.each<[string, () => void]>([
-    ["Escape", () => fireEvent.keyDown(named("Confirm")!, { key: "Escape" })],
-    ["Cancel", () => fireEvent.click(named("Cancel")!)],
+    ["Escape", () => fireEvent.keyDown(named("Yes, end it")!, { key: "Escape" })],
+    ["Cancel", () => fireEvent.click(named("Never mind")!)],
   ])("%s closes the confirmation and sends nothing", (_name, close) => {
     renderControls(answering());
     click("End game");
-    expect(named("Confirm")).not.toBeNull();
+    expect(named("Yes, end it")).not.toBeNull();
 
     close();
 
-    expect(named("Confirm")).toBeNull();
+    expect(named("Yes, end it")).toBeNull();
     expect(named("End game")).not.toBeNull();
     expect(document.activeElement).toBe(named("End game"));
     expect(endMock).not.toHaveBeenCalled();
@@ -273,11 +274,11 @@ describe("HostControls skip and end", () => {
   it("closes the confirmation when the round index changes", () => {
     const { rerender } = renderControls(answering());
     click("End game");
-    expect(named("Confirm")).not.toBeNull();
+    expect(named("Yes, end it")).not.toBeNull();
 
     rerender(makeView("answering", 3));
 
-    expect(named("Confirm")).toBeNull();
+    expect(named("Yes, end it")).toBeNull();
     expect(named("End game")).not.toBeNull();
     expect(document.activeElement).not.toBe(named("End game"));
   });
@@ -288,7 +289,7 @@ describe("HostControls skip and end", () => {
 
     rerender(makeView("revealed", 2));
 
-    expect(named("Confirm")).toBeNull();
+    expect(named("Yes, end it")).toBeNull();
   });
 
   it.each<[string, () => RoomView, string]>([
@@ -304,7 +305,7 @@ describe("HostControls skip and end", () => {
     expect(all().every((b) => !b.disabled)).toBe(true);
 
     click(name);
-    if (which === "End") click("Confirm");
+    if (which === "End") click("Yes, end it");
 
     expect(all().every((b) => b.disabled)).toBe(true);
     for (const b of all()) fireEvent.click(b);
@@ -332,7 +333,7 @@ describe("HostControls skip and end", () => {
     const call = pending(endMock);
     renderControls(answering());
     click("End game");
-    click("Confirm");
+    click("Yes, end it");
     await call.settle(failure("stale_state"));
 
     expect(refresh).toHaveBeenCalledTimes(1);
@@ -353,7 +354,7 @@ describe("HostControls skip and end", () => {
     const late = pending(endMock);
     const second = renderControls(answering());
     click("End game");
-    click("Confirm");
+    click("Yes, end it");
     second.unmount();
     await late.settle({ ok: true, data: makeView("ended", 2) });
     expect(applyView).not.toHaveBeenCalled();

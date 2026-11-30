@@ -12,7 +12,7 @@ async function openAsHost(page: Page, roomId: string, hostToken: string) {
 }
 
 const dismissals = [
-  ["Cancel", (page: Page) => page.getByRole("button", { name: "Cancel" }).last().click()],
+  ["Cancel", (page: Page) => page.getByRole("button", { name: "Never mind" }).last().click()],
   ["Escape", (page: Page) => page.keyboard.press("Escape")],
 ] as const;
 
@@ -23,7 +23,7 @@ for (const [name, dismiss] of dismissals) {
 
     const endGame = page.getByRole("button", { name: "End game", exact: true });
     await endGame.click();
-    await expect(page.getByRole("button", { name: "Confirm", exact: true })).toBeFocused();
+    await expect(page.getByRole("button", { name: "Yes, end it", exact: true })).toBeFocused();
 
     await dismiss(page);
     await expect(endGame).toBeFocused();
@@ -64,7 +64,7 @@ test("confirming End game ends the game and the End game trigger is gone", async
   await openAsHost(page, roomId, hostToken);
 
   await page.getByRole("button", { name: "End game", exact: true }).click();
-  await page.getByRole("button", { name: "Confirm", exact: true }).click();
+  await page.getByRole("button", { name: "Yes, end it", exact: true }).click();
 
   await expect(page.getByRole("button", { name: "End game", exact: true })).toHaveCount(0);
 });

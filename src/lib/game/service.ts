@@ -166,7 +166,7 @@ export async function joinRoom(
     throw new GameError("game_ended", "This game has ended.");
   }
   if (!(await verifyPassword(req.password, doc.passwordHash))) {
-    throw new GameError("wrong_password", "That password is not right.");
+    throw new GameError("wrong_password", "Wrong password. The host knows it.");
   }
   const named = normalizeName(req.name);
   if (named === null) {
@@ -193,7 +193,7 @@ export async function joinRoom(
     );
     if (result === "ok") return { playerId: record.playerId, token };
     if (result === "name_taken") {
-      throw new GameError("name_taken", "Someone in this room has that name.");
+      throw new GameError("name_taken", "Someone here already has that name. Pick another.");
     }
     if (result === "room_full") {
       throw new GameError("room_full", "This room is full.");
