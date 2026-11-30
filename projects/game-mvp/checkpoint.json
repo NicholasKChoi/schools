@@ -1,5 +1,9 @@
 {
-  "openPRs": {},
+  "openPRs": {
+    "60": {
+      "headSha": "1a12e2d9757ea0d0a6dc358c7c98597d7c072493"
+    }
+  },
   "retro": {
     "lastRun": "2026-11-29",
     "sha": "7ec3e48ce27a06c0cd8c2b6907a636cc15e1a10d"

@@ -88,6 +88,7 @@ kind: handoff
 blocks: none
 options: A) Done | B) Not now
 recommendation: A: restores Discord posting
+thread: 1576871969478025287
 
 The question bot running now does not match this board's start, so new questions may not post to Discord.
 - Run in a shell outside Claude Code: systemctl --user restart code-factory-bot.service
