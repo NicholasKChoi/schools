@@ -6,7 +6,7 @@ host: github.com
 repo: NicholasKChoi/schools
 baseBranch: main
 stateBranch: code-factory-state
-stateVersion: 12
+stateVersion: 13
 pushState: true
 worktreeRoot: worktrees
 upgrade:
@@ -49,6 +49,11 @@ exemplars:
 schemaLibrary: zod
 
 criticalPaths: []
+
+hubFiles: []                      # repo files many tickets edit (a doc index, a registry): the ticket stage
+                                  #   adds no dependsOn for a file listed here, since its conflicts are
+                                  #   mechanical and the rebase agent resolves them. Bare path strings.
+                                  # - docs/guide.md
 
 babysit: false                    # owner's call: ci.yml exists, but Auto-merge waits on its checks via checks-evidence.sh
 
