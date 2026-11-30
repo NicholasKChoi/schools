@@ -54,13 +54,13 @@ function RoomLink({ roomId }: { roomId: string }) {
   return (
     <div className="flex flex-col gap-2">
       <p className="text-sm font-medium">Room link</p>
-      <code className="break-all select-all rounded-lg border border-zinc-300 p-2 dark:border-zinc-700">
+      <code className="break-all select-all rounded-lg border border-rule p-2">
         {link}
       </code>
       <button
         type="button"
         onClick={copy}
-        className="self-start rounded-lg border border-zinc-300 px-3 py-2 text-sm font-medium dark:border-zinc-700"
+        className="self-start rounded-lg border border-rule px-3 py-2 text-sm font-medium"
       >
         Copy
       </button>

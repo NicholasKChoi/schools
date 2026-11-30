@@ -54,7 +54,7 @@ export function PlayerList({ view, roomId, session, applyView, refresh }: Player
                   subject={p.name}
                   disabled={busy}
                   onConfirm={() => remove(p.playerId)}
-                  className="rounded-lg border border-zinc-300 px-3 py-1 text-sm font-medium disabled:opacity-60 dark:border-zinc-700"
+                  className="rounded-lg border border-rule px-3 py-1 text-sm font-medium disabled:opacity-60"
                 />
               </span>
             )}
@@ -62,7 +62,7 @@ export function PlayerList({ view, roomId, session, applyView, refresh }: Player
         ))}
       </ul>
       {error !== null && (
-        <p role="alert" className="text-sm text-red-700 dark:text-red-400">
+        <p role="alert" className="text-sm text-red">
           {error}
         </p>
       )}

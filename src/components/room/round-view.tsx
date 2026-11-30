@@ -148,20 +148,20 @@ function AnswerForm({
           setText(e.target.value);
           setSuggestion(null);
         }}
-        className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-base disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-900"
+        className="w-full rounded-lg border border-rule bg-paper px-3 py-2 text-base text-ink disabled:opacity-60"
       />
       <p aria-live="polite" className="min-h-5 text-sm">
         {suggestion !== null && `${suggestion.from} -> ${suggestion.to}`}
       </p>
       {error !== null && (
-        <p role="alert" className="text-sm text-red-700 dark:text-red-400">
+        <p role="alert" className="text-sm text-red">
           {error}
         </p>
       )}
       <button
         type="submit"
         disabled={!canSubmit}
-        className="rounded-lg bg-zinc-900 px-4 py-3 text-base font-semibold text-white disabled:opacity-60 dark:bg-zinc-100 dark:text-zinc-900"
+        className="rounded-lg bg-teal px-4 py-3 text-base font-semibold text-bg disabled:opacity-60"
       >
         Submit
       </button>

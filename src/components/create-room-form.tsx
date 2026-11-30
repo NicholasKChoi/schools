@@ -353,20 +353,20 @@ export function CreateRoomForm({
 
   const errorText = (key: string) =>
     fieldErrors[key] === undefined ? null : (
-      <p id={`${key}-error`} className="wrap-anywhere text-sm text-red-700 dark:text-red-400">
+      <p id={`${key}-error`} className="wrap-anywhere text-sm text-red">
         {fieldErrors[key]}
       </p>
     );
 
   const inputClass =
-    "w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-base dark:border-zinc-700 dark:bg-zinc-900";
+    "w-full rounded-lg border border-rule bg-paper px-3 py-2 text-base text-ink";
 
   return (
     <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5">
       {formError !== null && (
         <p
           role="alert"
-          className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800 dark:bg-red-950 dark:text-red-200"
+          className="rounded-lg bg-red-soft px-3 py-2 text-sm text-red"
         >
           {formError}
         </p>
@@ -425,7 +425,7 @@ export function CreateRoomForm({
           Draft answers
         </button>
         {rateLimited && (
-          <p className="text-sm text-amber-800 dark:text-amber-300">{RATE_LIMITED_MESSAGE}</p>
+          <p className="text-sm text-teal">{RATE_LIMITED_MESSAGE}</p>
         )}
       </div>
 
@@ -438,7 +438,7 @@ export function CreateRoomForm({
         return (
           <fieldset
             key={p.id}
-            className="flex flex-col gap-2 rounded-xl border border-zinc-200 p-3 dark:border-zinc-800"
+            className="flex flex-col gap-2 rounded-xl border border-rule p-3"
           >
             <legend className="px-1 text-sm font-semibold">Prompt {i + 1}</legend>
             <label htmlFor={textKey} className="text-sm font-medium">
@@ -455,7 +455,7 @@ export function CreateRoomForm({
             />
             {errorText(textKey)}
             {status !== null && (
-              <p role="status" className="text-sm text-zinc-600 dark:text-zinc-400">
+              <p role="status" className="text-sm text-ink-soft">
                 {status}
               </p>
             )}
@@ -525,7 +525,7 @@ export function CreateRoomForm({
       <button
         type="submit"
         disabled={submitting || drafting}
-        className="rounded-lg bg-zinc-900 px-4 py-3 text-base font-semibold text-white disabled:opacity-60 dark:bg-zinc-100 dark:text-zinc-900"
+        className="rounded-lg bg-teal px-4 py-3 text-base font-semibold text-bg disabled:opacity-60"
       >
         {submitting ? "Creating room…" : "Create room"}
       </button>

@@ -53,3 +53,19 @@ export async function expectNoHorizontalOverflow(page: Page) {
   expect(clientWidth).toBe(VIEWPORT_WIDTH);
   expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
 }
+
+export async function expectFitsBothThemes(page: Page) {
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme });
+    await expectNoHorizontalOverflow(page);
+  }
+  await page.emulateMedia({ colorScheme: "light" });
+}
+
+export async function expectStillUnderReducedMotion(page: Page) {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const running = await page.evaluate(() =>
+    document.getAnimations().filter((animation) => animation.playState === "running").length,
+  );
+  expect(running).toBe(0);
+}

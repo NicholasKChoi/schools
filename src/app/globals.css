@@ -1,25 +1,147 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
+  color-scheme: dark;
+  --bg: #1f3a32;
+  --paper: #25443b;
+  --paper-2: #2c4f45;
+  --ink: #f1efe6;
+  --ink-soft: #b7c7bd;
+  --rule: #4f6f64;
+  --teal: #8fe3d6;
+  --teal-soft: #2f5c53;
+  --water: #6cc8c0;
+  --water-2: #34605a;
+  --red: #ff9d92;
+  --red-soft: #5a3732;
+  --wood: #8a6a45;
+  --f1: #8fe3d6;
+  --f2: #ffb37a;
+  --f3: #cdb8ff;
+  --f4: #a2c6ff;
+  --f5: #ffe08a;
+  --eye: #25443b;
+  --dust: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .03 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --bg: #161d1f;
+    --paper: #1d2729;
+    --paper-2: #253134;
+    --rule: #435255;
+    --teal-soft: #25403d;
+    --water-2: #2a4744;
+    --red-soft: #4a2c29;
+    --eye: #1d2729;
+    --wood: #6b5236;
+  }
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-paper: var(--paper);
+  --color-paper-2: var(--paper-2);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-rule: var(--rule);
+  --color-teal: var(--teal);
+  --color-teal-soft: var(--teal-soft);
+  --color-water: var(--water);
+  --color-water-2: var(--water-2);
+  --color-red: var(--red);
+  --color-red-soft: var(--red-soft);
+  --color-wood: var(--wood);
+  --color-fish-1: var(--f1);
+  --color-fish-2: var(--f2);
+  --color-fish-3: var(--f3);
+  --color-fish-4: var(--f4);
+  --color-fish-5: var(--f5);
+
+  /* The var() fallback names the family: the face variables are undefined until the fonts are loaded, and a var() with no fallback would invalidate the whole declaration. */
+  --font-display: var(--font-display-face, "Cabin Sketch"), "Chalkboard SE", "Comic Sans MS", system-ui, sans-serif;
+  --font-body: var(--font-body-face, "Atkinson Hyperlegible"), "Segoe UI", system-ui, sans-serif;
+  --font-pencil: var(--font-pencil-face, "Caveat"), "Chalkboard SE", "Comic Sans MS", cursive;
+
+  --animate-bob: bob 2.4s ease-in-out infinite alternate;
+  --animate-bobflip: bobflip 2.4s ease-in-out infinite alternate;
+  --animate-stamp: stamp 0.22s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+  --animate-swimin: swimin 0.25s ease-out both;
+  --animate-drift: drift 0.6s ease-out both;
+  --animate-rise: rise 1.2s ease-in-out infinite;
+  --animate-pulse: pulse 1s ease-in-out infinite;
+  --animate-bub: bub 3s linear infinite;
+}
+
+@keyframes bob {
+  from { transform: translateY(0); }
+  to { transform: translateY(-3px); }
+}
+
+@keyframes bobflip {
+  from { transform: scaleX(-1) translateY(0); }
+  to { transform: scaleX(-1) translateY(-3px); }
+}
+
+@keyframes stamp {
+  from { transform: rotate(-8deg) scale(1.6); opacity: 0; }
+  to { transform: rotate(-8deg) scale(1); opacity: 1; }
+}
+
+@keyframes swimin {
+  from { transform: translateX(26px); opacity: 0; }
+}
+
+@keyframes drift {
+  from { transform: translateX(-90px); opacity: 0; }
+}
+
+@keyframes rise {
+  0%, 100% { transform: translateY(0); opacity: 0.5; }
+  40% { transform: translateY(-6px); opacity: 1; }
+}
+
+@keyframes pulse {
+  0%, 100% { transform: scale(1); }
+  15% { transform: scale(1.12); }
+}
+
+@keyframes bub {
+  from { transform: translateY(0); opacity: 1; }
+  to { transform: translateY(-14px); opacity: 0; }
+}
+
+/* !important so the rule also beats an animation a component's own class sets. */
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation: none !important;
+    transition: none !important;
   }
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: var(--bg);
+  background-image: var(--dust);
+  color: var(--ink);
+  @apply font-body;
   overflow-wrap: anywhere;
+}
+
+@layer base {
+  h1 {
+    @apply font-display;
+  }
+
+  h2, h3, h4, h5, h6 {
+    @apply font-body font-bold;
+  }
+
+  a {
+    color: var(--teal);
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--teal);
+    outline-offset: 2px;
+  }
 }
