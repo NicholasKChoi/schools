@@ -13,7 +13,7 @@ type ConfirmActionProps = {
   children?: ReactNode;
   /** Visible text beside Confirm and Cancel while open. */
   question?: string;
-  /** Visible text of the open Confirm button; its accessible name still comes from `label` and `subject`. */
+  /** Visible text of the open Confirm button. With a `subject`, its accessible name still comes from `label` and `subject`; without one, this text is the name. */
   confirmLabel?: string;
   cancelLabel?: string;
 };
