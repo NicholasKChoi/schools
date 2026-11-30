@@ -265,6 +265,7 @@ describe("HostControls skip and end", () => {
 
     close();
 
+    expect(named("Yes, end it")).toBeNull();
     expect(named("End game")).not.toBeNull();
     expect(document.activeElement).toBe(named("End game"));
     expect(endMock).not.toHaveBeenCalled();

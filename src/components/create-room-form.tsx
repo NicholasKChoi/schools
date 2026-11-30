@@ -528,7 +528,7 @@ export function CreateRoomForm({
       <button
         type="submit"
         disabled={submitting || drafting}
-        className="rounded-lg bg-teal px-4 py-3 text-base font-semibold text-bg disabled:opacity-60"
+        className="rounded-lg bg-teal px-4 py-3 text-base font-semibold text-bg disabled:opacity-60 [&_i]:border-current"
       >
         {submitting ? (
           <>

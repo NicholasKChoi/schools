@@ -49,7 +49,7 @@ test("the join form shows the name_taken message and fits both themes", async ({
   await expectFitsBothThemes(page);
 });
 
-test("the removed notice sits above the join form and fits both themes", async ({ page, request }) => {
+test("the removed notice shows with the join form and fits both themes", async ({ page, request }) => {
   const { roomId, hostToken } = await createRoom(request, { prompts: PROMPTS });
   await page.goto(`/r/${roomId}`);
   await submitJoin(page, PASSWORD, "Blake");
