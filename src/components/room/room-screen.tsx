@@ -26,6 +26,7 @@ type TerminalCode = "unauthorized" | "room_not_found" | "player_removed";
 export const LOADING_LABEL = "Finding the tank…";
 
 const linkClass = "font-medium underline";
+const REPORT_CARD_ID = "report-card-heading";
 
 function NotFound() {
   return (
@@ -162,12 +163,18 @@ function PhaseView(props: PhaseViewProps) {
     case "ended":
       return (
         <div className="flex flex-col gap-4">
-          <h2 className="text-3xl font-bold">Game over</h2>
-          <SummaryView view={props.view} />
+          <section aria-labelledby={REPORT_CARD_ID} className="flex flex-col gap-1">
+            <h2 id={REPORT_CARD_ID} className="text-xl">
+              Report card
+            </h2>
+            <p className="font-pencil text-lg leading-5 text-ink-soft">Class dismissed.</p>
+            <SummaryView view={props.view} />
+            <p className="font-pencil text-lg leading-5 text-teal">Water is also a beverage.</p>
+            <Link href="/" className={linkClass}>
+              Start a new term
+            </Link>
+          </section>
           <RevealView {...props} />
-          <Link href="/" className={linkClass}>
-            Create a new room
-          </Link>
         </div>
       );
   }

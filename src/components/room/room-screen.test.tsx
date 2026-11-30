@@ -335,7 +335,7 @@ describe("RoomScreen phases", () => {
     setHook({ view: views.lobby });
     await renderScreen();
     expect(screen.getByRole("button", { name: "Start game" })).toBeTruthy();
-    expect(screen.queryByText("Game over")).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Report card" })).toBeNull();
   });
 
   it("maps answering to the round view", async () => {
@@ -352,34 +352,41 @@ describe("RoomScreen phases", () => {
     expect(screen.getByText("Name a revealed state")).toBeTruthy();
     expect(screen.getAllByText("Schooled!")).toHaveLength(1);
     expect(screen.getByRole("button", { name: /^(Next prompt|End game)$/ })).toBeTruthy();
-    expect(screen.queryByText("Game over")).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Report card" })).toBeNull();
   });
 
-  it("maps ended to Game over, the summary, the last reveal, and a link home, in that order, with no host controls", async () => {
+  it("maps ended to the report card, then the last reveal, with no host controls", async () => {
     setHook({ view: views.ended });
     await renderScreen();
-    const heading = screen.getByRole("heading", { name: "Game over" });
+    const card = screen.getByRole("region", { name: "Report card" });
+    const heading = screen.getByRole("heading", { name: "Report card" });
+    const dismissed = screen.getByText("Class dismissed.");
     const summary = screen.getByRole("list", { name: "Drinks per player" });
+    const water = screen.getByText("Water is also a beverage.");
+    const link = screen.getByRole("link", { name: "Start a new term" });
     const reveal = screen.getByText("Schooled!");
-    const link = screen.getByRole("link", { name: /new room/i });
     expect(screen.getByText("Name an ended state")).toBeTruthy();
     expect(screen.getAllByText("Schooled!")).toHaveLength(1);
-    expect(homeLink(/new room/i)).toBe("/");
+    expect(homeLink(/^Start a new term$/)).toBe("/");
+    expect(screen.queryByText("Game over")).toBeNull();
+    expect(screen.queryByText(/create a new room/i)).toBeNull();
     expect(screen.queryByRole("button")).toBeNull();
     expect(screen.queryByRole("list", { name: "Players" })).toBeNull();
     const follows = (a: Node, b: Node) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING;
-    expect(follows(heading, summary)).toBeTruthy();
-    expect(follows(summary, reveal)).toBeTruthy();
-    expect(follows(reveal, link)).toBeTruthy();
+    const inOrder = [heading, dismissed, summary, water, link, reveal];
+    inOrder.slice(1).forEach((node, i) => expect(follows(inOrder[i], node)).toBeTruthy());
+    for (const inside of [heading, dismissed, summary, water, link]) expect(card.contains(inside)).toBe(true);
+    expect(card.contains(reveal)).toBe(false);
   });
 
-  it("shows the summary and the link, with no reveal, when ended has a null reveal", async () => {
+  it("shows the report card and the link, with no reveal, when ended has a null reveal", async () => {
     setHook({ view: { ...views.ended, reveal: null } });
     await renderScreen();
+    expect(screen.getByRole("heading", { name: "Report card" })).toBeTruthy();
     expect(screen.getByRole("list", { name: "Drinks per player" })).toBeTruthy();
     expect(screen.queryByText("Schooled!")).toBeNull();
     expect(screen.queryByText("Name an ended state")).toBeNull();
-    expect(homeLink(/new room/i)).toBe("/");
+    expect(homeLink(/^Start a new term$/)).toBe("/");
     expect(screen.queryByRole("button")).toBeNull();
   });
 

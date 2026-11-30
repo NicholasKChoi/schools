@@ -1,5 +1,6 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
+import { fishColorVar, type FishColor } from "@/lib/game/fish-color";
 import type { PlayerView } from "@/lib/game/types";
 import { makePlayers, makeRoomView } from "./room-view-fixture";
 import { SummaryView } from "./summary-view";
@@ -28,11 +29,11 @@ describe("SummaryView", () => {
     const players = withDrinks(["Ann", "Bob", "Cy", "Di", "Eve"], [0, 3, 1, 3, 1]).reverse();
     render(<SummaryView view={endedView(players)} />);
     expect(rowTexts()).toEqual([
-      "Di3 drinks",
-      "Bob3 drinks",
+      "DiMost schooled3 drinks",
+      "BobMost schooled3 drinks",
       "Eve1 drink",
       "Cy1 drink",
-      "Ann0 drinks",
+      "AnnTeacher's pet0 drinks",
     ]);
   });
 
@@ -134,5 +135,61 @@ describe("SummaryView", () => {
     for (const hidden of [players[0].playerId, "token-secret-value", "password-secret-value"]) {
       expect(container.textContent).not.toContain(hidden);
     }
+  });
+
+  describe("report card marks", () => {
+    const rowOf = (name: string) => rows().find((li) => within(li).queryByText(name) !== null)!;
+    const crowd = (n: number, drinksOfFirst: number) =>
+      withDrinks(
+        Array.from({ length: n }, (_, i) => `P${i}`),
+        Array.from({ length: n }, (_, i) => (i === 0 ? drinksOfFirst : 1)),
+      );
+
+    it("labels every player tied at the maximum and the minimum, and no one else", () => {
+      const players = withDrinks(["Ann", "Bob", "Cy", "Di", "Eve"], [4, 2, 4, 0, 0]);
+      render(<SummaryView view={endedView(players)} />);
+      const labelsIn = (name: string) =>
+        ["Most schooled", "Teacher's pet"].filter((label) => within(rowOf(name)).queryByText(label) !== null);
+      expect(["Ann", "Bob", "Cy", "Di", "Eve"].map(labelsIn)).toEqual([
+        ["Most schooled"],
+        [],
+        ["Most schooled"],
+        ["Teacher's pet"],
+        ["Teacher's pet"],
+      ]);
+    });
+
+    it("shows no label in a room of two", () => {
+      render(<SummaryView view={endedView(withDrinks(["Ann", "Bob"], [0, 5]))} />);
+      expect(screen.queryByText(/^(Most schooled|Teacher's pet)$/)).toBeNull();
+    });
+
+    it("shows the you pill on the viewer's row only", () => {
+      const players = withDrinks(["Ann", "Bob", "Cy"], [1, 2, 3]);
+      const viewer = { role: "player" as const, playerId: players[1].playerId, name: "Bob" };
+      render(<SummaryView view={{ ...endedView(players), viewer }} />);
+      expect(screen.getAllByText("you")).toHaveLength(1);
+      expect(within(rowOf("Bob")).getByText("you")).toBeTruthy();
+    });
+
+    it.each([
+      [15, "+3"],
+      [16, "+7"],
+    ])("caps the tally by the column count: %i players, 13 drinks shows %s", (n, overflow) => {
+      render(<SummaryView view={endedView(crowd(n, 13))} />);
+      expect(within(rowOf("P0")).getByText(/^\+\d+$/).textContent).toBe(overflow);
+    });
+
+    it("draws each tally in its player's color", () => {
+      const players = withDrinks(["Ann", "Bob", "Cy"], [1, 2, 3]).map((p, i) => ({ ...p, color: [4, 1, 2][i] as FishColor }));
+      render(<SummaryView view={endedView(players)} />);
+      const colorsOf = (name: string) =>
+        [...rowOf(name).querySelectorAll("svg")].map((svg) => (svg as SVGElement).style.color);
+      expect(["Ann", "Bob", "Cy"].map(colorsOf)).toEqual([
+        [fishColorVar(4)],
+        [fishColorVar(1), fishColorVar(1)],
+        Array(3).fill(fishColorVar(2)),
+      ]);
+    });
   });
 });
