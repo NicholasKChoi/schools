@@ -1,6 +1,7 @@
 import { defineConfig, globalIgnores } from "eslint/config";
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
+import playwright from "eslint-plugin-playwright";
 
 const sharedModuleMessage =
   "This module is shared by server and client code.";
@@ -45,6 +46,11 @@ const eslintConfig = defineConfig([
         },
       ],
     },
+  },
+  {
+    files: ["e2e/**"],
+    plugins: { playwright },
+    rules: { "playwright/no-skipped-test": "error" },
   },
   // Override default ignores of eslint-config-next.
   globalIgnores([

@@ -25,6 +25,7 @@ async function errorCode(response: { json(): Promise<unknown> }) {
 test.describe("POST /api/drafts", () => {
   // The dev server has no ANTHROPIC_API_KEY unless the shell sets one; with one, a valid prompt would
   // reach the real API, so these tests stand down.
+  // eslint-disable-next-line playwright/no-skipped-test -- skipped only to keep these tests from calling the external Anthropic API
   test.skip(Boolean(process.env.ANTHROPIC_API_KEY), "a real API key would make drafts call Anthropic");
 
   test("answers draft_unavailable with no-store and no auth header when no API key is set", async ({
