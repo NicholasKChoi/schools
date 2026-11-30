@@ -28,3 +28,14 @@ it("home page shows a collapsed How to play control that opens to the rules", ()
   expect(details?.hasAttribute("open")).toBe(false);
   expect(details?.textContent).toMatch(/same prompt/i);
 });
+
+it("home page headline is named Schools, with the tagline and subhead beside an aria-hidden fish", () => {
+  render(<Home />);
+  const heading = screen.getByRole("heading", { level: 1 });
+
+  expect(heading.textContent?.trim()).toBe("Schools");
+  expect(heading.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
+  expect(screen.getByRole("heading", { level: 1, name: "Schools" })).toBe(heading);
+  expect(screen.getByText("Name what everyone else names. Get schooled.")).toBeTruthy();
+  expect(screen.getByText(/Set up a room for your group/)).toBeTruthy();
+});
