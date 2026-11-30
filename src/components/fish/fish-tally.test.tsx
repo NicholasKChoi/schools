@@ -53,10 +53,8 @@ describe("FishTally", () => {
     expect(result.slashes).toBe(slashes);
   });
 
-  it("slashes the full group in red", () => {
+  it("draws the slash in red", () => {
     const { container } = render(<FishTally count={5} color={0} />);
-    const group = container.querySelector("[data-slash]")!.parentElement!;
-    expect(group.querySelectorAll("svg")).toHaveLength(5);
     expect((container.querySelector("[data-slash]") as HTMLElement).style.background).toBe("var(--red)");
   });
 

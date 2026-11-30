@@ -74,8 +74,6 @@ test.describe("report card", () => {
   const FIT_ROUNDS = [26, 22, 18, 14, 10, 6, 2];
 
   test("30 players fit one 375x667 screen in both themes, with every mark on screen", async ({ page, request }) => {
-    expect(FIT_NAMES).toHaveLength(30);
-    for (const name of FIT_NAMES) expect(name.length).toBeLessThanOrEqual(10);
     await endedRoom(page, request, FIT_NAMES, FIT_ROUNDS);
 
     const region = card(page);
@@ -110,9 +108,6 @@ test.describe("report card", () => {
       const n = String(i).padStart(2, "0");
       return i % 2 === 0 ? `${"N".repeat(NAME_MAX_LEN - 2)}${n}` : `${n} Alexandra Barthol`;
     });
-    for (const name of names) expect(name).toHaveLength(NAME_MAX_LEN);
-    expect(names.some((name) => name.includes(" "))).toBe(true);
-    expect(names.some((name) => !name.includes(" "))).toBe(true);
     await endedRoom(page, request, names, [40, 20, 10, 2]);
 
     const region = card(page);

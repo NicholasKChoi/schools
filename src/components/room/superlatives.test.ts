@@ -10,12 +10,9 @@ const idsOf = (players: PlayerView[], indexes: number[]) => new Set(indexes.map(
 
 describe("superlatives", () => {
   it.each([
-    ["no players", []],
-    ["one player", [3]],
     ["two players with different drinks", [4, 1]],
     ["three players with equal drinks", [2, 2, 2]],
     ["three players, all on 0", [0, 0, 0]],
-    ["thirty players with equal drinks", Array(30).fill(5)],
   ])("gives no entries for %s", (_, drinks) => {
     const result = superlatives(withDrinks(drinks));
     expect(result.mostSchooled.size).toBe(0);

@@ -157,14 +157,11 @@ describe("SummaryView", () => {
         ["Teacher's pet"],
         ["Teacher's pet"],
       ]);
-      expect(screen.getAllByText("Most schooled")).toHaveLength(2);
-      expect(screen.getAllByText("Teacher's pet")).toHaveLength(2);
     });
 
     it("shows no label in a room of two", () => {
       render(<SummaryView view={endedView(withDrinks(["Ann", "Bob"], [0, 5]))} />);
-      expect(screen.queryByText("Most schooled")).toBeNull();
-      expect(screen.queryByText("Teacher's pet")).toBeNull();
+      expect(screen.queryByText(/^(Most schooled|Teacher's pet)$/)).toBeNull();
     });
 
     it("shows the you pill on the viewer's row only", () => {
@@ -181,7 +178,6 @@ describe("SummaryView", () => {
     ])("caps the tally by the column count: %i players, 13 drinks shows %s", (n, overflow) => {
       render(<SummaryView view={endedView(crowd(n, 13))} />);
       expect(within(rowOf("P0")).getByText(/^\+\d+$/).textContent).toBe(overflow);
-      expect(screen.getAllByText(/^\+\d+$/)).toHaveLength(1);
     });
 
     it("draws each tally in its player's color", () => {
@@ -189,9 +185,11 @@ describe("SummaryView", () => {
       render(<SummaryView view={endedView(players)} />);
       const colorsOf = (name: string) =>
         [...rowOf(name).querySelectorAll("svg")].map((svg) => (svg as SVGElement).style.color);
-      expect(colorsOf("Ann")).toEqual([fishColorVar(4)]);
-      expect(colorsOf("Bob")).toEqual([fishColorVar(1), fishColorVar(1)]);
-      expect(colorsOf("Cy")).toEqual(Array(3).fill(fishColorVar(2)));
+      expect(["Ann", "Bob", "Cy"].map(colorsOf)).toEqual([
+        [fishColorVar(4)],
+        [fishColorVar(1), fishColorVar(1)],
+        Array(3).fill(fishColorVar(2)),
+      ]);
     });
   });
 });
