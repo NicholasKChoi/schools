@@ -35,8 +35,7 @@ describe("LoadingStatus", () => {
     expect(status.textContent).toBe("Finding the tank…");
     expect(bubbles(status)).toHaveLength(3);
     expect(bubbles(status).every(isHidden)).toBe(true);
-    const [first, label] = [...status.childNodes];
-    expect((first as Element).querySelectorAll("i")).toHaveLength(3);
-    expect(label.nodeType).toBe(Node.TEXT_NODE);
+    expect(status.firstChild).toBe(status.firstElementChild);
+    expect(status.lastChild?.nodeType).toBe(Node.TEXT_NODE);
   });
 });

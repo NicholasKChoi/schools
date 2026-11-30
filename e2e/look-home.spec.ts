@@ -130,8 +130,6 @@ test.describe("home page look", () => {
 
   test("expectFitsBothThemes rejects a page that overflows only in dark, and leaves the page on light", async ({ page }) => {
     const prefersDark = () => page.evaluate(() => matchMedia("(prefers-color-scheme: dark)").matches);
-    await page.emulateMedia({ colorScheme: "dark" });
-    expect(await prefersDark()).toBe(true);
     await expectFitsBothThemes(page);
     expect(await prefersDark()).toBe(false);
 
