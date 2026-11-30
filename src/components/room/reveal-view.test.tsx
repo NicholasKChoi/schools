@@ -137,13 +137,15 @@ describe("RevealView entries", () => {
     expect(screen.getByRole("heading", { level: 3, name: "Taco" })).toBeTruthy();
   });
 
-  it("draws an entry whose player left the room in the id's fallback color", () => {
-    const stray = "zzzzzzzzzzzz";
-    expect(fallbackFishColor(stray)).not.toBe(0);
-    const view = makeView("revealed", playerViewer, [mk(stray, "Zed", "Taco", 0)]);
-    const { container } = renderReveal({ ...view, players: [] }, playerSession);
+  it("draws entries whose players left the room in each id's fallback color, lone and in a school", () => {
+    const strays = ["zzzzzzzzzzzz", "yyyyyyyyyyyy", "xxxxxxxxxxxx"];
+    expect(strays.map(fallbackFishColor).every((color) => color !== 0)).toBe(true);
+    const entries = [mk(strays[0], "Zed", "Taco", 0), mk(strays[1], "Yan", "Pie", 1, { schooled: true }), mk(strays[2], "Xia", "Pie", 1, { schooled: true })];
+    const { container } = renderReveal({ ...makeView("revealed", playerViewer, entries), players: [] }, playerSession);
 
-    expect(fishColors(cardsOf(container)[0])).toEqual([cssVar(fallbackFishColor(stray))]);
+    const [lone, school] = cardsOf(container);
+    expect(fishColors(lone)).toEqual([cssVar(fallbackFishColor(strays[0]))]);
+    expect(fishColors(school)).toEqual([cssVar(fallbackFishColor(strays[1])), cssVar(fallbackFishColor(strays[2]))]);
   });
 });
 
@@ -226,6 +228,7 @@ describe("RevealView no-answer entries", () => {
     const cards = cardsOf(container);
     expect(cards).toHaveLength(2);
     expect(nameElements(cards[1])).toEqual(["Nia", "Ned"]);
+    expect(fishOf(cards[1])).toHaveLength(1);
   });
 
   it("shows a no-answer run as a muted outline belly-up fish, a caption, a heading, a hidden marker and no stamp", () => {
@@ -345,6 +348,16 @@ describe("RevealView motion and keys", () => {
     const after = cardsOf(container);
     expect(nameElements(after[2])).toEqual(["Bob", "Cy"]);
     expect(sameNodes([before[0], before[1], before[3]], [after[0], after[1], after[3]])).toBe(true);
+  });
+
+  it("keeps the surviving cards' nodes when an earlier card disappears", () => {
+    const { container, rerender } = renderReveal(makeView("revealed", hostViewer), hostSession);
+    const before = cardsOf(container);
+
+    const next = makeView("revealed", hostViewer, defaultEntries.filter((entry) => entry.name !== "Mia"));
+    rerender(<RevealView view={next} roomId={ROOM_ID} session={hostSession} applyView={vi.fn()} refresh={vi.fn()} />);
+
+    expect(sameNodes([before[0], before[2], before[3]], cardsOf(container))).toBe(true);
   });
 
   it("puts every animation behind motion-safe and staggers card n by n times 80 ms, with each stamp a little later", () => {
