@@ -8,9 +8,9 @@ const SRC_DIR = fileURLToPath(new URL(".", import.meta.url));
 const GLOBALS_CSS = path.join(SRC_DIR, "app", "globals.css");
 
 const COLOR_UTILITY =
-  "(?:bg|text|border|border-[xytblrse]|ring|ring-offset|outline|fill|stroke|from|via|to|divide|decoration|accent|caret|shadow|placeholder)";
+  "(?:bg|text|border|border-[xytblrse]|ring|ring-offset|outline|fill|stroke|from|via|to|divide|decoration|accent|caret|shadow|drop-shadow|text-shadow|inset-shadow|inset-ring|placeholder)";
 const DEFAULT_COLORS =
-  "(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)";
+  "(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|mauve|mist|olive|taupe)";
 const DEFAULT_PALETTE = new RegExp(
   `(?<![\\w-])${COLOR_UTILITY}-(?:${DEFAULT_COLORS}-\\d{2,3}|white|black)(?![\\w-])|(?<![\\w-])dark:`,
 );
@@ -33,6 +33,8 @@ describe("default palette guard", () => {
     ["a side border color", 'className="border-t-red-700"'],
     ["bg-white", 'className="rounded bg-white"'],
     ["text-black", 'className="text-black"'],
+    ["a newer palette", 'className="bg-olive-500"'],
+    ["a drop shadow color", 'className="drop-shadow-zinc-500"'],
     ["a dark: variant on a non-color utility", 'className="dark:flex"'],
     ["a dark: variant on a token class", 'className="dark:text-ink"'],
   ])("detects %s", (_label, source) => {
