@@ -141,6 +141,40 @@ test.describe("home page look", () => {
     await expectFitsBothThemes(page);
     await expectStillUnderReducedMotion(page);
   });
+
+  test("the header fish sits beside the Schools text on one line in both themes", async ({ page }) => {
+    for (const colorScheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme });
+      const { h1, fish, lineHeight } = await page.evaluate(() => {
+        const heading = document.querySelector("h1")!;
+        return {
+          h1: heading.getBoundingClientRect().toJSON(),
+          fish: heading.querySelector("svg")!.getBoundingClientRect().toJSON(),
+          lineHeight: parseFloat(getComputedStyle(heading).lineHeight),
+        };
+      });
+
+      expect(h1.height, `${colorScheme} h1 height`).toBeLessThanOrEqual(lineHeight + 1);
+      expect(fish.top, `${colorScheme} fish top`).toBeGreaterThanOrEqual(h1.top - 1);
+      expect(fish.bottom, `${colorScheme} fish bottom`).toBeLessThanOrEqual(h1.bottom + 1);
+      expect(fish.right, `${colorScheme} fish right`).toBeLessThanOrEqual(h1.right);
+    }
+  });
+
+  test("the header fish bobs with no motion preference and holds still under reduce", async ({ page }) => {
+    const fishAnimations = () =>
+      page.evaluate(() =>
+        document
+          .querySelector("h1 svg")!
+          .getAnimations()
+          .filter((animation) => animation.playState === "running").length,
+      );
+
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    expect(await fishAnimations()).toBeGreaterThan(0);
+
+    await expectStillUnderReducedMotion(page);
+  });
 });
 
 test("the join form fits 375 px in both themes and is still under reduced motion", async ({ page, request }) => {
