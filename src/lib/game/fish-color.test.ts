@@ -63,6 +63,7 @@ describe("playerColor", () => {
   });
 
   it("returns the fallback for an id not in the list", () => {
-    expect(playerColor(players, ids[1])).toBe(fallbackFishColor(ids[1]));
+    expect(fallbackFishColor(ids[3])).not.toBe(other);
+    expect(playerColor(players, ids[3])).toBe(fallbackFishColor(ids[3]));
   });
 });

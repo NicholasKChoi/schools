@@ -299,12 +299,13 @@ describe("joinRoom results", () => {
     const { roomId, host } = await newRoom(env);
     const doc = await storedDoc(env, roomId);
     const base = { joinedAt: T0, tokenHash: "h" };
-    const stored = ((fallbackFishColor("aaaaaaaaaaaa") + 1) % 5) as FishColor;
+    const stored = ((fallbackFishColor("bbbbbbbbbbbb") + 1) % 5) as FishColor;
     await env.inner.addPlayer(roomId, { ...base, playerId: "aaaaaaaaaaaa", name: "Old", nameKey: "old" }, 50, doc.expiresAt);
     await env.inner.addPlayer(roomId, { ...base, playerId: "bbbbbbbbbbbb", name: "New", nameKey: "new", color: stored }, 50, doc.expiresAt);
 
     const view = await getRoomView(env.deps, roomId, host);
 
+    expect(fallbackFishColor("aaaaaaaaaaaa")).not.toBe(0);
     expect(view.players.map((p) => p.color)).toEqual([fallbackFishColor("aaaaaaaaaaaa"), stored]);
   });
 
