@@ -145,8 +145,10 @@ test.describe("lobby", () => {
     await joinThroughForm(page, roomId, "Avery");
     const line = page.locator("p[aria-hidden=true].font-pencil");
 
-    await page.clock.runFor(25_000);
-    await expect(line).toHaveText("Still filling up.");
+    for (let tick = 0; tick < 4; tick++) {
+      await page.clock.runFor(8_000);
+      await expect(line).toHaveText("Still filling up.");
+    }
   });
 });
 

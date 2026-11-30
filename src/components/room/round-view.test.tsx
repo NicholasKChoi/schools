@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { submitAnswer, type ApiResult } from "@/lib/client/api";
+import { fallbackFishColor, fishColorVar } from "@/lib/game/fish-color";
 import { ANSWER_MAX_LEN } from "@/lib/game/limits";
 import type { PlayerView, RoomView, Session, SubmitAnswerResult } from "@/lib/game/types";
 import { RoundView } from "./round-view";
@@ -528,7 +529,7 @@ describe("RoundView lock-in", () => {
     expect(fish[0]).toEqual({ color: "var(--ink-soft)", outlined: true });
     expect(fish[1]).toEqual({ color: "var(--f2)", outlined: false });
     expect(fish[2].outlined).toBe(false);
-    expect(fish[2].color).toMatch(/^var\(--f[1-5]\)$/);
+    expect(fish[2].color).toBe(fishColorVar(fallbackFishColor(GHOST)));
   });
 
   it("shows the hint to a host only when exactly one round player is still thinking", () => {
