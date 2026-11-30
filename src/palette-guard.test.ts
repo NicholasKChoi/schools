@@ -1,18 +1,23 @@
 // @vitest-environment node
 import { readFileSync, readdirSync } from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { __unstable__loadDesignSystem } from "tailwindcss";
+import colors from "tailwindcss/colors";
+import { beforeAll, describe, expect, it } from "vitest";
 
 const SRC_DIR = fileURLToPath(new URL(".", import.meta.url));
 const GLOBALS_CSS = path.join(SRC_DIR, "app", "globals.css");
 
-const COLOR_UTILITY =
-  "(?:bg|text|border|border-[xytblrse]|ring|ring-offset|outline|fill|stroke|from|via|to|divide|decoration|accent|caret|shadow|drop-shadow|text-shadow|inset-shadow|inset-ring|placeholder)";
-const DEFAULT_COLORS =
-  "(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|mauve|mist|olive|taupe)";
+const require = createRequire(import.meta.url);
+const palettes = (Object.entries(colors) as [string, string | Record<string, string>][]).filter(
+  (entry): entry is [string, Record<string, string>] => typeof entry[1] === "object",
+);
+const PALETTE_NAMES = palettes.map(([name]) => name);
+const SHADES = [...new Set(palettes.flatMap(([, shades]) => Object.keys(shades)))];
 const DEFAULT_PALETTE = new RegExp(
-  `(?<![\\w-])${COLOR_UTILITY}-(?:${DEFAULT_COLORS}-\\d{2,3}|white|black)(?![\\w-])|(?<![\\w-])dark:`,
+  `(?<![\\w-])(?!font-black(?![\\w-]))[a-z][\\w-]*-(?:(?:${PALETTE_NAMES.join("|")})-(?:${SHADES.join("|")})|white|black)(?![\\w-])|(?<![\\w-])dark:`,
 );
 const REMOVED_PROPERTIES = /--(?:color-)?(?:background|foreground)\s*:/;
 
@@ -35,6 +40,7 @@ describe("default palette guard", () => {
     ["text-black", 'className="text-black"'],
     ["a newer palette", 'className="bg-olive-500"'],
     ["a drop shadow color", 'className="drop-shadow-zinc-500"'],
+    ["a color with an opacity modifier", 'className="bg-red-500/50"'],
     ["a dark: variant on a non-color utility", 'className="dark:flex"'],
     ["a dark: variant on a token class", 'className="dark:text-ink"'],
   ])("detects %s", (_label, source) => {
@@ -46,8 +52,52 @@ describe("default palette guard", () => {
     ["a fish token with a digit", 'className="text-fish-1"'],
     ["a size utility", 'className="text-3xl border-2"'],
     ["opacity", 'className="disabled:opacity-60"'],
+    ["font-black, a weight", 'className="font-black md:font-black"'],
   ])("ignores %s", (_label, source) => {
     expect(source).not.toMatch(DEFAULT_PALETTE);
+  });
+
+  describe("against the installed Tailwind class list", () => {
+    let classNames: string[] = [];
+    let prefixes: string[] = [];
+
+    beforeAll(async () => {
+      const indexCss = require.resolve("tailwindcss/index.css");
+      const designSystem = await __unstable__loadDesignSystem(readFileSync(indexCss, "utf8"), {
+        base: path.dirname(indexCss),
+      });
+      classNames = designSystem.getClassList().map(([name]) => name);
+      prefixes = classNames.filter((name) => name.endsWith("-red-500")).map((name) => name.slice(0, -"-red-500".length));
+    });
+
+    const coveredClasses = () =>
+      prefixes.flatMap((prefix) => [
+        `${prefix}-white`,
+        `${prefix}-black`,
+        ...palettes.flatMap(([name, shades]) => Object.keys(shades).map((shade) => `${prefix}-${name}-${shade}`)),
+      ]);
+
+    it("reads the palettes from the installed tailwindcss/colors", () => {
+      expect(PALETTE_NAMES).toEqual(expect.arrayContaining(["zinc", "olive"]));
+      expect(PALETTE_NAMES).not.toContain("inherit");
+      expect(PALETTE_NAMES).not.toContain("transparent");
+    });
+
+    it("flags every color utility prefix with every palette, shade, white and black", () => {
+      expect(prefixes).toEqual(expect.arrayContaining(["border-bs", "scrollbar-thumb", "mask-t-from"]));
+
+      const missed = coveredClasses().filter((name) => !DEFAULT_PALETTE.test(name));
+
+      expect(missed).toEqual([]);
+    });
+
+    it("flags none of Tailwind's other classes", () => {
+      const covered = new Set(coveredClasses());
+      const others = classNames.filter((name) => !covered.has(name));
+
+      expect(others).toContain("font-black");
+      expect(others.filter((name) => DEFAULT_PALETTE.test(name))).toEqual([]);
+    });
   });
 
   it("finds source files to scan, none of them tests", () => {
