@@ -78,3 +78,13 @@ none
 - Underspecified: Scope 3 said the countdown bubbles are "not rendered" under reduced motion with no mechanism or criterion; Scope 5 did not say how unit tests query the slip whose answer is in its own element.
 - Changed: Scope 3 names CSS (`hidden motion-safe:block`) as the mechanism; new (respec 1) e2e criterion for bubbles; Scope 5 states the slip query rule.
 - Existing branch work still stands: none yet (ticket not started).
+
+## Rework 1 - 2026-11-29 (review)
+
+Source: reports/SCH-062-review-6.md; passed tips: none; bounced tip: ff4f2da4e9e0528a3ab14790b9de1710cb0dbdfd
+
+### Required fixes
+
+- [ ] src/components/room/round-view.test.tsx:531 - Replace with `expect(fish[2].color).toBe(fishColorVar(fallbackFishColor(GHOST)));` and import `fallbackFishColor` and `fishColorVar` from `@/lib/game/fish-color`. It must fail when `src/components/room/round-view.tsx:190` uses `view.players.find((p) => p.playerId === id)?.color ?? 0` in place of `playerColor(view.players, id)`: `var(--f3)` before, `var(--f1)` under the break.
+- [ ] e2e/look-lobby-round.spec.ts:148 - Replace `await page.clock.runFor(25_000);` with four steps, each `await page.clock.runFor(8_000);` then `await expect(line).toHaveText("Still filling up.");`. It must fail when `if (prefersReducedMotion()) return;` is deleted at `src/components/room/lobby-tank.tsx:78`.
+- [ ] src/components/room/lobby-tank.test.tsx:27 - Record a failing break, with this item's own file:line, for every item in review report 6 finding 1 with no row (e2e specs, lobby-tank rows 27-28 and lines 46-51, 58, 60, 72, 75, 87, 91, 111, 149, countdown 142/144/146, lobby-view 63-114, room-rejoin 76, round-view 151, 195, 227, 498, 522, 529-531, 537, 542, 544, 553, 556, 560, 561). Put them in the next implementer report's Mutation checks with the new mutation-items.sh hash, and delete any assertion or row that no break can fail.

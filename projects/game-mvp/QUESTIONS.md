@@ -66,4 +66,19 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q59
+next: Q60
+
+## Q59: SCH-061: SCHOOLED stamp font, Caveat (pencil) or Cabin Sketch (display)?
+kind: decision
+blocks: SCH-061 (Reveal: schools of fish, SCHOOLED stamp, lone fish)
+options: A) Caveat pencil: matches the ticket and mockup; edit the design sentence | B) Cabin Sketch display: matches the design; change the stamp and the ticket
+recommendation: A: the mockup and shipped code agree, only one design sentence differs
+research: reports/SCH-061-review-6.md
+priority: high
+thread: 1576850845130297424
+
+SCH-061 (reveal: schools of fish) is blocked by a conflict between the ticket and the design on the SCHOOLED stamp font.
+- Ticket Scope 1 and the mockup .stamp: pencil font (Caveat). The code already uses font-pencil (reveal-view.tsx:31).
+- design/M5.md Fonts (owner 2026-11-29): the SCHOOLED stamp uses font-display (Cabin Sketch).
+
+### Answer

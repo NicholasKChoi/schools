@@ -61,3 +61,16 @@ none
 - Underspecified: Scope item 3 set a compact row height (about 38 px) that cannot meet the 375x667 fit at 30 players (about 200 px of page and card chrome leaves roughly 30 px per row), and the e2e criterion's "a player at 5 or more" cannot show `+N` under the two-column cap of 6.
 - Changed: item 3 now states the fit rule and the levers the implementer may use inside the card (label placement included); the e2e criterion needs a player at 7 or more for `+N` and asserts the slash, `+N`, labels, and pill are on screen; Depends on matches the graph (SCH-058, SCH-059, SCH-060), with SCH-057 reached through SCH-059 and SCH-060.
 - No branch work exists for this ticket yet.
+
+## Rework 1 - 2026-11-29 (review)
+
+Source: reports/SCH-063-review-6.md; passed tips: none; bounced tip: 1be48244d5bb6e4675b3e7b7ac96d3f375684ead
+
+### Required fixes
+
+- [ ] src/components/fish/fish-tally.test.tsx:36 - Record a break that fails at :36 (fish-tally.tsx:8 `Math.min(count, cap)` to `count`), or delete the assertion.
+- [ ] src/components/fish/fish-tally.test.tsx:63 - Record a break that fails at :63 (pass `((color + 1) % 5)` to `Fish` in fish-tally.tsx:18), or delete the assertion.
+- [ ] src/components/fish/fish-tally.test.tsx:80 - Record a break that fails at :80 (`minHeight` only when `drawn === 0` in fish-tally.tsx:14), or delete the assertion.
+- [ ] src/components/room/summary-view.test.tsx:172 - Record a break that fails at :172 (pill on the first ranked row only, `isViewer={i === 0}`), or delete the assertion.
+- [ ] src/components/room/superlatives.test.ts:19 - Record a break that fails at :19 (below MIN_PLAYERS return an empty mostSchooled and every player in teachersPet), and correct the `12-19` row to the lines its breaks actually fail (both fail :18).
+- [ ] src/components/room/superlatives.test.ts:47 - Record a break that fails at :47 (MIN_PLAYERS 6 in superlatives.ts:3), or delete the assertion.
