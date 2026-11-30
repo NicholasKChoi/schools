@@ -85,6 +85,8 @@ describe("default palette guard", () => {
 
     it("flags every color utility prefix with every palette, shade, white and black", () => {
       expect(prefixes).toEqual(expect.arrayContaining(["border-bs", "scrollbar-thumb", "mask-t-from"]));
+      const classListPalettes = [...new Set(classNames.flatMap((name) => /^bg-([a-z]+)-500$/.exec(name)?.[1] ?? []))];
+      expect([...PALETTE_NAMES].sort()).toEqual(classListPalettes.sort());
 
       const missed = coveredClasses().filter((name) => !DEFAULT_PALETTE.test(name));
 
