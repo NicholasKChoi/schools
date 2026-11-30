@@ -117,7 +117,7 @@ test.describe("lobby", () => {
     expect(await drifts()).toBe(1);
   });
 
-  test("the rotating line advances every 8 s with no preference and stays on its first line under reduced motion", async ({
+  test("the rotating line advances with no preference and stops advancing once reduced motion is set", async ({
     page,
     request,
   }) => {
