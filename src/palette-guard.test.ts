@@ -33,7 +33,7 @@ describe("default palette guard", () => {
     ["a side border color", 'className="border-t-red-700"'],
     ["bg-white", 'className="rounded bg-white"'],
     ["text-black", 'className="text-black"'],
-    ["a dark: variant", 'className="dark:border-zinc-700"'],
+    ["a dark: variant on a non-color utility", 'className="dark:flex"'],
     ["a dark: variant on a token class", 'className="dark:text-ink"'],
   ])("detects %s", (_label, source) => {
     expect(source).toMatch(DEFAULT_PALETTE);
