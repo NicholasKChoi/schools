@@ -6,6 +6,8 @@ import { useMounted } from "@/lib/client/use-mounted";
 import type { RoomStateHook } from "@/lib/client/use-room-state";
 import { ANSWER_MAX_LEN } from "@/lib/game/limits";
 import type { RoomView, Session } from "@/lib/game/types";
+import { Fish } from "@/components/fish/fish";
+import { playerColor } from "@/lib/game/fish-color";
 import { Countdown } from "./countdown";
 import { HostControls } from "./host-controls";
 
@@ -48,20 +50,23 @@ function RoundPanel({
   return (
     <section className="flex flex-col gap-4">
       <p className="text-sm font-medium">
-        Prompt {round.index + 1} of {view.promptCount}
+        Prompt {round.index + 1} of {view.promptCount} · No conferring.
       </p>
       <h2 className="text-2xl font-semibold">{round.prompt}</h2>
       <Countdown
         deadline={round.deadline}
         clockOffsetMs={clockOffsetMs}
+        totalSeconds={view.timerSeconds}
         onExpire={() => setTimeUp(true)}
       />
-      {timeUp && <p className="font-semibold">Time&apos;s up</p>}
+      {timeUp && <p className="font-body text-lg font-bold text-red">Time&apos;s up. Pencils down.</p>}
       {viewer.role === "player" &&
         (!inRound ? (
           <p>You joined mid-round; you play from the next round.</p>
         ) : round.myAnswer !== null ? (
-          <p>Your answer: {round.myAnswer}</p>
+          <p className="rounded-xl border-[1.5px] border-dashed border-teal bg-teal-soft px-2.5 py-2">
+            Locked in: <strong className="font-bold">{round.myAnswer}</strong>. No take-backs.
+          </p>
         ) : (
           <AnswerForm
             timeUp={timeUp}
@@ -71,7 +76,9 @@ function RoundPanel({
             refresh={refresh}
           />
         ))}
+      <LockedInCount view={view} round={round} />
       <ProgressList view={view} round={round} />
+      {oneOtherPlayerLeft(round, viewer) && <p className="font-medium">Just one more. We can wait.</p>}
       <HostControls view={view} roomId={roomId} session={session} applyView={applyView} refresh={refresh} />
     </section>
   );
@@ -169,6 +176,36 @@ function AnswerForm({
   );
 }
 
+function LockedInCount({ view, round }: { view: RoomView; round: Round }) {
+  const answered = new Set(round.answeredPlayerIds);
+  const locked = round.playerIds.filter((id) => answered.has(id)).length;
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <strong>
+        {locked} of {round.playerIds.length} locked in
+      </strong>
+      <span aria-hidden="true" className="flex flex-wrap gap-0.5">
+        {round.playerIds.map((id) =>
+          answered.has(id) ? (
+            <Fish key={id} size="sm" color={playerColor(view.players, id)} />
+          ) : (
+            <Fish key={id} size="sm" color="muted" variant="outline" />
+          ),
+        )}
+      </span>
+    </div>
+  );
+}
+
+/** Exactly one round player has not answered, and it is not the viewer. */
+function oneOtherPlayerLeft(round: Round, viewer: RoomView["viewer"]): boolean {
+  const answered = new Set(round.answeredPlayerIds);
+  const waiting = round.playerIds.filter((id) => !answered.has(id));
+  return waiting.length === 1 && !(viewer.role === "player" && viewer.playerId === waiting[0]);
+}
+
+const PILL = "rounded-full px-2 text-xs font-bold whitespace-nowrap";
+
 function ProgressList({ view, round }: { view: RoomView; round: Round }) {
   const names = new Map(view.players.map((p) => [p.playerId, p.name]));
   const answered = new Set(round.answeredPlayerIds);
@@ -177,7 +214,11 @@ function ProgressList({ view, round }: { view: RoomView; round: Round }) {
       {round.playerIds.map((id) => (
         <li key={id} className="flex justify-between gap-2">
           <span>{names.get(id) ?? "Unknown player"}</span>
-          <span>{answered.has(id) ? "answered" : "waiting"}</span>
+          {answered.has(id) ? (
+            <span className={`${PILL} bg-teal-soft text-teal`}>locked in</span>
+          ) : (
+            <span className={`${PILL} border-[1.5px] border-rule text-ink-soft`}>thinking</span>
+          )}
         </li>
       ))}
     </ul>

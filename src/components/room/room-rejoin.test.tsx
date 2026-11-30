@@ -73,7 +73,7 @@ const cases: Case[] = [
     playerSession,
     roundView("my pizza"),
     () => {
-      expect(screen.getByText("Your answer: my pizza")).toBeTruthy();
+      expect(screen.getByText("my pizza").parentElement?.textContent).toBe("Locked in: my pizza. No take-backs.");
       expect(screen.queryByRole("form", { name: "Answer" })).toBeNull();
     },
   ],

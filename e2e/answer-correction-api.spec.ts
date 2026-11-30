@@ -147,6 +147,6 @@ test.describe("answer correction in the page", () => {
     await answer.press("Enter");
     await expect(page.getByText("Kuririn -> Krillin")).toBeVisible();
     await answer.press("Enter");
-    await expect(page.getByText("Your answer: Krillin")).toBeVisible();
+    await expect(page.getByText("Locked in: Krillin. No take-backs.")).toBeVisible();
   });
 });

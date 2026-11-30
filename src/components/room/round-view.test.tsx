@@ -37,13 +37,14 @@ const annViewer: Viewer = { role: "player", playerId: ANN, name: "Annika" };
 const danViewer: Viewer = { role: "player", playerId: DAN, name: "Dashiell" };
 
 function makeView(
-  overrides: { viewer?: Viewer; index?: number; deadline?: number } & Partial<
+  overrides: { viewer?: Viewer; index?: number; deadline?: number; timerSeconds?: number } & Partial<
     NonNullable<RoomView["round"]>
   > = {},
 ): RoomView {
-  const { viewer = annViewer, index = 2, deadline = NOW + 60_000, ...round } = overrides;
+  const { viewer = annViewer, index = 2, deadline = NOW + 60_000, timerSeconds, ...round } = overrides;
   return makeRoomView({
     serverNow: NOW,
+    ...(timerSeconds === undefined ? {} : { timerSeconds }),
     viewer,
     players,
     promptCount: 5,
@@ -93,7 +94,7 @@ const submitButton = () =>
   screen.queryByRole("button", { name: "Submit" }) as HTMLButtonElement | null;
 const answerForm = () => screen.getByRole("form", { name: "Answer" });
 const alertText = () => screen.queryByRole("alert")?.textContent ?? null;
-const timesUp = () => screen.queryByText("Time's up");
+const timesUp = () => screen.queryByText("Time's up. Pencils down.");
 const formState = () => ({
   disabled: input()!.disabled,
   value: input()!.value,
@@ -118,6 +119,9 @@ function advance(ms: number) {
     vi.advanceTimersByTime(ms);
   });
 }
+
+/** The slip's text, found through the element that holds only the answer. */
+const slipText = (answer: string) => screen.getByText(answer).parentElement?.textContent;
 
 function progressRows(): [string, string][] {
   const list = screen.getByRole("list", { name: "Answers in" });
@@ -144,12 +148,12 @@ describe("RoundView host viewer", () => {
 
     expect(input()).toBeNull();
     expect(screen.queryAllByRole("button").map((b) => b.textContent)).toEqual(["Skip prompt", "End game"]);
-    expect(screen.getByText("Prompt 3 of 5")).toBeTruthy();
+    expect(screen.getByText("Prompt 3 of 5 · No conferring.")).toBeTruthy();
     expect(screen.getByRole("timer").textContent).toBe("60");
     expect(progressRows()).toEqual([
-      ["Annika", "waiting"],
-      ["Benedikt", "answered"],
-      ["Cosima", "waiting"],
+      ["Annika", "thinking"],
+      ["Benedikt", "locked in"],
+      ["Cosima", "thinking"],
     ]);
     expect(timesUp()).toBeNull();
 
@@ -178,9 +182,9 @@ describe("RoundView progress", () => {
 
     const list = screen.getByRole("list", { name: "Answers in" });
     expect(progressRows()).toEqual([
-      ["Annika", "answered"],
-      ["Benedikt", "waiting"],
-      ["Cosima", "answered"],
+      ["Annika", "locked in"],
+      ["Benedikt", "thinking"],
+      ["Cosima", "locked in"],
     ]);
     expect(list.textContent).not.toContain(myAnswer);
     const page = document.body.textContent ?? "";
@@ -188,7 +192,7 @@ describe("RoundView progress", () => {
       expect(page).not.toContain(myAnswer);
     } else {
       expect(page.split(myAnswer)).toHaveLength(2);
-      expect(screen.getByText(`Your answer: ${myAnswer}`)).toBeTruthy();
+      expect(slipText(myAnswer)).toBe(`Locked in: ${myAnswer}. No take-backs.`);
     }
   });
 });
@@ -220,7 +224,7 @@ describe("RoundView answering", () => {
 
     rerender(returned);
     expect(input()).toBeNull();
-    expect(screen.getByText("Your answer: Pizza")).toBeTruthy();
+    expect(slipText("Pizza")).toBe("Locked in: Pizza. No take-backs.");
   });
 
   it.each<[string, () => void]>([
@@ -483,5 +487,77 @@ describe("RoundView imports", () => {
     const mod = await import("./round-view");
     expect(mod.RoundView).toBeTypeOf("function");
     vi.doUnmock("server-only");
+  });
+});
+
+describe("RoundView countdown total", () => {
+  it("passes the room's timerSeconds, not the time left, as the bar's total", () => {
+    renderRound(makeView({ timerSeconds: 120, deadline: NOW + 60_000 }));
+
+    const fill = document.querySelector<HTMLElement>("[data-state]")!;
+    expect(screen.getByRole("timer").textContent).toBe("60");
+    expect(fill.style.transform).toBe("scaleX(0.5)");
+  });
+});
+
+describe("RoundView lock-in", () => {
+  const GHOST = "gggggggggggg";
+  const countLine = () => screen.getByText(/ locked in$/, { selector: "strong" }).textContent;
+  const lockRow = () => screen.getByText(/ locked in$/, { selector: "strong" }).nextElementSibling as HTMLElement;
+  const hint = () => screen.queryByText("Just one more. We can wait.");
+
+  it("counts only round players who answered, whatever the answered list holds", () => {
+    renderRound(makeView({ viewer: hostViewer, playerIds: [ANN, BEN, CAT, DAN], answeredPlayerIds: [BEN, GHOST] }), hostSession);
+
+    expect(countLine()).toBe("1 of 4 locked in");
+  });
+
+  it("draws one fish per round player, solid in their color when answered and a muted outline otherwise", () => {
+    renderRound(
+      makeView({ viewer: hostViewer, playerIds: [ANN, BEN, GHOST], answeredPlayerIds: [BEN, GHOST] }),
+      hostSession,
+    );
+
+    const row = lockRow();
+    expect(row.getAttribute("aria-hidden")).toBe("true");
+    const fish = Array.from(row.querySelectorAll("svg"), (svg) => ({
+      color: svg.style.color,
+      outlined: svg.querySelector("path")!.getAttribute("fill") === "none",
+    }));
+    expect(fish).toHaveLength(3);
+    expect(fish[0]).toEqual({ color: "var(--ink-soft)", outlined: true });
+    expect(fish[1]).toEqual({ color: "var(--f2)", outlined: false });
+    expect(fish[2].outlined).toBe(false);
+    expect(fish[2].color).toMatch(/^var\(--f[1-5]\)$/);
+  });
+
+  it("shows the hint to a host only when exactly one round player is still thinking", () => {
+    const view = (answeredPlayerIds: string[]) => makeView({ viewer: hostViewer, answeredPlayerIds });
+    const { rerender } = renderRound(view([ANN, BEN]), hostSession);
+    expect(hint()).not.toBeNull();
+
+    rerender(view([ANN]));
+    expect(hint()).toBeNull();
+    rerender(view([ANN, BEN, CAT]));
+    expect(hint()).toBeNull();
+    rerender(view([ANN, GHOST]));
+    expect(hint()).toBeNull();
+  });
+
+  it("hides the hint from the one player still thinking, and shows it to another player", () => {
+    const answered = [BEN, CAT];
+    const { rerender } = renderRound(makeView({ viewer: annViewer, answeredPlayerIds: answered }));
+    expect(hint()).toBeNull();
+
+    rerender(makeView({ viewer: annViewer, answeredPlayerIds: [ANN, BEN] }));
+    expect(hint()).not.toBeNull();
+  });
+
+  it("shows no answer text in the count, lock row, pills, or hint to a viewer who did not answer it", () => {
+    const secret = "Zanzibar-quokka-77";
+    renderRound(makeView({ viewer: hostViewer, answeredPlayerIds: [ANN, BEN], myAnswer: secret }), hostSession);
+
+    expect(hint()).not.toBeNull();
+    expect(document.body.textContent).not.toContain(secret);
   });
 });

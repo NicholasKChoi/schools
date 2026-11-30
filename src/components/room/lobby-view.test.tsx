@@ -60,7 +60,8 @@ describe("LobbyView roles", () => {
     });
 
     expect(rows().map((li) => li.textContent)).toEqual(["Ann", "Bobyou", "Cy"]);
-    expect(screen.getByText("Waiting for the host to start")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Class is in session." })).toBeTruthy();
+    expect(screen.getByText("Waiting for the host to start.")).toBeTruthy();
     expect(screen.queryByText(/hosting/i)).toBeNull();
     expect(screen.queryByText("Copy")).toBeNull();
     expect(screen.queryByText(`${window.location.origin}/r/${ROOM_ID}`)).toBeNull();
@@ -74,9 +75,43 @@ describe("LobbyView roles", () => {
     expect(screen.getByRole("button", { name: "Copy" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Start game" })).toBeTruthy();
     expect(screen.queryByText("you")).toBeNull();
-    expect(screen.queryByText("Waiting for the host to start")).toBeNull();
+    expect(screen.queryByText("Waiting for the host to start.")).toBeNull();
+    expect(screen.queryByText("Class is in session.")).toBeNull();
+    expect(screen.queryByText("Still filling up.")).toBeNull();
     expect(screen.getByRole("button", { name: "Remove Ann" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Remove Bob" })).toBeTruthy();
+  });
+});
+
+describe("LobbyView tank", () => {
+  const guest = () => {
+    const players = makePlayers(["Ann", "Bob"]);
+    const viewer = { role: "player" as const, playerId: players[0].playerId, name: "Ann" };
+    renderLobby(makeRoomView({ viewer, players }), { role: "player", playerId: viewer.playerId, token: "t" });
+  };
+  const tank = () => screen.queryByTestId("lobby-tank");
+  const position = (a: Node | null, b: Node | null) => Boolean(a!.compareDocumentPosition(b!) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+  it("shows a guest the heading, status, tank, rotating line, count, and list in that order", () => {
+    guest();
+    const ordered = [
+      screen.getByRole("heading", { name: "Class is in session." }),
+      screen.getByText("Waiting for the host to start."),
+      tank(),
+      screen.getByText("Still filling up."),
+      screen.getByText("2 players"),
+      screen.getByRole("list"),
+    ];
+
+    ordered.slice(1).forEach((node, i) => expect(position(ordered[i], node)).toBe(true));
+  });
+
+  it("shows the host the tank after the room link and before the count, with no rotating line", () => {
+    renderLobby(makeRoomView());
+
+    expect(position(screen.getByText(`${window.location.origin}/r/${ROOM_ID}`), tank())).toBe(true);
+    expect(position(tank(), screen.getByText("2 players"))).toBe(true);
+    expect(screen.queryByText("Still filling up.")).toBeNull();
   });
 });
 
