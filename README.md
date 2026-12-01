@@ -2,7 +2,7 @@
 
 A party drinking game: everyone answers the same prompt — if you name the same thing as someone else, you got schooled. Drink.
 
-Built with Next.js, deployed on Vercel.
+Built with Next.js, deployed on Vercel. Play it at https://schools-nu-five.vercel.app.
 
 ## Development
 
