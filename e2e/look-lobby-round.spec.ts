@@ -134,11 +134,9 @@ test.describe("lobby", () => {
           return scale === "none" ? 1 : parseFloat(scale);
         }),
       );
-    const running = () =>
-      fish.evaluateAll((els) => els.flatMap((el) => el.getAnimations()).filter((a) => a.playState === "running").length);
 
     await page.emulateMedia({ reducedMotion: "no-preference" });
-    expect(await running()).toBeGreaterThan(0);
+    expect(await runningAnimationNames(page, "[data-testid=lobby-tank] svg")).toContain("bob");
     const bobbing = await scaleXs();
     expect(bobbing.filter((x) => x < 0)).toHaveLength(1);
 
@@ -152,8 +150,7 @@ test.describe("lobby", () => {
     const transform = await flipped.evaluate((el) => getComputedStyle(el).transform);
     expect(transform).toMatch(/^matrix\(0\.98\d*, 0\.17\d*, -0\.17\d*, 0\.98\d*, /);
 
-    await page.emulateMedia({ reducedMotion: "reduce" });
-    expect(await running()).toBe(0);
+    await expectStillUnderReducedMotion(page);
     const still = await scaleXs();
     expect(still.filter((x) => x < 0)).toHaveLength(1);
   });
