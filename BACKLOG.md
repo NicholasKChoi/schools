@@ -6,4 +6,3 @@
 - (milestone) The same group can play again without rebuilding the room: summary-view.tsx has no next step and joinRoom rejects an ended room with game_ended. Needs a design for carrying players across without accounts. Recommended: milestone. Priority: medium. Source: discovery milestone 2026-11-28, standard. Report: discovery/milestone-2026-11-28-1.md
 
 
-- (docs) Document the Fish component's flip and bob props: `src/components/fish/fish.tsx:Fish` (props `flip`, `bob`). Claim: `flip` mirrors the fish and `bob` bobs it, each independent; under reduced motion the fish does not bob but stays mirrored. Source: SCH-071 ticket.
