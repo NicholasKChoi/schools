@@ -36,7 +36,7 @@ async function joinThroughForm(page: Page, roomId: string, name: string) {
   await page.goto(`/r/${roomId}`);
   await page.getByLabel("Room password").fill(PASSWORD);
   await page.getByLabel("Your name").fill(name);
-  await page.getByRole("button", { name: "Join" }).click();
+  await page.getByRole("button", { name: "Dive in" }).click();
   await expect(page.getByRole("heading", { name: "Class is in session." })).toBeVisible();
 }
 
