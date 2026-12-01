@@ -69,7 +69,7 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q62
+next: Q63
 
 ## Q61: SCH-061 suite blocked on 63 Redis-gated skips: accept them as a known tooling gap?
 kind: handoff
@@ -81,5 +81,19 @@ thread: 1577146028258361345
 
 The suite for SCH-061 (reveal screen, M5) passed 1783 tests with no failures, but its agent returned BLOCKER because 63 tests skip: the Redis store suites in src/lib/store/redis.test.ts and draft-store.test.ts need REDIS_TEST_URL and REDIS_TEST_TOKEN, which the factory never sets. Earlier suites (SCH-058, SCH-059, ...) passed with the same skips as 'environmental'; this one was stricter. SCH-061 has passed review (APPROVE) and acceptance (PASS) and is parked at blocked until you decide.
 - Report: reports/batch-SCH-061-SCH-061-suite-1.md
+
+### Answer
+
+## Q62: SCH-061 follow-ups: 2 items (keep the mirror bug, delete the word-break nit?)
+kind: decision
+options: A) Keep defects only: the mirror bug becomes a standalone fix, the word-break nit is deleted | B) Triage each: one question per item | C) Drop all: no work, the mirror bug stays
+recommendation: A: the mirror bug is wrong behavior, the word-break is only cosmetic
+research: reports/SCH-061-research-10.md
+priority: low
+thread: 1577146327198990438
+
+Nothing waits on this; you decide what the backlog keeps after the fish reveal (SCH-061).
+- Bug (medium): with reduced motion on, a fish that should be mirrored and also bobs shows unmirrored (fish.tsx:31). Recommended as a standalone fix.
+- Nit (low): at 375 px the player list breaks words mid-word ("Remo/ve", "yo/u"). Cosmetic; A deletes it.
 
 ### Answer
