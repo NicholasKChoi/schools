@@ -3,6 +3,7 @@
 import { FishTally } from "@/components/fish/fish-tally";
 import { playerColor } from "@/lib/game/fish-color";
 import type { PlayerView, RoomView } from "@/lib/game/types";
+import { PlayerName } from "./player-name";
 import { drinkLabel } from "./player-list";
 import { superlatives } from "./superlatives";
 
@@ -37,9 +38,12 @@ function Row({
       }`}
     >
       <span className="flex min-w-0 flex-wrap items-baseline gap-x-1.5">
-        <span className="font-bold" style={{ minWidth: 0, overflowWrap: "anywhere" }}>
-          {player.name}
-        </span>
+        <PlayerName
+          name={player.name}
+          color={color}
+          className="font-bold"
+          style={{ minWidth: 0, overflowWrap: "anywhere" }}
+        />
         {isViewer && (
           <span className="rounded-full border border-teal px-1.5 text-[11px] font-bold leading-4 text-teal" style={NO_WRAP}>
             you

@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { reviewRound, type ApiResult } from "@/lib/client/api";
-import { fallbackFishColor, type FishColor } from "@/lib/game/fish-color";
+import { fallbackFishColor, fishColorVar, type FishColor } from "@/lib/game/fish-color";
 import type { GamePhase, MergeSuggestion, RevealEntry, RoomView, Session } from "@/lib/game/types";
 import { RevealView } from "./reveal-view";
 import { makeRoomView, ROOM_ID } from "./room-view-fixture";
@@ -152,6 +152,44 @@ describe("RevealView entries", () => {
     const [lone, school] = cardsOf(container);
     expect(fishColors(lone)).toEqual([cssVar(fallbackFishColor(strays[0]))]);
     expect(fishColors(school)).toEqual([cssVar(fallbackFishColor(strays[1])), cssVar(fallbackFishColor(strays[2]))]);
+  });
+});
+
+describe("RevealView name colors", () => {
+  const ids = { zed: "zzzzzzzzzzzz", yan: "yyyyyyyyyyyy", lou: "llllllllllll", ray: "rrrrrrrrrrrr", gus: "gggggggggggg", nia: "nnnnnnnnnnnn" };
+  const entries = [
+    mk(ids.zed, "Zed", "Pie", 0, { schooled: true }),
+    mk(ids.yan, "Yan", "Pie", 0, { schooled: true }),
+    mk(ids.lou, "Lou", "Taco", 1),
+    mk(ids.ray, "Ray", "Spam", null, { rejected: true }),
+    mk(ids.gus, "Gus", "Cake", 2),
+    mk(ids.nia, "Nia", null, null),
+  ];
+  const colors: Record<string, FishColor> = { [ids.zed]: 4, [ids.yan]: 2, [ids.lou]: 3, [ids.ray]: 1, [ids.nia]: 4 };
+  const view = () => {
+    const base = makeView("revealed", hostViewer, entries);
+    const players = base.players.filter((p) => p.playerId !== ids.gus).map((p) => ({ ...p, color: colors[p.playerId] }));
+    return { ...base, players };
+  };
+
+  it.each([
+    ["a schooled run", "Zed", 4],
+    ["a schooled run", "Yan", 2],
+    ["a lone answer", "Lou", 3],
+    ["the disqualified list", "Ray", 1],
+    ["a no-answer run", "Nia", 4],
+    ["a player who left the room", "Gus", fallbackFishColor("gggggggggggg")],
+  ] as [string, string, FishColor][])("colors the name in %s (%s) with its player's fish color", (_site, name, color) => {
+    renderReveal(view(), hostSession);
+
+    expect(screen.getByText(name).style.color).toBe(fishColorVar(color));
+  });
+
+  it("gives the name the same color as that player's fish", () => {
+    const { container } = renderReveal(view(), hostSession);
+
+    const lou = cardsOf(container).find((card) => within(card).queryByText("Lou"))!;
+    expect(fishColors(lou)).toEqual([screen.getByText("Lou").style.color]);
   });
 });
 

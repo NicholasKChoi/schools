@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { submitAnswer, type ApiResult } from "@/lib/client/api";
 import { fallbackFishColor, fishColorVar } from "@/lib/game/fish-color";
@@ -530,6 +530,19 @@ describe("RoundView lock-in", () => {
     expect(fish[1]).toEqual({ color: "var(--f2)", outlined: false });
     expect(fish[2].outlined).toBe(false);
     expect(fish[2].color).toBe(fishColorVar(fallbackFishColor(GHOST)));
+  });
+
+  it("colors each progress-list name with its player's fish color and leaves an unknown id uncolored", () => {
+    renderRound(
+      makeView({ viewer: hostViewer, playerIds: [CAT, ANN, GHOST], answeredPlayerIds: [] }),
+      hostSession,
+    );
+
+    const list = screen.getByRole("list", { name: "Answers in" });
+    const nameOf = (text: string) => within(list).getByText(text).style.color;
+    expect(nameOf("Cosima")).toBe(fishColorVar(2));
+    expect(nameOf("Annika")).toBe(fishColorVar(0));
+    expect(nameOf("Unknown player")).toBe("");
   });
 
   it("shows the hint to a host only when exactly one round player is still thinking", () => {

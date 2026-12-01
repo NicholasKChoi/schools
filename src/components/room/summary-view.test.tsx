@@ -37,6 +37,15 @@ describe("SummaryView", () => {
     ]);
   });
 
+  it("colors each name with its player's fish color, whatever the sorted row position", () => {
+    const colors: FishColor[] = [4, 1, 2];
+    const players = withDrinks(["Ann", "Bob", "Cy"], [1, 3, 2]).map((p, i) => ({ ...p, color: colors[i] }));
+    render(<SummaryView view={endedView(players)} />);
+
+    expect(["Ann", "Bob", "Cy"].map((n) => screen.getByText(n).style.color)).toEqual(colors.map(fishColorVar));
+    expect(rows()[0].textContent).toContain("Bob");
+  });
+
   it("does not mutate view.players", () => {
     const players = withDrinks(["Ann", "Bob", "Cy"], [0, 2, 1]);
     const before = players.map((p) => p.playerId);

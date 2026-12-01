@@ -10,6 +10,7 @@ import { Fish } from "@/components/fish/fish";
 import { playerColor } from "@/lib/game/fish-color";
 import { Countdown } from "./countdown";
 import { HostControls } from "./host-controls";
+import { PlayerName } from "./player-name";
 
 type Round = NonNullable<RoomView["round"]>;
 
@@ -207,20 +208,23 @@ function oneOtherPlayerLeft(round: Round, viewer: RoomView["viewer"]): boolean {
 const PILL = "rounded-full px-2 text-xs font-bold whitespace-nowrap";
 
 function ProgressList({ view, round }: { view: RoomView; round: Round }) {
-  const names = new Map(view.players.map((p) => [p.playerId, p.name]));
+  const players = new Map(view.players.map((p) => [p.playerId, p]));
   const answered = new Set(round.answeredPlayerIds);
   return (
     <ul aria-label="Answers in" className="flex flex-col gap-1">
-      {round.playerIds.map((id) => (
-        <li key={id} className="flex justify-between gap-2">
-          <span>{names.get(id) ?? "Unknown player"}</span>
-          {answered.has(id) ? (
-            <span className={`${PILL} bg-teal-soft text-teal`}>locked in</span>
-          ) : (
-            <span className={`${PILL} border-[1.5px] border-rule text-ink-soft`}>thinking</span>
-          )}
-        </li>
-      ))}
+      {round.playerIds.map((id) => {
+        const player = players.get(id);
+        return (
+          <li key={id} className="flex justify-between gap-2">
+            {player ? <PlayerName name={player.name} color={player.color} /> : <span>Unknown player</span>}
+            {answered.has(id) ? (
+              <span className={`${PILL} bg-teal-soft text-teal`}>locked in</span>
+            ) : (
+              <span className={`${PILL} border-[1.5px] border-rule text-ink-soft`}>thinking</span>
+            )}
+          </li>
+        );
+      })}
     </ul>
   );
 }
