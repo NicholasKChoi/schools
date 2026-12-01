@@ -125,7 +125,10 @@ describe("RevealView entries", () => {
     expect(bob.textContent?.match(/PIZZA/g)).toHaveLength(1);
     expect(fishColors(mia)).toEqual([cssVar(2)]);
     expect(fishColors(bob)).toEqual([cssVar(3)]);
-    expect(fishOf(mia)[0].getAttribute("class")).toContain("motion-safe:animate-bobflip");
+    const loneFishClass = fishOf(mia)[0].getAttribute("class") ?? "";
+    expect(loneFishClass).toContain("-scale-x-100");
+    expect(loneFishClass).toContain("motion-safe:animate-bob");
+    expect(loneFishClass).not.toContain("bobflip");
     for (const card of [mia, bob]) {
       expect(stampsOf(card)).toHaveLength(0);
       expect(within(card).queryByText("Schooled!")).toBeNull();
