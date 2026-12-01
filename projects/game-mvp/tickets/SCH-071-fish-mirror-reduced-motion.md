@@ -23,7 +23,7 @@ Docs: none, `Document the Fish component's flip and bob props`
 - `src/components/fish/fish.tsx`, `Fish`: `flip` adds the mirror class on its own whatever `bob` is, and `bob` adds only the plain bob animation class (still `motion-safe:`). Drop the "bob keyframes carry their own mirror" comment and the `animate-bobflip` branch.
 - `src/app/globals.css`: the `bob` keyframes move the fish with the standalone `translate` property instead of `transform`, so the mirror (the `scale` property from the utility) and a caller's inline `transform` both compose with it. Remove the `bobflip` keyframes and the `--animate-bobflip` theme variable (nothing else uses them: `git grep bobflip` finds only `fish.tsx`, `globals.css`, `fish.test.tsx`, `e2e/look-home.spec.ts`). The `bob` keyframes are also used by the probe in `e2e/look-home.spec.ts`, so keep their name.
 - Tests, by rule: the `Fish` unit table in `src/components/fish/fish.test.tsx` (the flip/bob row set, which names `animate-bobflip`) gets the new expected classes; the keyframe-name list in `e2e/look-home.spec.ts` (`KEYFRAMES`) drops `bobflip`. Any other test keeps its assertions.
-- Add acceptance coverage (see criteria) in the existing e2e spec that already renders the lobby tank or the header fish.
+- Add acceptance coverage (see criteria) in the existing e2e spec that already renders the lobby tank or the header fish. The mirror is read from the computed `scale` property, since the utility does not set `transform`. The lobby tank's flipped spot is slot 3, so the test needs four joined players (the `joinPlayer` helper in the e2e specs). The inline-`transform` test sets it on the bobbing fish's element itself in the page.
 - Docs: a search of the docs and the code's comments found no statement about `bobflip`, flip, or bob beyond the `Fish` comment removed above; the Docs line proposes a doc item.
 
 **Out of scope:** changing which fish flip or bob, the bob distance or timing, any other keyframe, the reduced-motion backstop rule in `globals.css`.
@@ -35,12 +35,18 @@ Single-component change outside the core control loop; no diagram required.
 ## Acceptance criteria
 
 - [ ] A `Fish` with `flip` and `bob` renders the mirror class and the plain bob animation class together, and no `bobflip` class; a `flip`-only fish keeps the mirror class and a `bob`-only fish has no mirror class (unit table; the `flip` + `bob` row fails at the base, which renders only the bobflip class).
-- [ ] Acceptance, reduced motion: a flipped, bobbing fish (the lobby tank's flipped spot) has a mirrored computed transform under `reducedMotion: "reduce"`, and no running animation; a test fails if the mirror depends on the animation running (the base renders it unmirrored here).
-- [ ] Acceptance, no motion preference: the same fish is mirrored while its animation runs, and an unflipped bobbing fish is not mirrored.
-- [ ] Acceptance: an inline `transform` set on a bobbing fish (for example the header fish) still shows in its computed style while the animation runs; a test fails if the `bob` keyframes set `transform` (the base overrides it).
+- [ ] (respec 1) Acceptance, reduced motion: a flipped, bobbing fish (the lobby tank's flipped spot) has a computed `scale` property (read with `getComputedStyle`) with a negative x component under `reducedMotion: "reduce"`, and no running animation; a test fails if the mirror depends on the animation running (the base renders it unmirrored here).
+- [ ] (respec 1) Acceptance, no motion preference: the same fish has a computed `scale` with a negative x component while its animation runs, and an unflipped bobbing fish has no such `scale` (absent or non-negative x).
+- [ ] (respec 1) Acceptance: the test sets an inline `transform` on the bobbing fish's own element (no existing bobbing fish carries one), then reads that element's computed `transform` while the animation runs and finds the inline value still present; a test fails if the `bob` keyframes set `transform` (the base overrides it).
 - [ ] The `bobflip` animation is gone: the keyframe-name check in `e2e/look-home.spec.ts` lists only keyframes that exist and passes, and the unit table asserts a `flip` + `bob` fish carries no bobflip class.
 - [ ] No INVARIANTS.md regressions
 
 ## Open questions
 
 none
+
+## Re-spec 1 - 2026-11-30
+
+- Underspecified: criteria 2 and 3 asked for a mirrored computed `transform` although the mirror is the standalone `scale` property; criterion 4 left the inline-transform fixture to the implementer.
+- Changed: criteria 2 to 4 now assert the computed `scale` x component and set the inline `transform` on the fish's own element; Scope notes the four-player setup and the `scale` reading.
+- Existing branch work: none yet; Scope for `fish.tsx`, `globals.css`, and the unit and keyframe-list tests is unchanged.
