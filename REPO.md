@@ -6,7 +6,7 @@ host: github.com
 repo: NicholasKChoi/schools
 baseBranch: main
 stateBranch: code-factory-state
-stateVersion: 15
+stateVersion: 16
 pushState: true
 worktreeRoot: worktrees
 upgrade:

@@ -45,6 +45,7 @@ Each item has this shape:
     queued: yes                       (board.py only: over PROJECT.md maxOpenQuestions, not posted yet)
     followup: Q<m>                    (optional; the item this one continues: the bot posts this item
                                       in Q<m>'s thread and keeps the thread open until this item closes)
+    retro: <milestone id>             (manager only, on the milestone-close retro handoff; not glossed)
     thread: <Discord thread id; bot only>
     answered: <UTC time> <source>
 
@@ -78,12 +79,14 @@ recommendation: A: the mockup and shipped code agree, only one design sentence d
 research: reports/SCH-061-review-6.md
 priority: high
 thread: 1576850845130297424
+answered: 2026-12-01T01:02Z discord
 
 SCH-061 (reveal: schools of fish) is blocked by a conflict between the ticket and the design on the SCHOOLED stamp font.
 - Ticket Scope 1 and the mockup .stamp: pencil font (Caveat). The code already uses font-pencil (reveal-view.tsx:31).
 - design/M5.md Fonts (owner 2026-11-29): the SCHOOLED stamp uses font-display (Cabin Sketch).
 
 ### Answer
+A) Caveat pencil: matches the ticket and mockup; edit the design sentence
 
 ## Q60: Restart the question bot (code-factory-bot.service)
 kind: handoff
@@ -91,9 +94,11 @@ blocks: none
 options: A) Done | B) Not now
 recommendation: A: restores Discord posting
 thread: 1576871969478025287
+answered: 2026-12-01T01:02Z discord
 
 The question bot running now does not match this board's start, so new questions may not post to Discord.
 - Run in a shell outside Claude Code: systemctl --user restart code-factory-bot.service
 - Work proceeds without it; answers already on the board still work.
 
 ### Answer
+A) Done
