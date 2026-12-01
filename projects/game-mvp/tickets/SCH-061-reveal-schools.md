@@ -68,3 +68,15 @@ none
 - Underspecified: belly-up and flipped fish had no observable criterion, and "Schooled!" was said to stay "as today" though it is visible at the base.
 - Changed: Scope 1 now says "Schooled!" becomes visually hidden in school, no-answer and rejected cards; criteria for the 180-degree no-answer fish (e2e computed transform, unit rotation marker) and the lone fish `flip` rendering; the stamp e2e check reads computed `animationName` instead of racing the animation.
 - Existing branch work: none yet; Depends on unchanged (SCH-057, SCH-058, SCH-059).
+
+## Rework 1 - 2026-12-01 (review)
+
+Source: reports/SCH-061-review-6.md; passed tips: none; bounced tip: 3cae3b571be508419a9e644a540f1899bbe0288e
+
+Owner decision Q59 (2026-12-01): the SCHOOLED stamp stays in the pencil font (Caveat, `font-pencil`), as Scope 1 and the mockup say; `design/M5.md` Fonts is corrected to match. Keep `font-pencil` at `reveal-view.tsx:31`.
+
+### Required fixes
+
+- [ ] `src/components/room/reveal-view.test.tsx:116`: the lone-answer test never asserts the name. Add `expect(mia.querySelector("span.font-medium")?.textContent).toBe("Mia")` and the same for `bob` with `"Bob"`; also assert the caption on `bob`, or narrow the test name to say only Mia's card has the caption. Break it fails on: deleting the name span at `reveal-view.tsx:202`.
+- [ ] Mutation record (review finding 3): run one break per item `mutation-items.sh` prints that has no row in `reports/SCH-061-implementer-5.md` (e2e `look-reveal.spec.ts` and unit `reveal-view.test.tsx` items, including `reveal-view.test.tsx:374` unprefixed `animate-*`, `:205` text-merging `sameRun`, `:216` `Phrase` restored, `:192`/`:193` cap `max`, e2e `:166` per-render key then poll, e2e `:201`/`:205` overlay or `disabled` while animating, e2e `:114`-`:117` stamp outside the top row) in a `mutate-<id>` scratch. Record each with its own failing `file:line` in the new implementer report and quote the `mutation-items.sh` `at` line. Delete or rewrite any item no break can fail.
+- [ ] Optional (review notes, non-blocking): put a higher-numbered school first in `reveal-view.test.tsx:159` so "render order, not group number" is pinned literally.
