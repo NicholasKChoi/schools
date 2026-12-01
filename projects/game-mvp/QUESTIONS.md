@@ -71,16 +71,6 @@ An example, one of three items split from a backlog triage:
 
 next: Q66
 
-## Q63: Restart the question bot
-kind: handoff
-blocks: none
-options: A) Done | B) Not now
-thread: 1577150796703735831
-
-Run in a normal shell: systemctl --user restart code-factory-bot.service (the running bot does not match the current bot code). Work proceeds without it.
-
-### Answer
-
 ## Q65: Play a 3-phone game on a preview and confirm M5.7
 kind: handoff
 blocks: M5 (Schools looks and sounds like a school)
