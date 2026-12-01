@@ -149,7 +149,7 @@ never mention drinking outright; no haptic buzz, no sound.
 | M5.4 | The lobby shows a fish tank where each player's fish swims in as they join, the round countdown drains as a water line, and loading shows the bubble loader. | code | SCH-060, SCH-062 | done |
 | M5.5 | The end screen is a report card: each player's drinks as a fish tally plus the number, with "Most schooled" and "Teacher's pet" labels, still fitting one 375 px phone screen for a screenshot. | code | SCH-063 | done |
 | M5.6 | Every changed screen fits a 375 px screen without horizontal scroll in both themes, shows a still version under `prefers-reduced-motion`, and wraps long names and answers (acceptance specs check all three). | code | SCH-057, SCH-059, SCH-060, SCH-061, SCH-062, SCH-063 | done |
-| M5.7 | A full game with at least 3 phones is played on a Vercel preview deployment, and the owner confirms the screens match the mockup. | evidence | | open |
+| M5.7 | A full game with at least 3 phones is played on a Vercel preview deployment, and the owner confirms the screens match the mockup. | evidence | | done |
 
 ### Delivery sequence
 

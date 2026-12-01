@@ -69,14 +69,15 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q66
+next: Q67
 
-## Q65: Play a 3-phone game on a preview and confirm M5.7
+## Q66: Start milestone M6 in an interactive session
 kind: handoff
-blocks: M5 (Schools looks and sounds like a school)
-options: A) Done, screens match | B) Not now
-thread: 1577163916302094386
+blocks: M6
+options: A) Done | B) Not now
 
-M5 is the last milestone with an open criterion: M5.7 needs you to play a full game with at least 3 phones on a Vercel preview deployment and confirm the screens match the mockup. Nothing else is waiting; no code work is queued until you report.
+M5 is closed: every exit criterion is done and all 45 tickets are integrated. The next milestone (M6) starts from the three (milestone) backlog items (custom prompt packs, QR join, play again). Its criteria and design stages ask in chat (designQuestions: chat), so a drive cannot run them.
+- Run /code-factory:manage milestone M6 in an interactive session
+- Nothing else is queued until then
 
 ### Answer
