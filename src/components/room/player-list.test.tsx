@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { removePlayer, type ApiResult } from "@/lib/client/api";
+import { fishColorVar, type FishColor } from "@/lib/game/fish-color";
 import type { RoomView, Session } from "@/lib/game/types";
 import { makePlayers, makeRoomView, ROOM_ID } from "./room-view-fixture";
 import { PlayerList } from "./player-list";
@@ -34,6 +35,14 @@ it("renders players in the order given, not sorted", () => {
   expect([...names].sort()).not.toEqual(names);
   renderList(makeRoomView({ players: makePlayers(names), viewer: viewerPlayer }));
   expect(rowNames()).toEqual(names);
+});
+
+it("colors each name with its own player's fish color, not its row position", () => {
+  const colors: FishColor[] = [3, 0, 4];
+  const players = makePlayers(["Zed", "Amy", "Mia"]).map((p, i) => ({ ...p, color: colors[i] }));
+  renderList(makeRoomView({ players, viewer: viewerPlayer }));
+
+  expect(["Zed", "Amy", "Mia"].map((n) => screen.getByText(n).style.color)).toEqual(colors.map(fishColorVar));
 });
 
 it("renders an empty list without error", () => {

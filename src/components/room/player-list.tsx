@@ -6,6 +6,7 @@ import { useMounted } from "@/lib/client/use-mounted";
 import type { RoomStateHook } from "@/lib/client/use-room-state";
 import type { RoomView, Session } from "@/lib/game/types";
 import { ConfirmAction } from "./confirm-action";
+import { PlayerName } from "./player-name";
 
 export const drinkLabel = (drinks: number) => `${drinks} ${drinks === 1 ? "drink" : "drinks"}`;
 
@@ -44,7 +45,7 @@ export function PlayerList({ view, roomId, session, applyView, refresh }: Player
       <ul aria-label="Players" className="flex flex-col gap-1">
         {view.players.map((p) => (
           <li key={p.playerId} className="flex items-center gap-2">
-            <span>{p.name}</span>
+            <PlayerName name={p.name} color={p.color} />
             {p.playerId === myId && <span className="font-semibold">you</span>}
             {showDrinks && <span className="ml-auto tabular-nums">{drinkLabel(p.drinks)}</span>}
             {canRemove && (

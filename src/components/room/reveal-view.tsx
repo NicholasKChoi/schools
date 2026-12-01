@@ -7,6 +7,7 @@ import { playerColor, type FishColor } from "@/lib/game/fish-color";
 import type { PlayerView, RevealEntry, RoomView, Session } from "@/lib/game/types";
 import { HostControls } from "./host-controls";
 import { MergeSuggestions } from "./merge-suggestions";
+import { PlayerName } from "./player-name";
 import { HostReview, ReviewButton, SelectToggle, type Review } from "./review-controls";
 
 type RevealViewProps = Pick<RoomStateHook, "applyView" | "refresh"> & {
@@ -82,14 +83,14 @@ function RejectButton({ entry, review }: { entry: RevealEntry; review: Review | 
   );
 }
 
-function Names({ run, review }: { run: RevealEntry[]; review: Review | null }) {
+function Names({ run, review, players }: RunProps) {
   return (
     <p className="font-medium">
       {run.map((entry, i) => (
         <Fragment key={entry.playerId}>
           {i > 0 && " · "}
           <span className="inline-flex flex-wrap items-center gap-1">
-            <span>{entry.name}</span>
+            <PlayerName name={entry.name} color={playerColor(players, entry.playerId)} />
             <RejectButton entry={entry} review={review} />
           </span>
         </Fragment>
@@ -127,7 +128,7 @@ function RejectedSection({ run, review, players }: RunProps) {
       <ul className="flex flex-col gap-1">
         {run.map((entry) => (
           <li key={entry.playerId} className="flex flex-wrap items-center gap-2">
-            <span className="font-medium">{entry.name}</span>
+            <PlayerName name={entry.name} color={playerColor(players, entry.playerId)} className="font-medium" />
             <del>{entry.answer}</del>
             {review && (
               <ReviewButton
@@ -171,12 +172,12 @@ function SchooledSection({ run, review, players, stamp }: RunProps & { stamp: { 
           )}
         </div>
       )}
-      <Names run={run} review={review} />
+      <Names run={run} review={review} players={players} />
     </section>
   );
 }
 
-function NoAnswerSection({ run, review }: RunProps) {
+function NoAnswerSection({ run, review, players }: RunProps) {
   return (
     <section className="flex flex-col gap-1">
       <div className="flex min-h-[30px] items-center justify-between gap-2">
@@ -185,7 +186,7 @@ function NoAnswerSection({ run, review }: RunProps) {
       </div>
       <h3 className="text-lg font-bold">{runHeading(run)}</h3>
       <HiddenSchooled />
-      <Names run={run} review={review} />
+      <Names run={run} review={review} players={players} />
     </section>
   );
 }
@@ -199,7 +200,7 @@ function LoneAnswer({ run, review, players }: RunProps) {
         <Caption>Swam alone. Safe.</Caption>
       </div>
       <p className="flex flex-wrap items-center gap-2">
-        <span className="font-medium">{entry.name}</span>
+        <PlayerName name={entry.name} color={playerColor(players, entry.playerId)} className="font-medium" />
         <span>{entry.answer}</span>
         {review && entry.group !== null && (
           <SelectToggle review={review} group={entry.group} label={`Select ${entry.name}'s answer`} />
