@@ -108,6 +108,10 @@ node v24 and npm are on the default PATH. In a sandboxed session `~/.npm/_cacach
 browsers under `$TMPDIR`, so run `npm ci` and `commands.acceptanceSetup` through run.sh, and load
 pages through `localhost`, not `127.0.0.1` (Next's dev-origin check blocks hydration there).
 
+Redis store tests (`src/lib/store/redis.test.ts`, `draft-store.test.ts`) need `REDIS_TEST_URL` and
+`REDIS_TEST_TOKEN`, which the factory never sets: they skip there (about 63 skips) and CI covers them.
+A suite with only these skips is environmental, not a BLOCKER.
+
 ## Review checklist
 
 ### Every diff

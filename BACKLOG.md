@@ -5,5 +5,5 @@
 - (milestone) Guests join by scanning a QR code on the host's phone: the lobby's RoomLink (src/components/room/lobby-view.tsx) shows only a text link and Copy; Kahoot offers QR join. Open design question: the QR carries the link only, the host still reads out the password. Recommended: milestone. Priority: medium. Source: discovery milestone 2026-11-28, standard. Report: discovery/milestone-2026-11-28-1.md
 - (milestone) The same group can play again without rebuilding the room: summary-view.tsx has no next step and joinRoom rejects an ended room with game_ended. Needs a design for carrying players across without accounts. Recommended: milestone. Priority: medium. Source: discovery milestone 2026-11-28, standard. Report: discovery/milestone-2026-11-28-1.md
 
-- [follow-up SCH-061] `src/components/fish/fish.tsx:31`: under reduced motion a fish with both `flip` and `bob` loses its mirror (the lone fish's transform is `none`); also an inline `transform` on a `bob` fish is overridden by the `bobflip` keyframes. Evidence: review 8 inspection, implementer-7.
-- [follow-up SCH-061] `src/components/room/player-list.tsx`: at 375 px words break mid-word ("Remo/ve", "yo/u", long names). Evidence: review 8 UI inspection.
+
+- (docs) Document the Fish component's flip and bob props: `src/components/fish/fish.tsx:Fish` (props `flip`, `bob`). Claim: `flip` mirrors the fish and `bob` bobs it, each independent; under reduced motion the fish does not bob but stays mirrored. Source: SCH-071 ticket.
