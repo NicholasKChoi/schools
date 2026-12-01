@@ -6,4 +6,3 @@
 - (milestone) The same group can play again without rebuilding the room: summary-view.tsx has no next step and joinRoom rejects an ended room with game_ended. Needs a design for carrying players across without accounts. Recommended: milestone. Priority: medium. Source: discovery milestone 2026-11-28, standard. Report: discovery/milestone-2026-11-28-1.md
 
 
-- (docs) Document that player names take the player's fish color: `src/components/room/player-list.tsx:PlayerList`, `reveal-view.tsx:Names`, `round-view.tsx:ProgressList`, `summary-view.tsx:Row` via `fish-color.ts:fishColorVar`; a removed player gets the id-derived fallback color. Source: SCH-073 ticket report.
