@@ -85,6 +85,7 @@ Run in a normal shell: systemctl --user restart code-factory-bot.service (the ru
 kind: handoff
 blocks: M5 (Schools looks and sounds like a school)
 options: A) Done, screens match | B) Not now
+thread: 1577163916302094386
 
 M5 is the last milestone with an open criterion: M5.7 needs you to play a full game with at least 3 phones on a Vercel preview deployment and confirm the screens match the mockup. Nothing else is waiting; no code work is queued until you report.
 
