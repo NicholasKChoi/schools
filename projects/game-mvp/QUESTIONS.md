@@ -69,7 +69,7 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q65
+next: Q66
 
 ## Q63: Restart the question bot
 kind: handoff
@@ -81,14 +81,11 @@ Run in a normal shell: systemctl --user restart code-factory-bot.service (the ru
 
 ### Answer
 
-## Q64: SCH-071 follow-ups: 1 item
-kind: decision
-blocks: none
-options: A) Keep defects only: drops this nit | B) Triage each: ask about it separately | C) Drop all
-recommendation: A: the assertion is vacuous but nothing user-visible is wrong, so it is a nit
-thread: 1577159548458901575
+## Q65: Play a 3-phone game on a preview and confirm M5.7
+kind: handoff
+blocks: M5 (Schools looks and sounds like a school)
+options: A) Done, screens match | B) Not now
 
-SCH-071 (fish keeps its mirror under reduced motion) merged. Its implementer left one follow-up.
-- fish.test.tsx:79 asserts not.toContain("animate-bob") on an array of exact class names, so it can never fail (a vacuous assertion). Behavior is not wrong; it is a nit.
+M5 is the last milestone with an open criterion: M5.7 needs you to play a full game with at least 3 phones on a Vercel preview deployment and confirm the screens match the mockup. Nothing else is waiting; no code work is queued until you report.
 
 ### Answer

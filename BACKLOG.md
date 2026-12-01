@@ -6,4 +6,3 @@
 - (milestone) The same group can play again without rebuilding the room: summary-view.tsx has no next step and joinRoom rejects an ended room with game_ended. Needs a design for carrying players across without accounts. Recommended: milestone. Priority: medium. Source: discovery milestone 2026-11-28, standard. Report: discovery/milestone-2026-11-28-1.md
 
 
-- [follow-up SCH-071] `src/components/fish/fish.test.tsx:79` asserts `not.toContain("animate-bob")` on an array of exact class names, so it can never fail; make it match the class substring (found by the SCH-071 implementer).
