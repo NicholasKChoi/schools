@@ -45,3 +45,11 @@ Single-component change outside the core control loop; no diagram required.
 ## Open questions
 
 none
+
+## Rework 1 - 2026-11-30 (review, text)
+
+Source: reports/SCH-072-review-3.md; passed tips: none; bounced tip: 2ad18812fe765c88d62f77601d712cd73ddc2d64
+
+### Required fixes
+
+- [ ] README.md:70-73 - (text) Restore the deleted heading `### Screen stays awake while a round is answered` as its own line, with a blank line before and after it, between "`src/components/fish/fish.test.tsx` checks the four combinations." and "A phone's auto-lock would hide the countdown mid-round, so the room screen asks the browser to keep". Change nothing else.
