@@ -1,7 +1,10 @@
 "use client";
 
+import { Fragment } from "react";
+import { Fish, FishSchool } from "@/components/fish/fish";
 import type { RoomStateHook } from "@/lib/client/use-room-state";
-import type { RevealEntry, RoomView, Session } from "@/lib/game/types";
+import { playerColor, type FishColor } from "@/lib/game/fish-color";
+import type { PlayerView, RevealEntry, RoomView, Session } from "@/lib/game/types";
 import { HostControls } from "./host-controls";
 import { MergeSuggestions } from "./merge-suggestions";
 import { HostReview, ReviewButton, SelectToggle, type Review } from "./review-controls";
@@ -29,23 +32,98 @@ function groupRuns(entries: RevealEntry[]): RevealEntry[][] {
   return runs;
 }
 
-function Phrase({ entry }: { entry: RevealEntry }) {
-  if (entry.phrase === undefined) return null;
-  return <p className="text-sm italic text-ink-soft">{entry.phrase}</p>;
-}
-
 function runHeading(run: RevealEntry[]): string {
   if (run[0].rejected) return "Rejected";
   if (run[0].answer === null) return "No answer";
   return run[0].heading ?? run[0].answer;
 }
 
-function RejectedSection({ run, review }: { run: RevealEntry[]; review: Review | null }) {
+const CARD_STAGGER_MS = 80;
+const STAMP_LAG_MS = 150;
+
+type RunKind = "school" | "lone" | "none" | "rejected";
+
+function runKind(run: RevealEntry[]): RunKind {
+  const [first] = run;
+  if (first.rejected) return "rejected";
+  if (first.answer === null) return "none";
+  return first.schooled ? "school" : "lone";
+}
+
+function Caption({ children }: { children: string }) {
+  return <span className="font-pencil text-xl leading-none text-teal">{children}</span>;
+}
+
+function Stamp({ word, delayMs }: { word: string; delayMs: number }) {
+  return (
+    <span
+      aria-hidden="true"
+      className="inline-flex flex-none items-baseline gap-1 rounded-[10px_6px_12px_7px] border-[2.5px] border-red px-2 font-pencil text-xl font-bold tracking-wide text-red motion-safe:animate-stamp"
+      style={{ transform: "rotate(-8deg)", animationDelay: `${delayMs}ms` }}
+    >
+      {word} <small className="text-[15px]">−1</small>
+    </span>
+  );
+}
+
+function HiddenSchooled() {
+  return <strong className="sr-only">Schooled!</strong>;
+}
+
+function RejectButton({ entry, review }: { entry: RevealEntry; review: Review | null }) {
+  if (!review || entry.answer === null) return null;
+  return (
+    <ReviewButton
+      review={review}
+      op={{ type: "reject", playerId: entry.playerId }}
+      text="Reject"
+      label={`Reject ${entry.name}'s answer`}
+    />
+  );
+}
+
+function Names({ run, review }: { run: RevealEntry[]; review: Review | null }) {
+  return (
+    <p className="font-medium">
+      {run.map((entry, i) => (
+        <Fragment key={entry.playerId}>
+          {i > 0 && " · "}
+          <span className="inline-flex flex-wrap items-center gap-1">
+            <span>{entry.name}</span>
+            <RejectButton entry={entry} review={review} />
+          </span>
+        </Fragment>
+      ))}
+    </p>
+  );
+}
+
+function RejectedFish({ color }: { color: FishColor }) {
+  return (
+    <span className="relative inline-block">
+      <Fish color={color} />
+      <span
+        aria-hidden="true"
+        className="absolute inset-x-[-3px] top-1/2 h-[2.5px] rounded-sm bg-red"
+        style={{ transform: "rotate(-14deg)" }}
+      />
+    </span>
+  );
+}
+
+function RejectedSection({ run, review, players }: RunProps) {
   return (
     <section className="flex flex-col gap-1">
+      <div className="flex min-h-[30px] items-center justify-between gap-2">
+        <span className="flex flex-wrap items-center gap-1">
+          {run.map((entry) => (
+            <RejectedFish key={entry.playerId} color={playerColor(players, entry.playerId)} />
+          ))}
+        </span>
+        <Caption>Disqualified by the host.</Caption>
+      </div>
       <h3 className="text-lg font-bold">{runHeading(run)}</h3>
-      <Phrase entry={run[0]} />
-      <strong>Schooled!</strong>
+      <HiddenSchooled />
       <ul className="flex flex-col gap-1">
         {run.map((entry) => (
           <li key={entry.playerId} className="flex flex-wrap items-center gap-2">
@@ -66,27 +144,20 @@ function RejectedSection({ run, review }: { run: RevealEntry[]; review: Review |
   );
 }
 
-function RejectButton({ entry, review }: { entry: RevealEntry; review: Review | null }) {
-  if (!review || entry.answer === null) return null;
-  return (
-    <ReviewButton
-      review={review}
-      op={{ type: "reject", playerId: entry.playerId }}
-      text="Reject"
-      label={`Reject ${entry.name}'s answer`}
-    />
-  );
-}
-
-function SchooledSection({ run, review }: { run: RevealEntry[]; review: Review | null }) {
+function SchooledSection({ run, review, players, stamp }: RunProps & { stamp: { word: string; delayMs: number } }) {
   const [first] = run;
   const heading = runHeading(run);
-  const group = first.answer === null ? null : first.group;
+  const group = first.group;
   return (
     <section className="flex flex-col gap-1">
+      <div className="flex min-h-[30px] items-center justify-between gap-2">
+        <span className="min-w-0">
+          <FishSchool colors={run.map((entry) => playerColor(players, entry.playerId))} />
+        </span>
+        <Stamp {...stamp} />
+      </div>
       <h3 className="text-lg font-bold">{heading}</h3>
-      <Phrase entry={first} />
-      <strong>Schooled!</strong>
+      <HiddenSchooled />
       {review && group !== null && (
         <div className="flex gap-2">
           <SelectToggle review={review} group={group} label={`Select ${heading}`} />
@@ -100,52 +171,73 @@ function SchooledSection({ run, review }: { run: RevealEntry[]; review: Review |
           )}
         </div>
       )}
-      <ul className="flex flex-wrap gap-2">
-        {run.map((entry) => (
-          <li key={entry.playerId} className="flex items-center gap-2 font-medium">
-            <span>{entry.name}</span>
-            <RejectButton entry={entry} review={review} />
-          </li>
-        ))}
-      </ul>
+      <Names run={run} review={review} />
     </section>
   );
 }
 
-function UnschooledRow({ run, review }: { run: RevealEntry[]; review: Review | null }) {
+function NoAnswerSection({ run, review }: RunProps) {
   return (
-    <ul className="flex flex-col gap-1">
-      {run.map((entry) => (
-        <li key={entry.playerId} className="flex flex-wrap items-center gap-2">
-          <span className="font-medium">{entry.name}</span>
-          <span>{entry.answer}</span>
-          {review && entry.group !== null && (
-            <SelectToggle review={review} group={entry.group} label={`Select ${entry.name}'s answer`} />
-          )}
-          <RejectButton entry={entry} review={review} />
-        </li>
-      ))}
-    </ul>
+    <section className="flex flex-col gap-1">
+      <div className="flex min-h-[30px] items-center justify-between gap-2">
+        <Fish color="muted" variant="outline" style={{ transform: "rotate(180deg)" }} />
+        <Caption>Floating.</Caption>
+      </div>
+      <h3 className="text-lg font-bold">{runHeading(run)}</h3>
+      <HiddenSchooled />
+      <Names run={run} review={review} />
+    </section>
   );
 }
 
-function EntryRun({ run, review }: { run: RevealEntry[]; review: Review | null }) {
-  if (run[0].rejected) return <RejectedSection run={run} review={review} />;
-  if (run[0].schooled) return <SchooledSection run={run} review={review} />;
-  return <UnschooledRow run={run} review={review} />;
+function LoneAnswer({ run, review, players }: RunProps) {
+  const [entry] = run;
+  return (
+    <div className="flex flex-col gap-1">
+      <div className="flex min-h-[30px] items-center justify-between gap-2">
+        <Fish color={playerColor(players, entry.playerId)} flip bob />
+        <Caption>Swam alone. Safe.</Caption>
+      </div>
+      <p className="flex flex-wrap items-center gap-2">
+        <span className="font-medium">{entry.name}</span>
+        <span>{entry.answer}</span>
+        {review && entry.group !== null && (
+          <SelectToggle review={review} group={entry.group} label={`Select ${entry.name}'s answer`} />
+        )}
+        <RejectButton entry={entry} review={review} />
+      </p>
+    </div>
+  );
 }
 
-function EntryList({ entries, review }: { entries: RevealEntry[]; review: Review | null }) {
+type RunProps = { run: RevealEntry[]; review: Review | null; players: PlayerView[] };
+
+function EntryRun({ kind, stamp, ...props }: RunProps & { kind: RunKind; stamp: { word: string; delayMs: number } }) {
+  if (kind === "rejected") return <RejectedSection {...props} />;
+  if (kind === "school") return <SchooledSection {...props} stamp={stamp} />;
+  if (kind === "none") return <NoAnswerSection {...props} />;
+  return <LoneAnswer {...props} />;
+}
+
+function EntryList({ entries, review, players }: { entries: RevealEntry[]; review: Review | null; players: PlayerView[] }) {
+  const runs = groupRuns(entries);
+  const firstSchool = runs.findIndex((run) => runKind(run) === "school");
+  // A card mid swim-in sits 26 px to the right, which would otherwise widen the page.
   return (
-    <ol className="flex flex-col gap-2">
-      {groupRuns(entries).map((run) => (
-        <li
-          key={run[0].playerId}
-          className="rounded-lg border border-rule p-2"
-        >
-          <EntryRun run={run} review={review} />
-        </li>
-      ))}
+    <ol className="flex flex-col gap-2 overflow-x-clip">
+      {runs.map((run, index) => {
+        const delayMs = index * CARD_STAGGER_MS;
+        const stamp = { word: index === firstSchool ? "SCHOOLED" : "SEE ME", delayMs: delayMs + STAMP_LAG_MS };
+        return (
+          <li
+            key={run[0].playerId}
+            className="relative rounded-lg border border-rule p-3 motion-safe:animate-swimin"
+            style={{ animationDelay: `${delayMs}ms` }}
+          >
+            <EntryRun kind={runKind(run)} stamp={stamp} run={run} review={review} players={players} />
+          </li>
+        );
+      })}
     </ol>
   );
 }
@@ -164,12 +256,12 @@ export function RevealView(props: RevealViewProps) {
           {(review) => (
             <>
               <MergeSuggestions suggestions={suggestions} review={review} />
-              <EntryList entries={entries} review={review} />
+              <EntryList entries={entries} review={review} players={view.players} />
             </>
           )}
         </HostReview>
       ) : (
-        <EntryList entries={entries} review={null} />
+        <EntryList entries={entries} review={null} players={view.players} />
       )}
       {view.phase === "revealed" &&
         (isHost ? <HostControls {...props} /> : <p>Waiting for the host</p>)}
