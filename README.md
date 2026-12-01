@@ -70,6 +70,31 @@ fish stays mirrored, since the mirror is a class and does not depend on an anima
 
 `src/components/fish/fish.test.tsx` checks the four combinations.
 
+### Player name colors
+
+A player's name is drawn in the same color as that player's fish. `PlayerName`
+(`src/components/room/player-name.tsx`) takes a `name` and a `color` and sets the span's text color to
+`fishColorVar(color)` from `src/lib/game/fish-color.ts`.
+
+These screens draw names through `PlayerName`, so a name and its fish match wherever the two appear
+on the same screen:
+
+- the lobby player list (`player-list.tsx:PlayerList`), from the player's `PlayerView.color`;
+- the answering progress list (`round-view.tsx:ProgressList`), from the player's `PlayerView.color`;
+- the reveal (`reveal-view.tsx`: `Names`, `RejectedSection`, `LoneAnswer`), through `playerColor`;
+- the summary (`summary-view.tsx:Row`), through `playerColor`.
+
+`playerColor` in `fish-color.ts` returns the `color` of the matching `PlayerView`, and
+`fallbackFishColor(playerId)` when no player in the room view has that id. A reveal entry for a player
+who is no longer in the room is that case: its name and its fish both take the fallback color, which
+is derived from the player id and is the same on every render.
+
+In the progress list, an answer id with no matching player shows the `Unknown player` placeholder in
+the default text color, not a fish color.
+
+Names inside accessible labels (such as the `aria-label` of the `Remove` button in `PlayerList` and of
+the reveal's `Reject` and `Select` buttons) are plain strings and stay uncolored.
+
 ### Screen stays awake while a round is answered
 
 A phone's auto-lock would hide the countdown mid-round, so the room screen asks the browser to keep
