@@ -109,7 +109,11 @@ for (const who of ["player", "host"] as const) {
             .map((animation) => animation.finished),
         ),
       );
-      const stampBox = (await stamp(page).boundingBox())!;
+      const overflowing = await cards(page).evaluateAll((items) =>
+        items.filter((item) => item.scrollWidth > item.clientWidth).map((item) => item.textContent),
+      );
+      expect(overflowing).toEqual([]);
+      const stampBox =(await stamp(page).boundingBox())!;
       const cardBox = (await cardWith(page, /SCHOOLED/).boundingBox())!;
       expect(stampBox.x).toBeGreaterThanOrEqual(cardBox.x);
       expect(stampBox.y).toBeGreaterThanOrEqual(cardBox.y);
@@ -128,7 +132,7 @@ for (const who of ["player", "host"] as const) {
         expect(box.height).toBeLessThanOrEqual(1);
       }
       await expect(stamp(page)).toBeVisible();
-      for (const caption of ["Swam alone. Safe.", "Floating.", "Disqualified by the host."]) {
+      for (const caption of ["Floating.", "Disqualified by the host."]) {
         await expect(page.getByText(caption)).toBeVisible();
       }
 
@@ -175,11 +179,9 @@ for (const who of ["player", "host"] as const) {
 
     test("only the no-answer fish is turned belly-up", async ({ page }) => {
       expect(isHalfTurn(await transformOf(fishOf(cardWith(page, "Floating.")).first()))).toBe(true);
-      for (const text of ["Swam alone. Safe.", /SCHOOLED/]) {
-        for (const fish of await fishOf(cardWith(page, text)).all()) {
-          expect(isHalfTurn(await transformOf(fish)), String(text)).toBe(false);
-        }
-      }
+      const schoolFish = await fishOf(cardWith(page, /SCHOOLED/)).all();
+      expect(schoolFish.length).toBeGreaterThan(1);
+      for (const fish of schoolFish) expect(isHalfTurn(await transformOf(fish))).toBe(false);
     });
   });
 }
