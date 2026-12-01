@@ -53,6 +53,26 @@ A new view that renders user-entered text should inherit the `body` wrap. An ele
 `e2e/long-text-wrap.spec.ts` checks the lobby, round, and reveal with maximum-length unbroken text at
 the browser specs' 375 px viewport.
 
+### Screen stays awake while a round is answered
+
+A phone's auto-lock would hide the countdown mid-round, so the room screen asks the browser to keep
+the screen on while a round is being answered.
+
+`useWakeLock` (`src/lib/client/use-wake-lock.ts`) requests a screen wake lock while its `active`
+argument is true. `useRoomState` (`src/lib/client/use-room-state.ts`) calls it with whether the room's
+current phase is `answering`. Players and the host both use that hook, so both keep the screen on, and
+only during `answering`: not in the lobby, after the reveal, or on the ended screen.
+
+- A browser drops the lock when the tab is hidden, and a dropped lock cannot be reused. When the tab
+  becomes visible again while the phase is still `answering`, the hook requests a new lock.
+- The lock is released when the phase leaves `answering` or the room screen unmounts.
+- On a browser without the Screen Wake Lock API, or when a request or release is refused, nothing
+  happens and the player sees no message.
+
+`src/lib/client/use-wake-lock.test.tsx` covers the hook, and the "screen wake lock" cases in
+`src/lib/client/use-room-state.test.tsx` cover the phase-following. jsdom has no wake lock, so both
+tests install a fake `navigator.wakeLock`.
+
 ### Room store
 
 Rooms, the answer-draft cache, and the draft rate counters live in Upstash Redis. The app reads the REST URL and token from `KV_REST_API_URL` and
