@@ -69,4 +69,17 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q61
+next: Q62
+
+## Q61: SCH-061 suite blocked on 63 Redis-gated skips: accept them as a known tooling gap?
+kind: handoff
+blocks: SCH-061 (Reveal: schools of fish, SCHOOLED stamp, lone fish)
+options: A) Accept: add a Tooling gaps line to REPO.md saying Redis store tests need a live endpoint and skip in the factory; I rerun the suite | B) Provide a Redis test endpoint via shellSetup (REDIS_TEST_URL/REDIS_TEST_TOKEN) | C) Not now
+recommendation: A: earlier tickets merged on the same skips; CI covers Redis
+research: reports/batch-SCH-061-SCH-061-suite-1.md
+thread: 1577146028258361345
+
+The suite for SCH-061 (reveal screen, M5) passed 1783 tests with no failures, but its agent returned BLOCKER because 63 tests skip: the Redis store suites in src/lib/store/redis.test.ts and draft-store.test.ts need REDIS_TEST_URL and REDIS_TEST_TOKEN, which the factory never sets. Earlier suites (SCH-058, SCH-059, ...) passed with the same skips as 'environmental'; this one was stricter. SCH-061 has passed review (APPROVE) and acceptance (PASS) and is parked at blocked until you decide.
+- Report: reports/batch-SCH-061-SCH-061-suite-1.md
+
+### Answer
