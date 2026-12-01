@@ -53,7 +53,22 @@ A new view that renders user-entered text should inherit the `body` wrap. An ele
 `e2e/long-text-wrap.spec.ts` checks the lobby, round, and reveal with maximum-length unbroken text at
 the browser specs' 375 px viewport.
 
-### Screen stays awake while a round is answered
+### Fish motion props
+
+`Fish` (`src/components/fish/fish.tsx`) takes two boolean props, both off by default:
+
+- `flip` mirrors the fish horizontally. It adds the `-scale-x-100` class, whatever `bob` is.
+- `bob` makes the fish bob up and down. It adds the `motion-safe:animate-bob` class, whatever `flip`
+  is. The `bob` keyframes in `src/app/globals.css` animate the `translate` property, not `transform`,
+  so the bob does not override a `transform` a caller passes in `style`.
+
+The two are independent: any of the four combinations is valid.
+
+Under `prefers-reduced-motion: reduce` the fish does not bob, because the `motion-safe:` variant drops
+the animation and the reduced-motion rule in `src/app/globals.css` sets `animation: none`. A flipped
+fish stays mirrored, since the mirror is a class and does not depend on an animation running.
+
+`src/components/fish/fish.test.tsx` checks the four combinations.
 
 A phone's auto-lock would hide the countdown mid-round, so the room screen asks the browser to keep
 the screen on while a round is being answered.
