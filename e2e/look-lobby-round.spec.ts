@@ -142,13 +142,15 @@ test.describe("lobby", () => {
     const bobbing = await scaleXs();
     expect(bobbing.filter((x) => x < 0)).toHaveLength(1);
 
-    await fish.nth(bobbing.findIndex((x) => x < 0)).evaluate((el) => {
+    const flipped = fish.nth(bobbing.findIndex((x) => x < 0));
+    await flipped.evaluate((el) => {
       el.style.transform = "rotate(10deg)";
     });
-    const transforms = await fish.evaluateAll((els) =>
-      els.filter((el) => el.style.transform === "rotate(10deg)").map((el) => getComputedStyle(el).transform),
-    );
-    expect(transforms[0]).toMatch(/^matrix\(0\.98\d*, 0\.17\d*, -0\.17\d*, 0\.98\d*, /);
+    await expect
+      .poll(() => flipped.evaluate((el) => el.getAnimations().some((a) => a.effect?.getComputedTiming().progress != null)))
+      .toBe(true);
+    const transform = await flipped.evaluate((el) => getComputedStyle(el).transform);
+    expect(transform).toMatch(/^matrix\(0\.98\d*, 0\.17\d*, -0\.17\d*, 0\.98\d*, /);
 
     await page.emulateMedia({ reducedMotion: "reduce" });
     expect(await running()).toBe(0);
