@@ -57,3 +57,17 @@ none
 - Underspecified: the `git grep bobflip` list and test rule missed `reveal-view.test.tsx`, which asserts the bobflip class on the lone-answer fish (a second live flipped, bobbing caller in `reveal-view.tsx`).
 - Changed: Scope lists that test as updated, Context names the second caller, and a criterion covers it.
 - Existing branch work: none; other Scope unchanged.
+
+## Rework 1 - 2026-11-30 (review)
+
+Source: reports/SCH-071-review-8.md; passed tips: none; bounced tip: d95afe5ee302640dbf4dcc35f480c047bb0ac4d6
+
+### Findings
+
+- `e2e/look-lobby-round.spec.ts:138-141,155-156` copies `runningAnimationNames` and `expectStillUnderReducedMotion`, which the spec and `e2e/helpers.ts` already provide.
+- No record shows the new tests failing at the base (077219f).
+
+### Required fixes
+
+- [ ] e2e/look-lobby-round.spec.ts:138 - Delete the local `running` helper. Replace `:141` with `expect(await runningAnimationNames(page, "[data-testid=lobby-tank] svg")).toContain("bob");`. Replace `:155-156` with `await expectStillUnderReducedMotion(page);` from `./helpers`. Re-run the mutation rows for the changed lines and update Mutation checks with the new `at` hash.
+- [ ] src/components/fish/fish.test.tsx:72 - Run the branch's `fish.test.tsx`, `reveal-view.test.tsx`, and the new lobby acceptance test against the base's `src/` (077219f). Record each failing `file:line`, the message, and the base SHA in the report's Bug regression section. Expected: `fish.test.tsx:77` (missing `-scale-x-100`), `reveal-view.test.tsx:129`, and `look-lobby-round.spec.ts:143`.
