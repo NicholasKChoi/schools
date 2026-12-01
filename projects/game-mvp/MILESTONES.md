@@ -163,3 +163,34 @@ never mention drinking outright; no haptic buzz, no sound.
 - Look and copy only: no change to matching, scoring, room state, or API error codes.
 - Invariants still hold: no answer shown before the reveal, and prompts stay hidden until played.
 - Motion is decorative and turns off under `prefers-reduced-motion`; no sound, no haptics.
+
+## M6: Hosts can save and reuse their own prompt packs
+
+**Outcome:** A host who has written prompts (by hand, Claude-drafted, or edited from a ready-made
+pack) saves them from the create form as their own pack and picks it at a later party, instead of
+re-entering them every time. Saved packs stay on that phone (owner, 2026-12-01). There are still no accounts (PROJECT.md Decisions 2026-11-21). Builds
+on M4's `PromptPack` type, `PROMPT_PACKS`, and the `unlockPacks` seam (design/M4.md Extension points:
+per-pack passwords). QR join and play again stay in the backlog for a later milestone (owner,
+2026-12-01).
+
+### Exit criteria
+
+| id | criterion | kind | covered by | status |
+|----|-----------|------|------------|--------|
+| M6.1 | On the create form, the host can save the current prompt cards (prompts with accepted answers and aliases) as a named pack. A saved pack obeys the same limits and alias format as host-entered prompts; cards that would fail room creation block the save with the same messages. | code | | |
+| M6.2 | The "Prompt packs" section shows the host's saved packs next to the ready-made ones (name, prompt count). Picking one fills the cards exactly as a ready-made pack does: collapsed cards, editable, and a confirm before replacing cards that hold text. | code | | |
+| M6.3 | The host can overwrite a saved pack with the current cards and delete a saved pack; the list updates at once. | code | | |
+| M6.4 | Saved packs live only on the host's phone (browser storage; owner, 2026-12-01): no server change, no password, and they survive a reload and a browser restart. Another phone, or a phone whose browser data was cleared, sees none. Once a room is created from a saved pack, its prompts and lists are stored and hidden exactly like host-written ones. | code | | |
+| M6.5 | A host saves a pack on a Vercel preview deployment, then creates a new room from it in a later session and plays one round. | evidence | | |
+
+### Delivery sequence
+
+1. Saved-pack storage on the phone.
+2. Save, overwrite, and delete on the create form.
+3. Saved packs in the pack picker.
+
+### Safety and contracts
+
+- Matching stays programmatic (PROJECT.md Decisions). A saved pack is only a prefilled accepted-answer list the matcher reads.
+- Invariants still hold: prompts stay hidden until played, no answer shown before the reveal.
+- Ready-made packs stay behind `PACKS_PASSWORD`; saving a pack never exposes them.
