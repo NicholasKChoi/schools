@@ -75,6 +75,7 @@ next: Q67
 kind: handoff
 blocks: M6
 options: A) Done | B) Not now
+thread: 1577394200637604022
 
 M5 is closed: every exit criterion is done and all 45 tickets are integrated. The next milestone (M6) starts from the three (milestone) backlog items (custom prompt packs, QR join, play again). Its criteria and design stages ask in chat (designQuestions: chat), so a drive cannot run them.
 - Run /code-factory:manage milestone M6 in an interactive session
