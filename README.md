@@ -70,6 +70,8 @@ fish stays mirrored, since the mirror is a class and does not depend on an anima
 
 `src/components/fish/fish.test.tsx` checks the four combinations.
 
+### Screen stays awake while a round is answered
+
 A phone's auto-lock would hide the countdown mid-round, so the room screen asks the browser to keep
 the screen on while a round is being answered.
 
