@@ -170,3 +170,9 @@ Drinking is never mentioned outright in game copy, except in the "N drinks" coun
 | Class is in session. | Class is in session, so fin-ish your drinks, you glub-lovely lot |
 | Waiting on 2 more. | Dana is holding everyone up! |
 | Water is also a beverage. | Who can drink the most? |
+
+The join button in `src/components/room/join-form.tsx` is named by its visible text, "Dive in" and
+"Diving in…" while submitting, and carries no `aria-label` of its own. A speech-control user says the
+words they see, so a button's accessible name must contain its visible text; a button whose copy changes
+keeps its name in step by not overriding it. The unit test in `src/components/room/join-form.test.tsx`
+queries the button by role and name in both states.
