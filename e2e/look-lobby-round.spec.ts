@@ -117,6 +117,48 @@ test.describe("lobby", () => {
     expect(await drifts()).toBe(1);
   });
 
+  test("the lobby tank's flipped fish stays mirrored with and without motion, and an inline transform survives the bob", async ({
+    page,
+    request,
+  }) => {
+    const { roomId } = await createRoom(request, { prompts: PROMPTS });
+    await joinMany(request, roomId, 3);
+    await joinThroughForm(page, roomId, "Avery");
+    const fish = tank(page).locator("svg");
+    await expect(fish).toHaveCount(4);
+
+    const scaleXs = () =>
+      fish.evaluateAll((els) => els.map((el) => {
+        const scale = getComputedStyle(el).scale;
+        return scale === "none" ? 1 : parseFloat(scale);
+      }),
+    );
+    const running = () =>
+      fish.evaluateAll((els) => els.flatMap((el) => el.getAnimations()).filter((a) => a.playState === "running").length);
+
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    expect(await running()).toBeGreaterThan(0);
+    const bobbing = await scaleXs();
+    expect(bobbing.filter((x) => x < 0)).toHaveLength(1);
+    expect(bobbing.filter((x) => x >= 0)).toHaveLength(3);
+
+    await fish.nth(bobbing.findIndex((x) => x < 0)).evaluate((el) => {
+      el.style.transform = "rotate(10deg)";
+    });
+    const transforms = await fish.evaluateAll((els) =>
+      els.filter((el) => el.style.transform === "rotate(10deg)").map((el) => getComputedStyle(el).transform),
+    );
+    expect(transforms).toHaveLength(1);
+    expect(transforms[0]).toMatch(/^matrix\(0\.98\d*, 0\.17\d*, -0\.17\d*, 0\.98\d*, /);
+    expect(await running()).toBeGreaterThan(0);
+
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    expect(await running()).toBe(0);
+    const still = await scaleXs();
+    expect(still.filter((x) => x < 0)).toHaveLength(1);
+    expect(still.filter((x) => x >= 0)).toHaveLength(3);
+  });
+
   test("the rotating line advances with no preference and stops advancing once reduced motion is set", async ({
     page,
     request,

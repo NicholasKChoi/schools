@@ -28,9 +28,14 @@ export function Fish({
   className?: string;
   style?: CSSProperties;
 }) {
-  // The bob keyframes carry their own mirror, so a mirror class beside them would flip twice.
-  const motion = bob ? (flip ? "motion-safe:animate-bobflip" : "motion-safe:animate-bob") : flip ? "-scale-x-100" : "";
-  const classes = ["inline-block shrink-0 align-middle", motion, className].filter(Boolean).join(" ");
+  const classes = [
+    "inline-block shrink-0 align-middle",
+    flip && "-scale-x-100",
+    bob && "motion-safe:animate-bob",
+    className,
+  ]
+    .filter(Boolean)
+    .join(" ");
 
   return (
     <svg

@@ -6,7 +6,7 @@ const COLOR_PROPERTIES = [
   "--red", "--red-soft", "--wood", "--f1", "--f2", "--f3", "--f4", "--f5", "--eye", "--dust",
 ];
 const DARK_SUBSET = ["--bg", "--paper", "--paper-2", "--rule", "--teal-soft", "--water-2", "--red-soft", "--eye", "--wood"];
-const KEYFRAMES = ["bob", "bobflip", "stamp", "swimin", "drift", "rise", "pulse", "bub"];
+const KEYFRAMES = ["bob", "stamp", "swimin", "drift", "rise", "pulse", "bub"];
 
 async function rootProperties(page: Page): Promise<{ light: Record<string, string>; dark: Record<string, string> }> {
   const read = () =>

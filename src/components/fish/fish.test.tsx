@@ -69,7 +69,7 @@ describe("Fish", () => {
     { flip: false, bob: false, has: [], lacks: ["-scale-x-100", "motion-safe:animate-bob", "motion-safe:animate-bobflip"] },
     { flip: true, bob: false, has: ["-scale-x-100"], lacks: ["motion-safe:animate-bob", "motion-safe:animate-bobflip"] },
     { flip: false, bob: true, has: ["motion-safe:animate-bob"], lacks: ["-scale-x-100", "motion-safe:animate-bobflip"] },
-    { flip: true, bob: true, has: ["motion-safe:animate-bobflip"], lacks: ["-scale-x-100", "motion-safe:animate-bob"] },
+    { flip: true, bob: true, has: ["-scale-x-100", "motion-safe:animate-bob"], lacks: ["motion-safe:animate-bobflip"] },
   ])("flip $flip, bob $bob gives the mirror and animation classes", ({ flip, bob, has, lacks }) => {
     const { container } = render(<Fish color={0} flip={flip} bob={bob} />);
     const classes = classesOf(svgOf(container));

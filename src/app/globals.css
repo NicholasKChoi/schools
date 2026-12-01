@@ -64,7 +64,6 @@
   --font-pencil: var(--font-pencil-face, "Caveat"), "Chalkboard SE", "Comic Sans MS", cursive;
 
   --animate-bob: bob 2.4s ease-in-out infinite alternate;
-  --animate-bobflip: bobflip 2.4s ease-in-out infinite alternate;
   --animate-stamp: stamp 0.22s cubic-bezier(0.2, 1.6, 0.4, 1) both;
   --animate-swimin: swimin 0.25s ease-out both;
   --animate-drift: drift 0.6s ease-out both;
@@ -74,13 +73,8 @@
 }
 
 @keyframes bob {
-  from { transform: translateY(0); }
-  to { transform: translateY(-3px); }
-}
-
-@keyframes bobflip {
-  from { transform: scaleX(-1) translateY(0); }
-  to { transform: scaleX(-1) translateY(-3px); }
+  from { translate: 0 0; }
+  to { translate: 0 -3px; }
 }
 
 @keyframes stamp {
