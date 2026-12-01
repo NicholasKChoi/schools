@@ -117,7 +117,10 @@ describe("RevealView entries", () => {
     const { container } = renderReveal(makeView("revealed", hostViewer), hostSession);
 
     const [, mia, bob] = cardsOf(container);
+    expect(mia.querySelector("span.font-medium")?.textContent).toBe("Mia");
+    expect(bob.querySelector("span.font-medium")?.textContent).toBe("Bob");
     expect(mia.textContent).toContain("Swam alone. Safe.");
+    expect(bob.textContent).toContain("Swam alone. Safe.");
     expect(mia.textContent?.match(/Pizza/g)).toHaveLength(1);
     expect(bob.textContent?.match(/PIZZA/g)).toHaveLength(1);
     expect(fishColors(mia)).toEqual([cssVar(2)]);
@@ -157,7 +160,7 @@ describe("RevealView stamps", () => {
   const rejected = mk("rrrrrrrrrrrr", "Ray", "Spam", null, { rejected: true });
 
   it("reads SCHOOLED on the first school in render order, SEE ME on each later one, and none on other cards", () => {
-    const entries = [lone, ...school(1, "Ann", "Bea"), ...school(2, "Cal", "Dee"), ...school(3, "Eli", "Fay"), none, rejected];
+    const entries = [lone, ...school(3, "Eli", "Fay"), ...school(1, "Ann", "Bea"), ...school(2, "Cal", "Dee"), none, rejected];
     const { container } = renderReveal(makeView("revealed", playerViewer, entries), playerSession);
 
     const cards = cardsOf(container);
