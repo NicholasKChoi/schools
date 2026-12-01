@@ -1,0 +1,74 @@
+# SCH-078: Wire saved packs into the create form, document them, and add the saved-packs acceptance spec
+
+- **Type**: Feature
+- **Component**: web-app
+- **Milestone**: M6
+- **Priority**: medium
+- **Risk**: standard
+- **Invariants**: No answer shown before the reveal; One server-side matching function; Prompts stay hidden until played
+- **Unverified assumptions**: a phone browser's `localStorage` is per browser profile and survives a reload and a browser restart (Playwright exercises a reload and a fresh `browser.newContext()` in real Chromium, not a restart or a real phone; the M6.5 preview run covers those); jsdom `localStorage` stands in for the browser's in the form's unit tests, with a throwing `setItem` for failure cases
+- **LOC estimate**: 80 (`create-room-form.tsx` ~70 changed lines: `loadPrompts`, `validateCards`, the extracted error-apply function, state, render order; README section ~10 lines of prose; tests and the e2e spec excluded)
+- **Depends on**: SCH-076, SCH-077
+- **On merge**: CONTEXT.md Design docs: add a row for `projects/game-mvp/design/M6.md` (saved packs: `localStorage` key `schools:packs`, `src/lib/client/saved-packs.ts`, authoritative for saved-pack storage and the create form's "Your packs" and "Save as pack")
+- **Source**: design/M6.md (Behavior rules: Load, Save, Delete, Create room; Callers; Layouts; Acceptance); plans/M6.md outline D; MILESTONES.md M6.1, M6.2, M6.3, M6.4
+
+## Context
+
+M6 lets a host keep named prompt packs on their own phone. SCH-075 adds the storage module and hook, SCH-076 the "Your packs" list component, SCH-077 the "Save as pack" control; none renders yet. This ticket is the only M6 edit of `create-room-form.tsx`: it renders both, adds the form-owned pieces they take as props (card loading, card validation for a save, prefill, focus targets), documents the feature in the README, and adds the end-to-end spec that proves packs persist on the phone only and a room made from one hides its prompts like any other.
+
+## Scope
+
+All names and rules are those of the M6 design; copy them exactly. Code the dependency tickets add (`SavedPackList`, `SavedPackListProps`, `SavePackControl`, `SavePackControlProps`, `SAVE_PACK_BUTTON_ID`, `SavedPack`, `PromptListSchema`, `useSavedPacks`) is described as its end state: `SavedPackList` takes `{ confirm: boolean; disabled: boolean; onLoad(pack: SavedPack): void; onEmptied(): void }`; `SavePackControl` takes `{ disabled: boolean; initialName: string; validateCards(): Prompt[] | null; onSaved?(pack: SavedPack): void }`, and the Save as pack button renders with id `SAVE_PACK_BUTTON_ID`.
+
+- `src/components/create-room-form.tsx` (single editor of this file in M6):
+  - `loadPack(pack: PromptPack)` becomes `loadPrompts(prompts: readonly Prompt[], source: { savedPackName: string } | null)` with the same card replacement as today (`packCards`, collapsed, `draft: "drafted"`, queued drafts dropped, open card closed, field errors, form error and rate-limit notice cleared, focus on the first card's text). `PromptPackPicker.onPick` calls it with `(pack.prompts, null)`; `SavedPackList.onLoad` with `(pack.prompts, { savedPackName: pack.name })`. `PromptPackPicker`'s props are unchanged and `packCards` keeps its signature and its tests.
+  - State for the prefill and a load counter. `loadPrompts` sets the prefill to `source.savedPackName`, or empty for `null` (a ready-made load clears it), and bumps the counter. `SavePackControl` gets `initialName` set to the prefill and `key` set to the counter, so every load remounts it with the new prefill; `onSaved` sets the prefill to the saved pack's name without bumping the counter, so a successful save makes the saved name the next prefill and does not remount the control.
+  - `validateCards()` for `SavePackControl`: parse the cards through `PromptListSchema` (wrapped in an object keyed `prompts`, so issue paths keep the `prompts.<i>` prefix `describeIssue` reads); on success clear card field errors and the form error and return the prompts; on failure show the same field errors and form error Create room shows for those cards (same `collectErrors` and `describeIssue`, same messages), focus the first invalid field, open a collapsed drafted card whose answers are invalid, and return `null`. The room password and timer are not checked, and their existing field errors are left as they are. Extract the error-apply and focus block of `handleSubmit` into one function that both `handleSubmit` and `validateCards` call; do not copy it.
+  - Render order: password, timer, "Your packs" (`SavedPackList`; it renders nothing with zero packs), "Prompt packs" (`PromptPackPicker`), Draft answers, cards, Add prompt, `SavePackControl`, Create room.
+  - `SavedPackList` gets `confirm={hasContent}` and `disabled={submitting || drafting}`, as the picker does; `SavePackControl` gets `disabled={submitting || drafting}`. `SavedPackList.onEmptied` focuses the element with id `SAVE_PACK_BUTTON_ID`.
+  - Create room after loading a saved pack is the unchanged request through `POST /api/rooms`; the stored pack is never modified by loading or by creating a room.
+- `README.md`: add a section for saved packs beside `### Prompt packs`. Statements it must make true to the code: saved packs live only in the host's browser storage on that phone (key `schools:packs`), nothing is sent to the server until a room is created from one, and a different phone or cleared browser data has none; what the create form offers (Your packs list with Load and Delete, Save as pack under the cards); that a save holds prompts and accepted answers only, not the room password or timer; the name rules and caps (`MAX_SAVED_PACKS`, `SAVED_PACK_NAME_MAX_LEN`; same name, ignoring case and spacing, replaces after a confirm); that an unreadable or other-version stored value reads as empty and the next save or delete rewrites it. No README statement becomes untrue (the `### Prompt packs` section describes ready-made packs and stays accurate); the implementer writes the prose.
+- Tests, existing: `src/components/create-room-form.test.tsx` gets an `afterEach` that clears `localStorage`; the pre-existing tests of the form keep their assertions (searches of the unit and e2e tests for the changed `loadPack` behavior found only picker-driven tests, which pass through `loadPrompts` unchanged; no test counts the form's buttons or regions). Examples that must still pass: the `describe("CreateRoomForm prompt packs")` block and the `packCards` tests. No Playwright spec depends on the form's order or button set (`e2e/prompt-packs*.spec.ts` locate buttons by exact accessible name; `e2e/join-button-name.spec.ts` covers the room join form only).
+- Tests, new, in `create-room-form.test.tsx` (follow its helpers; seed `localStorage` with `savePack` or a builder in the file; the ready-made pack fixtures live in `src/components/prompt-pack-fixture.ts`): the cases in Acceptance criteria.
+- New `e2e/saved-packs.spec.ts` (Playwright, 375x667; import helpers from `e2e/helpers.ts`, never a local copy): save a 2-prompt pack from typed cards, reload, it is listed, load it, create the room, and a player joined to that room sees only the current prompt's text and never the other prompt; replace it from edited cards after the confirm and the listed prompt count changes; delete it and the "Your packs" section is gone; a fresh `browser.newContext()` on `/` shows no "Your packs"; a 30-character pack name fits at 375 px in both themes (`expectFitsBothThemes`, `expectNoHorizontalOverflow`).
+
+**Out of scope:** the SCH-075 modules, `SavedPackList`, `SavePackControl`, `ConfirmAction`, `prompt-pack-picker.tsx` (none edited here; if the dependency ends do not match the shapes above, that is a re-spec, not an edit); rename of a saved pack; saving the timer; server code; a change to `POST /api/rooms`; docs beyond the README section and the CONTEXT.md row under On merge.
+
+## Diagrams
+
+Crosses components on the client only (cards, storage, list, control); no core control loop or state machine changes.
+
+```mermaid
+flowchart LR
+  Form["create-room-form (cards, prefill, loadCount)"]
+  Control["SavePackControl"]
+  List["SavedPackList"]
+  Store["saved-packs.ts (localStorage schools:packs)"]
+  Form -- "validateCards(): Prompt[] | null, initialName, key" --> Control
+  Control -- "savePack(name, prompts)" --> Store
+  Control -- "onSaved(pack): prefill" --> Form
+  Store -- "useSavedPacks: SavedPack[]" --> List
+  List -- "onLoad(pack): loadPrompts(prompts, source)" --> Form
+  List -- "deleteSavedPack(id); onEmptied: focus Save as pack" --> Store
+```
+
+## Acceptance criteria
+
+- [ ] With no saved packs the form shows no "Your packs" section; with one it shows the section between the Answer timer and "Prompt packs", and "Save as pack" sits after "Add prompt" and before "Create room" (a test fails if the order differs)
+- [ ] Loading a saved pack replaces the cards with its prompts as collapsed, drafted cards with the pack's text and entry counts, editable through Edit, focuses the first card's text, and clears field errors, the form error and the rate-limit notice while keeping the room password and timer, exactly as a ready-made pack load does; a test loads a saved pack and a ready-made pack over the same starting cards and expects the same card result
+- [ ] Loading a saved pack over cards that hold text or answers asks "Replace your prompts with <name>?" first (Cancel keeps the cards); over blank cards it loads at once; Load is disabled while a create request is in flight or a draft is pending
+- [ ] Save as pack with cards that fail room-creation rules (an over-long alias, an alias containing `|`, an empty prompt text) shows the same field message Create room shows for the same cards, focuses the first invalid field, opens a collapsed card whose answers are invalid, and writes nothing; a room password that is blank or a timer that is invalid is neither checked nor cleared by the save (a pre-existing password error stays shown; a test fails if Save shows or clears a password or timer error)
+- [ ] A successful save clears card and form errors but leaves an existing password or timer error shown
+- [ ] The Save as pack name field is prefilled with the name of the saved pack most recently loaded, and is empty after a ready-made pack load that follows it (the prefill is cleared, not kept); after a successful save the next open of the field shows the saved name; a test fails if a ready-made load keeps the old name or a successful save remounts the control and drops the status line
+- [ ] Deleting the only saved pack moves focus to the Save as pack button; deleting a pack leaves the form's cards untouched
+- [ ] A saved pack's Load, a Save over a stored name (confirm, then replaced keeping its `id`), and Delete each update the "Your packs" list without a reload
+- [ ] Create room after loading a saved pack sends the pack's password, timer and prompts through the same `createRoom` request shape as a hand-typed room, and `readSavedPacks()` afterwards returns the pack unchanged
+- [ ] The form's pre-existing tests keep their assertions, including those of `packCards` and the ready-made pack picker; `loadPrompts` with `null` produces the same cards `loadPack` produced for a ready-made pack
+- [ ] The README has a saved-packs section that says packs stay on the phone's browser storage and reach no server before room creation, names the Your packs list and Save as pack, says a save holds prompts and answers but not the password or timer, and states the name and count limits and the replace-by-name rule (review reads it against the code; it quotes no timing or count other than the limit constants)
+- [ ] `e2e/saved-packs.spec.ts`: a pack saved from a 2-prompt form is still listed after a reload; a fresh browser context lists no saved pack; loading it and creating the room gives a room whose player view shows the current prompt and never another prompt's text; replacing under the same name (after the confirm) changes the listed count and leaves one pack; deleting the pack removes the section; a 30-character name causes no horizontal overflow in light or dark theme
+- [ ] The type check, lint and build pass; `create-room-form.tsx` imports no server-only module
+- [ ] No INVARIANTS.md regressions
+
+## Open questions
+
+none
