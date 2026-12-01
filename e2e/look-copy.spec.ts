@@ -14,7 +14,7 @@ const PROMPTS = [{ text: "Name a fruit", answers: [{ text: "apple" }] }];
 async function submitJoin(page: Page, password: string, name: string) {
   await page.getByLabel("Room password").fill(password);
   await page.getByLabel("Your name").fill(name);
-  await page.getByRole("button", { name: "Join" }).click();
+  await page.getByRole("button", { name: "Dive in" }).click();
 }
 
 test("the not-found screen shows its heading and a way home, and fits both themes", async ({ page }) => {
@@ -31,7 +31,7 @@ test("the join form shows the wrong_password message and fits both themes", asyn
   const { roomId } = await createRoom(request, { prompts: PROMPTS });
   await page.goto(`/r/${roomId}`);
 
-  await expect(page.getByRole("button", { name: "Join" })).toHaveText("Dive in");
+  await expect(page.getByRole("button", { name: "Dive in" })).toHaveText("Dive in");
   await submitJoin(page, "not-the-password", "Avery");
 
   await expect(page.getByText("Wrong password. The host knows it.")).toBeVisible();

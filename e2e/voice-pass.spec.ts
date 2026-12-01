@@ -48,19 +48,17 @@ test("a pending draft shows the acceptable-answers line", async ({ page }) => {
   await expect(page.getByText("Drafting…")).toHaveCount(0);
 });
 
-test("the join button is named Join while its visible text changes to Diving in", async ({ page, request }) => {
+test("the join button's accessible name follows its visible text from Dive in to Diving in", async ({ page, request }) => {
   const { roomId } = await createRoom(request, { prompts: PROMPTS });
   await page.route(`**/api/rooms/${roomId}/join`, () => new Promise<void>(() => {}));
   await page.goto(`/r/${roomId}`);
   await page.getByLabel("Room password").fill(PASSWORD);
   await page.getByLabel("Your name").fill("Avery");
-  const join = page.getByRole("button", { name: "Join", exact: true });
-  await expect(join).toHaveText("Dive in");
+  await page.getByRole("button", { name: "Dive in", exact: true }).click();
 
-  await join.click();
-
-  await expect(join).toHaveText("Diving in…");
-  await expect(join).toBeDisabled();
+  const diving = page.getByRole("button", { name: "Diving in…", exact: true });
+  await expect(diving).toHaveText("Diving in…");
+  await expect(diving).toBeDisabled();
 });
 
 test("a wrong password focuses the password field and a taken name focuses the name field", async ({
@@ -72,13 +70,13 @@ test("a wrong password focuses the password field and a taken name focuses the n
   await page.goto(`/r/${roomId}`);
   await page.getByLabel("Room password").fill("nope");
   await page.getByLabel("Your name").fill("Blake");
-  await page.getByRole("button", { name: "Join" }).click();
+  await page.getByRole("button", { name: "Dive in" }).click();
   await expect(page.getByText("Wrong password. The host knows it.")).toBeVisible();
   await expect(page.getByLabel("Room password")).toBeFocused();
 
   await page.getByLabel("Room password").fill(PASSWORD);
   await page.getByLabel("Your name").fill("avery");
-  await page.getByRole("button", { name: "Join" }).click();
+  await page.getByRole("button", { name: "Dive in" }).click();
   await expect(page.getByText("Someone here already has that name. Pick another.")).toBeVisible();
   await expect(page.getByLabel("Your name")).toBeFocused();
 });
@@ -105,7 +103,7 @@ test("the removed notice goes away once the player joins again", async ({ page, 
 
   await page.getByLabel("Room password").fill(PASSWORD);
   await page.getByLabel("Your name").fill("Avery Again");
-  await page.getByRole("button", { name: "Join" }).click();
+  await page.getByRole("button", { name: "Dive in" }).click();
   await expect(page.getByRole("list", { name: "Players" }).getByText("Avery Again")).toBeVisible();
   await expect(notice).toHaveCount(0);
 });

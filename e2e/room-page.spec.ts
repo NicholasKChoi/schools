@@ -21,7 +21,7 @@ test("a created room can be joined and shown in the lobby without horizontal scr
 
   await password.fill(PASSWORD);
   await page.getByLabel("Your name").fill(PLAYER_NAME);
-  await page.getByRole("button", { name: "Join" }).click();
+  await page.getByRole("button", { name: "Dive in" }).click();
 
   await expect(page.getByText("Waiting for the host to start")).toBeVisible();
   await expect(page.getByText(PLAYER_NAME)).toBeVisible();

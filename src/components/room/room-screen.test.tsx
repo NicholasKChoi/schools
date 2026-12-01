@@ -116,7 +116,7 @@ describe("RoomScreen room id", () => {
     fireEvent.change(screen.getByLabelText("Your name"), { target: { value: "Bob" } });
 
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Join" }));
+      fireEvent.click(screen.getByRole("button", { name: "Dive in" }));
     });
 
     expect(joinMock.mock.calls[0][0]).toBe(ROOM_ID);
@@ -180,7 +180,7 @@ describe("RoomScreen session", () => {
     fireEvent.change(screen.getByLabelText("Your name"), { target: { value: "Bob" } });
 
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Join" }));
+      fireEvent.click(screen.getByRole("button", { name: "Dive in" }));
     });
 
     const session: Session = { role: "player", playerId: "player000001", token: "tok" };
@@ -251,7 +251,7 @@ describe("RoomScreen removed notice", () => {
     setHook({ view: makeRoomView(), error: null });
     fireEvent.change(screen.getByLabelText("Your name"), { target: { value: "Cy" } });
     fireEvent.change(passwordField()!, { target: { value: "pw" } });
-    fireEvent.click(screen.getByRole("button", { name: "Join" }));
+    fireEvent.click(screen.getByRole("button", { name: "Dive in" }));
     await act(async () => {});
     expect(notice()).toBeNull();
     expect(passwordField()).toBeNull();

@@ -35,7 +35,7 @@ async function endedRoom(
   await page.goto(`/r/${roomId}`);
   await page.getByLabel("Room password").fill(PASSWORD);
   await page.getByLabel("Your name").fill(names[0]);
-  await page.getByRole("button", { name: "Join" }).click();
+  await page.getByRole("button", { name: "Dive in" }).click();
   await page.getByText("Waiting for the host to start").waitFor();
 
   const stored = await page.evaluate((key) => localStorage.getItem(key), `schools:session:${roomId.toLowerCase()}`);

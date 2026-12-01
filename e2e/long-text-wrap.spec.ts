@@ -17,7 +17,7 @@ test("long unbroken names and answers fit 375 px in the lobby, round, and reveal
   await page.goto(`/r/${roomId}`);
   await page.getByLabel("Room password").fill(PASSWORD);
   await page.getByLabel("Your name").fill(LONG_NAME);
-  await page.getByRole("button", { name: "Join" }).click();
+  await page.getByRole("button", { name: "Dive in" }).click();
   await expect(page.getByText("Waiting for the host to start")).toBeVisible();
   await expect(page.getByText(LONG_NAME)).toBeVisible();
   await expectNoHorizontalOverflow(page);

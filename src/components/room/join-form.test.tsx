@@ -30,7 +30,7 @@ afterEach(() => {
 
 const password = () => screen.getByLabelText("Room password") as HTMLInputElement;
 const nameInput = () => screen.getByLabelText("Your name") as HTMLInputElement;
-const button = () => screen.getByRole("button", { name: "Join" }) as HTMLButtonElement;
+const button = () => screen.getByRole("button", { name: /^(Dive in|Diving in…)$/ }) as HTMLButtonElement;
 
 function renderForm(onJoined = vi.fn()) {
   render(<JoinForm roomId={ROOM_ID} onJoined={onJoined} />);
@@ -86,7 +86,7 @@ describe("JoinForm input", () => {
 
     await submit();
     await act(async () => {
-      fireEvent.submit(screen.getByRole("button", { name: "Join" }).closest("form") as HTMLFormElement);
+      fireEvent.submit(button().closest("form") as HTMLFormElement);
     });
 
     expect(joinMock).toHaveBeenCalledTimes(2);
@@ -102,18 +102,34 @@ describe("JoinForm input", () => {
 });
 
 describe("JoinForm submit", () => {
-  it("reads Dive in, then Diving in… while pending, and is named Join throughout", async () => {
+  it("reads Dive in, then Diving in… while pending, and is named by its visible text in both", async () => {
     let settle!: (r: ApiResult<JoinRoomResponse>) => void;
     joinMock.mockReturnValueOnce(new Promise((resolve) => (settle = resolve)));
     renderForm();
     fill("pizza", "Bob");
-    expect(button().textContent).toBe("Dive in");
+    expect(screen.getByRole("button", { name: "Dive in" }).textContent).toBe("Dive in");
 
     await submit();
-    expect(button().textContent).toBe("Diving in…");
+    expect(screen.getByRole("button", { name: "Diving in…" }).textContent).toBe("Diving in…");
 
     await act(async () => settle(failure("wrong_password")));
-    expect(button().textContent).toBe("Dive in");
+    expect(screen.getByRole("button", { name: "Dive in" }).textContent).toBe("Dive in");
+  });
+
+  it("leaves no button whose accessible name differs from its visible text, idle or with a field error", async () => {
+    renderForm();
+    const expectNamesMatchText = () => {
+      const buttons = screen.getAllByRole("button");
+      for (const b of buttons) {
+        expect(screen.getByRole("button", { name: b.textContent ?? "" })).toBe(b);
+      }
+    };
+    expectNamesMatchText();
+    expect(document.getElementById("join-password-error")).toBeNull();
+
+    await submit();
+    expect(document.getElementById("join-password-error")?.textContent).toMatch(/\S/);
+    expectNamesMatchText();
   });
 
   it("disables the button while pending and sends no second request", async () => {
