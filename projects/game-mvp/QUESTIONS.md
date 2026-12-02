@@ -75,6 +75,7 @@ next: Q69
 kind: handoff
 blocks: M6.5 (A host saves a pack on a Vercel preview deployment, then cr…)
 options: A) Done | B) Not now
+thread: 1577552379794952256
 
 All code for M6 (saved packs) is merged (PR #73). M6.5 is the evidence check only you can do.
 - On the Vercel preview/production deploy: save a pack on your phone, close the browser, reopen later, create a room from the saved pack, and play one round.
