@@ -3,6 +3,7 @@ import { renderToString } from "react-dom/server";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createRoom, draftAnswers, unlockPacks, type ApiResult, type ClientErrorCode } from "@/lib/client/api";
+import { readSavedPacks, savePack } from "@/lib/client/saved-packs";
 import { saveSession } from "@/lib/client/session";
 import {
   ANSWER_MAX_LEN,
@@ -15,7 +16,7 @@ import {
 } from "@/lib/game/limits";
 import { formatAnswerLines } from "@/lib/game/parse-answer-lines";
 import type { DraftAnswersRequest, UnlockPacksRequest, UnlockPacksResponse } from "@/lib/game/schemas";
-import type { AcceptedAnswer, CreateRoomResponse, DraftAnswersResponse } from "@/lib/game/types";
+import type { AcceptedAnswer, CreateRoomResponse, DraftAnswersResponse, Prompt } from "@/lib/game/types";
 import type { PromptPack } from "@/lib/packs/types";
 import { CreateRoomForm, packCards } from "./create-room-form";
 import { APPLE_PACK, TWO_PACKS, ZEBRA_PACK, unlocked } from "./prompt-pack-fixture";
@@ -49,6 +50,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  localStorage.clear();
 });
 
 const field = (label: string | RegExp) =>
@@ -1352,5 +1354,271 @@ describe("packCards", () => {
         }),
       ),
     );
+  });
+});
+
+describe("CreateRoomForm saved packs", () => {
+  const MINE: Prompt[] = [
+    { text: "Mine one", answers: [{ text: "Alpha", aliases: ["A"] }, { text: "Beta" }] },
+    { text: "Mine two", answers: [] },
+  ];
+  const seedMine = (name = "Mine", prompts: Prompt[] = MINE, now = 1000) => savePack(name, prompts, now);
+
+  const loadSaved = (name: string) => button(`Load ${name} saved pack`);
+  const confirmLoadSaved = (name: string) => button(`Confirm load ${name} saved pack`);
+  const saveAsPack = () => button("Save as pack");
+  const nameField = () => screen.queryByLabelText("Pack name") as HTMLInputElement | null;
+  const savedNames = () => readSavedPacks().map((p) => p.name);
+  const yourPacks = () => screen.queryByRole("heading", { name: "Your packs" });
+  const replaceMine = () => screen.queryByText("Replace your prompts with Mine?");
+  const longAnswer = "x".repeat(ANSWER_MAX_LEN + 1);
+
+  function openSaveField(name?: string) {
+    fireEvent.click(saveAsPack());
+    if (name !== undefined) fireEvent.change(nameField()!, { target: { value: name } });
+  }
+
+  function save(name: string) {
+    openSaveField(name);
+    fireEvent.click(button("Save"));
+  }
+
+  function formState() {
+    return {
+      texts: cardTexts(),
+      counts: promptTexts().map((_, i) => card(i + 1).queryByText(/^\d+ (entry|entries)$/)?.textContent ?? null),
+      answerBoxes: promptTexts().map((_, i) => answersBox(i + 1) !== null),
+      invalid: document.querySelectorAll("[aria-invalid]").length,
+      alert: screen.queryByRole("alert")?.textContent ?? null,
+      password: field("Room password").value,
+      timer: field("Answer timer").value,
+      focusedLabel: document.activeElement === promptTexts()[0],
+    };
+  }
+
+  it("orders password, timer, Your packs, Prompt packs, Draft answers, cards, Add prompt, Save as pack, Create room", () => {
+    seedMine();
+    render(<CreateRoomForm />);
+    const inOrder = [
+      field("Room password"),
+      field("Answer timer"),
+      yourPacks(),
+      screen.getByText("Prompt packs"),
+      button("Draft answers"),
+      field("Prompt 1 text"),
+      button("Add prompt"),
+      saveAsPack(),
+      createButton(),
+    ];
+    for (const el of inOrder) expect(el).toBeTruthy();
+    for (let i = 1; i < inOrder.length; i++) {
+      expect(inOrder[i - 1]!.compareDocumentPosition(inOrder[i]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
+  });
+
+  it("a saved pack load gives the same cards, errors, and focus as a ready-made load of the same prompts", async () => {
+    seedMine("Mine", [...ZEBRA_PACK.prompts]);
+    const results: ReturnType<typeof formState>[] = [];
+    for (const load of ["saved", "ready-made"]) {
+      cleanup();
+      render(<CreateRoomForm unlock={injectedUnlock} />);
+      type("Answer timer", "90");
+      type("Prompt 1 text", "Typed");
+      await submit();
+      expect(document.querySelectorAll("[aria-invalid]").length).toBeGreaterThan(0);
+      type("Room password", "pizza");
+      if (load === "saved") {
+        fireEvent.click(loadSaved("Mine"));
+        fireEvent.click(confirmLoadSaved("Mine"));
+      } else {
+        await unlockInForm();
+        pick(ZEBRA_PACK);
+      }
+      results.push(formState());
+    }
+    expect(results[0]).toEqual(results[1]);
+    expect(results[0]).toMatchObject({
+      texts: ZEBRA_PACK.prompts.map((p) => p.text),
+      counts: ZEBRA_PACK.prompts.map((p) => countText(p.answers.length)),
+      invalid: 0,
+      alert: null,
+      password: "pizza",
+      timer: "90",
+      focusedLabel: true,
+    });
+  });
+
+  it("a saved pack's cards open through Edit with the pack's answers", () => {
+    seedMine();
+    render(<CreateRoomForm />);
+    fireEvent.click(loadSaved("Mine"));
+    fireEvent.click(editButton(1));
+    expect(answersBox(1)?.value).toBe(formatAnswerLines(MINE[0].answers));
+  });
+
+  it("asks before replacing cards with content, and loads over blank cards at once", () => {
+    seedMine();
+    render(<CreateRoomForm />);
+    type("Prompt 1 text", "Typed");
+    fireEvent.click(loadSaved("Mine"));
+    expect(replaceMine()).not.toBeNull();
+    fireEvent.click(button("Cancel"));
+
+    type("Prompt 1 text", "  ");
+    fireEvent.click(loadSaved("Mine"));
+    expect(replaceMine()).toBeNull();
+    expect(cardTexts()).toEqual(["Mine one", "Mine two"]);
+  });
+
+  it("disables Load while a create request is in flight or a draft is pending", async () => {
+    seedMine();
+    createRoomMock.mockReturnValueOnce(new Promise(() => {}));
+    render(<CreateRoomForm />);
+    expect(loadSaved("Mine").disabled).toBe(false);
+    fillValid();
+    await submit();
+    expect(loadSaved("Mine").disabled).toBe(true);
+
+    cleanup();
+    render(<CreateRoomForm />);
+    type("Prompt 1 text", "Typed");
+    fireEvent.click(draftButton());
+    expect(loadSaved("Mine").disabled).toBe(true);
+    await act(async () => drafts[0].resolve(draftOk(cities)));
+  });
+
+  describe("Save as pack validation", () => {
+    function loadOtherAndEditAnswers(answers: string) {
+      seedMine("Other");
+      render(<CreateRoomForm />);
+      fireEvent.click(loadSaved("Other"));
+      fireEvent.click(editButton(1));
+      type(answersLabel(1), answers);
+    }
+
+    it.each<[string, () => void, () => HTMLElement]>([
+      ["an over-long alias", () => type(answersLabel(1), `Pizza | ${longAnswer}`), () => answersBox(1)!],
+      ["an empty prompt text", () => type("Prompt 1 text", " "), () => field("Prompt 1 text")],
+    ])("with %s shows the Create room message, focuses the field, and writes nothing", async (_name, edit, target) => {
+      seedMine("Other");
+      render(<CreateRoomForm />);
+      fireEvent.click(loadSaved("Other"));
+      fireEvent.click(editButton(1));
+      edit();
+
+      save("Fresh");
+      expect(savedNames()).toEqual(["Other"]);
+      const message = errorFor(target());
+      expect(message).toMatch(/\S/);
+      expect(document.activeElement).toBe(target());
+
+      type("Room password", "pizza");
+      await submit();
+      expect(errorFor(target())).toBe(message);
+    });
+
+    it("opens a collapsed card whose answers are invalid and focuses its answers", () => {
+      loadOtherAndEditAnswers(`Pizza | ${longAnswer}`);
+      fireEvent.click(editButton(1));
+      expect(answersBox(1)).toBeNull();
+      save("Fresh");
+      expect(answersBox(1)).not.toBeNull();
+      expect(document.activeElement).toBe(answersBox(1));
+    });
+
+    it("keeps a shown password error on a failed save and focuses the card field, not the password", () => {
+      render(<CreateRoomForm />);
+      type("Room password", "   ");
+      fireEvent.click(createButton());
+      expect(errorFor(field("Room password"))).toBe("Enter a password.");
+
+      save("Fresh");
+      expect(errorFor(field("Room password"))).toBe("Enter a password.");
+      expect(document.activeElement).toBe(field("Prompt 1 text"));
+    });
+
+    it("does not show a password error when saving valid cards with a blank password", () => {
+      render(<CreateRoomForm />);
+      type("Prompt 1 text", "Typed");
+      save("Fresh");
+      expect(errorFor(field("Room password"))).toBeNull();
+      expect(savedNames()).toEqual(["Fresh"]);
+    });
+
+    it("a successful save clears card errors and the form error but keeps a password error; Create room then replaces all errors", async () => {
+      render(<CreateRoomForm />);
+      fireEvent.click(createButton());
+      expect(errorFor(field("Room password"))).toBe("Enter a password.");
+      expect(errorFor(field("Prompt 1 text"))).toBe("Enter the prompt.");
+
+      type("Prompt 1 text", "Typed");
+      save("Fresh");
+      expect(savedNames()).toEqual(["Fresh"]);
+      expect(errorFor(field("Prompt 1 text"))).toBeNull();
+      expect(errorFor(field("Room password"))).toBe("Enter a password.");
+
+      type("Room password", "pizza");
+      type("Prompt 1 text", "");
+      await submit();
+      expect(errorFor(field("Room password"))).toBeNull();
+    });
+  });
+
+  describe("prefill and remount", () => {
+    it("prefills the name of the last loaded saved pack, and a ready-made load clears it", async () => {
+      seedMine();
+      render(<CreateRoomForm unlock={injectedUnlock} />);
+      fireEvent.click(loadSaved("Mine"));
+      openSaveField();
+      expect(nameField()?.value).toBe("Mine");
+
+      await unlockInForm();
+      pick(ZEBRA_PACK);
+      expect(nameField()).toBeNull();
+      openSaveField();
+      expect(nameField()?.value).toBe("");
+    });
+
+    it("keeps the Saved status after a save instead of remounting the control", () => {
+      render(<CreateRoomForm />);
+      type("Prompt 1 text", "Typed");
+      save("Fresh");
+      expect(screen.getByRole("status").textContent).toBe("Saved Fresh.");
+    });
+  });
+
+  describe("Your packs list", () => {
+    it("Delete of the only pack focuses Save as pack and leaves the cards", () => {
+      seedMine();
+      render(<CreateRoomForm />);
+      type("Prompt 1 text", "Typed");
+      fireEvent.click(button("Delete Mine saved pack"));
+      fireEvent.click(button("Confirm delete Mine saved pack"));
+      expect(document.activeElement).toBe(saveAsPack());
+      expect(cardTexts()).toEqual(["Typed"]);
+    });
+
+    it("a replace updates the listed prompt count without a reload", () => {
+      seedMine();
+      render(<CreateRoomForm />);
+      type("Prompt 1 text", "Typed");
+      save(" mine ");
+      fireEvent.click(button("Confirm"));
+      expect(screen.getAllByText("1 prompt")).toHaveLength(1);
+    });
+  });
+
+  it("creates a room from a loaded saved pack with the form's password and timer, leaving the stored pack unchanged", async () => {
+    seedMine();
+    const stored = readSavedPacks();
+    render(<CreateRoomForm />);
+    type("Room password", "pizza");
+    type("Answer timer", "90");
+    fireEvent.click(loadSaved("Mine"));
+
+    await submit();
+
+    expect(createRoomMock).toHaveBeenCalledWith({ password: "pizza", timerSeconds: 90, prompts: MINE });
+    expect(readSavedPacks()).toEqual(stored);
   });
 });

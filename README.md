@@ -159,6 +159,23 @@ The create form's "Prompt packs" section asks for the pack password and unlocks 
 `POST /api/packs`, then shows one button per pack. Picking a pack replaces all cards with the pack's
 prompts; when any card holds text or answers, it asks first. The unlock lasts until the page reloads.
 
+### Saved packs
+
+A host can keep named prompt packs on their own phone. Saved packs live only in that phone's browser
+storage (`localStorage`, key `schools:packs`). Nothing is sent to the server until a room is created from
+one, and a different phone, or cleared browser data, has none.
+
+The create form shows a "Your packs" list, with Load and Delete for each pack, once at least one is
+saved, and a "Save as pack" button under the cards. Load replaces the cards (it asks first when any card
+holds text or answers); Delete asks first and leaves the cards alone. A save holds the prompts and their
+accepted answers only, not the room password or the timer, and the cards must pass the same checks as
+Create room. A pack name is 1 to `SAVED_PACK_NAME_MAX_LEN` characters, and a phone keeps at most
+`MAX_SAVED_PACKS` packs (both in `src/lib/game/limits.ts`). Saving under the name of an existing pack,
+ignoring case and spacing, replaces that pack after a confirm.
+
+A stored value the app cannot read, or one written by another version, reads as no saved packs; the next
+save or delete writes it afresh.
+
 ### Answer correction and merge suggestions
 
 Two aids deal with close answers. Neither merges anything on its own: sameness stays the server's
