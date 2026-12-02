@@ -9,6 +9,7 @@ import {
   NAME_MAX_LEN,
   PASSWORD_MAX_LEN,
   PROMPT_MAX_LEN,
+  SAVED_PACK_NAME_MAX_LEN,
   TIMER_OPTIONS,
 } from "./limits";
 import {
@@ -16,11 +17,15 @@ import {
   CreateRoomRequestSchema,
   EndRequestSchema,
   JoinRoomRequestSchema,
+  PromptListSchema,
   RemovePlayerRequestSchema,
   ReviewRequestSchema,
+  SavedPackSchema,
+  SavedPacksFileSchema,
   SkipRequestSchema,
   SubmitAnswerRequestSchema,
   normalizeName,
+  normalizePackName,
 } from "./schemas";
 
 const prompt = { text: "Name a fruit", answers: [{ text: "apple" }] };
@@ -272,5 +277,94 @@ describe("normalizeName", () => {
 
   it("the NFKC case differs from a plain lowercase", () => {
     expect("ＢＯＢ".toLowerCase()).not.toBe("bob");
+  });
+});
+
+describe("PromptListSchema", () => {
+  it.each<[string, unknown, boolean]>([
+    ["no prompts", [], false],
+    ["one prompt", prompts(1), true],
+    ["prompts at the limit", prompts(MAX_PROMPTS), true],
+    ["prompts one past the limit", prompts(MAX_PROMPTS + 1), false],
+  ])("%s", (_name, input, accepted) => {
+    expect(PromptListSchema.safeParse(input).success).toBe(accepted);
+  });
+
+  it("puts a | in an alias at the path CreateRoomRequestSchema reports under prompts", () => {
+    const entry = { text: "A", aliases: ["B|C"] };
+    const list = PromptListSchema.safeParse([{ ...prompt, answers: [entry] }]);
+    const create = CreateRoomRequestSchema.safeParse(
+      withPrompt({ answers: [entry] }),
+    );
+    expect(list.error?.issues.map((i) => i.path)).toEqual([[0, "answers", 0, "aliases", 0]]);
+    expect(create.error?.issues.map((i) => i.path)).toEqual([
+      ["prompts", 0, "answers", 0, "aliases", 0],
+    ]);
+  });
+});
+
+describe("normalizePackName", () => {
+  const fits = (n: number) => "n".repeat(n);
+
+  it.each<[string, string, { name: string; nameKey: string } | null]>([
+    ["collapses and lowercases", "  Friday   CREW ", { name: "Friday CREW", nameKey: "friday crew" }],
+    ["at the limit", fits(SAVED_PACK_NAME_MAX_LEN), { name: fits(SAVED_PACK_NAME_MAX_LEN), nameKey: fits(SAVED_PACK_NAME_MAX_LEN) }],
+    ["one past the limit", fits(SAVED_PACK_NAME_MAX_LEN + 1), null],
+    ["blank", "  \t ", null],
+    ["empty", "", null],
+  ])("%s", (_name, raw, expected) => {
+    expect(normalizePackName(raw)).toEqual(expected);
+  });
+
+  it("accepts a name over NAME_MAX_LEN that normalizeName rejects", () => {
+    const raw = fits(NAME_MAX_LEN + 1);
+    expect(raw.length).toBeLessThanOrEqual(SAVED_PACK_NAME_MAX_LEN);
+    expect(normalizeName(raw)).toBeNull();
+    expect(normalizePackName(raw)).toEqual({ name: raw, nameKey: raw });
+  });
+
+  it.each([
+    "  Bob   Smith ",
+    "MiXeD cAsE",
+    "a\t\n b",
+    "ＢＯＢ",
+    "ﬁsh",
+    "plain",
+  ])("folds %j like normalizeName", (raw) => {
+    const expected = normalizeName(raw);
+    expect(expected).not.toBeNull();
+    expect(normalizePackName(raw)).toEqual(expected);
+  });
+});
+
+describe("SavedPackSchema", () => {
+  const pack = { id: "abc", name: "Friday", savedAt: 5, prompts: [prompt] };
+
+  it.each<[string, Record<string, unknown>, boolean]>([
+    ["a valid pack", {}, true],
+    ["a padded name", { name: "  Friday " }, true],
+    ["a name at the limit", { name: "n".repeat(SAVED_PACK_NAME_MAX_LEN) }, true],
+    ["a blank name", { name: "   " }, false],
+    ["a name one past the limit", { name: "n".repeat(SAVED_PACK_NAME_MAX_LEN + 1) }, false],
+    ["savedAt zero", { savedAt: 0 }, true],
+    ["a negative savedAt", { savedAt: -1 }, false],
+    ["a fractional savedAt", { savedAt: 1.5 }, false],
+    ["an empty id", { id: "" }, false],
+    ["an id of 64 characters", { id: "i".repeat(64) }, true],
+    ["an id of 65 characters", { id: "i".repeat(65) }, false],
+    ["an empty prompt list", { prompts: [] }, false],
+    ["an invalid prompt", { prompts: [{ text: "", answers: [] }] }, false],
+  ])("%s", (_name, over, accepted) => {
+    expect(SavedPackSchema.safeParse({ ...pack, ...over }).success).toBe(accepted);
+  });
+});
+
+describe("SavedPacksFileSchema", () => {
+  it.each<[string, unknown, boolean]>([
+    ["v 1 with packs", { v: 1, packs: [1, "x"] }, true],
+    ["v 2", { v: 2, packs: [] }, false],
+    ["packs not an array", { v: 1, packs: {} }, false],
+  ])("%s", (_name, input, accepted) => {
+    expect(SavedPacksFileSchema.safeParse(input).success).toBe(accepted);
   });
 });

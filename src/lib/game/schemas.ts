@@ -10,6 +10,7 @@ import {
   PASSWORD_MAX_LEN,
   PLAYER_ID_PATTERN,
   PROMPT_MAX_LEN,
+  SAVED_PACK_NAME_MAX_LEN,
   TIMER_OPTIONS,
 } from "./limits";
 
@@ -22,15 +23,17 @@ export const AcceptedAnswerSchema = z.object({
   aliases: z.array(answerForm).max(MAX_ALIASES_PER_ENTRY).optional(),
 });
 
-const PromptSchema = z.object({
+export const PromptSchema = z.object({
   text: trimmedText(PROMPT_MAX_LEN),
   answers: z.array(AcceptedAnswerSchema).max(MAX_ACCEPTED_PER_PROMPT),
 });
 
+export const PromptListSchema = z.array(PromptSchema).min(1).max(MAX_PROMPTS);
+
 export const CreateRoomRequestSchema = z.object({
   password: trimmedText(PASSWORD_MAX_LEN),
   timerSeconds: z.literal(TIMER_OPTIONS),
-  prompts: z.array(PromptSchema).min(1).max(MAX_PROMPTS),
+  prompts: PromptListSchema,
 });
 export type CreateRoomRequest = z.infer<typeof CreateRoomRequestSchema>;
 
@@ -117,10 +120,37 @@ export const DraftOutputSchema = z.object({
   answers: z.array(z.object({ text: z.string(), aliases: z.array(z.string()) })),
 });
 
+function foldName(
+  raw: string,
+  maxLen: number,
+): { name: string; nameKey: string } | null {
+  const name = raw.trim().replace(/\s+/g, " ");
+  if (name.length < 1 || name.length > maxLen) return null;
+  return { name, nameKey: name.normalize("NFKC").toLowerCase() };
+}
+
 export function normalizeName(
   raw: string,
 ): { name: string; nameKey: string } | null {
-  const name = raw.trim().replace(/\s+/g, " ");
-  if (name.length < 1 || name.length > NAME_MAX_LEN) return null;
-  return { name, nameKey: name.normalize("NFKC").toLowerCase() };
+  return foldName(raw, NAME_MAX_LEN);
 }
+
+export function normalizePackName(
+  raw: string,
+): { name: string; nameKey: string } | null {
+  return foldName(raw, SAVED_PACK_NAME_MAX_LEN);
+}
+
+export const SavedPackSchema = z.object({
+  id: z.string().min(1).max(64),
+  name: z.string().trim().min(1).max(SAVED_PACK_NAME_MAX_LEN),
+  savedAt: z.number().int().nonnegative(),
+  prompts: PromptListSchema,
+});
+export type SavedPack = z.infer<typeof SavedPackSchema>;
+
+/** Entries stay unknown here so one bad pack does not discard the others. */
+export const SavedPacksFileSchema = z.object({
+  v: z.literal(1),
+  packs: z.array(z.unknown()),
+});
