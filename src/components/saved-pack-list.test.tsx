@@ -68,7 +68,7 @@ describe("SavedPackList", () => {
     expect(deleteButton(ZEBRA_PACK.name)).toBeTruthy();
   });
 
-  it("wraps a 30-character name instead of overflowing", () => {
+  it("gives the pack name the wrap-anywhere class",() => {
     const name = "W".repeat(30);
     seed({ name, count: 1 });
     renderList();
@@ -110,6 +110,7 @@ describe("SavedPackList", () => {
     renderList();
     confirmDelete("New");
     expect(rowNames()).toEqual(["Old"]);
+    expect(readSavedPacks().map((p) => p.name)).toEqual(["Old"]);
     expect(onLoad).not.toHaveBeenCalled();
     expect(onEmptied).not.toHaveBeenCalled();
   });
@@ -141,9 +142,16 @@ describe("SavedPackList", () => {
   it("calls onEmptied once and removes the section when the only row is deleted", () => {
     seed({ name: "Solo", count: 1 });
     renderList();
-    confirmDelete("Solo");
+    const outside = document.body.appendChild(document.createElement("button"));
+    onEmptied.mockImplementation(() => outside.focus());
+    fireEvent.click(deleteButton("Solo"));
+    const confirmButton = screen.getByRole("button", { name: "Confirm delete Solo saved pack" });
+    expect(document.activeElement).toBe(confirmButton);
+    fireEvent.click(confirmButton);
     expect(onEmptied).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("region")).toBeNull();
+    expect(document.activeElement).toBe(outside);
+    outside.remove();
   });
 
   it("calls no onEmptied when storage refuses the only row's delete", () => {
