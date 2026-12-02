@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import type { z } from "zod";
+import { z } from "zod";
 import { createRoom, draftAnswers, type ApiResult } from "@/lib/client/api";
 import { saveSession } from "@/lib/client/session";
 import {
@@ -19,12 +19,15 @@ import {
 import { formatAnswerLines, parseAnswerLines } from "@/lib/game/parse-answer-lines";
 import {
   CreateRoomRequestSchema,
+  PromptListSchema,
   type CreateRoomRequest,
+  type SavedPack,
 } from "@/lib/game/schemas";
 import type { DraftAnswersResponse, Prompt } from "@/lib/game/types";
-import type { PromptPack } from "@/lib/packs/types";
 import { BubbleLoader } from "@/components/fish/bubble-loader";
 import { PromptPackPicker, secondaryButtonClass, type PromptPackPickerProps } from "./prompt-pack-picker";
+import { SavedPackList } from "./saved-pack-list";
+import { SAVE_PACK_BUTTON_ID, SavePackControl } from "./save-pack-control";
 
 type PromptDraft = {
   id: number;
@@ -39,6 +42,10 @@ type DraftResult = ApiResult<DraftAnswersResponse>;
 type DraftJob = { id: number; prompt: string };
 type FieldErrors = Record<string, string>;
 type Issue = z.core.$ZodIssue;
+type CollectedErrors = ReturnType<typeof collectErrors>;
+
+const CardsSchema = z.object({ prompts: PromptListSchema });
+const isCardField = (key: string) => key.startsWith("prompt-");
 
 const PASSWORD_FIELD = "password";
 const TIMER_FIELD = "timerSeconds";
@@ -193,6 +200,8 @@ export function CreateRoomForm({
   const [submitting, setSubmitting] = useState(false);
   const [openPromptId, setOpenPromptId] = useState<number | null>(null);
   const [rateLimited, setRateLimited] = useState(false);
+  const [prefillName, setPrefillName] = useState("");
+  const [loadCount, setLoadCount] = useState(0);
   const inFlight = useRef(false);
   const nextPromptId = useRef(prompts.length);
   const focusAfterRender = useRef<string | null>(null);
@@ -281,8 +290,8 @@ export function CreateRoomForm({
     settleDraft(card.id, result);
   }
 
-  function loadPack(pack: PromptPack) {
-    const next = packCards(prompts, pack.prompts, nextPromptId.current);
+  function loadPrompts(packPrompts: readonly Prompt[], source: { savedPackName: string } | null) {
+    const next = packCards(prompts, packPrompts, nextPromptId.current);
     nextPromptId.current = next.nextId;
     for (const id of next.removedIds) removedIds.current.add(id);
     draftQueue.current = [];
@@ -290,6 +299,8 @@ export function CreateRoomForm({
     setFieldErrors({});
     setFormError(null);
     setRateLimited(false);
+    setPrefillName(source?.savedPackName ?? "");
+    setLoadCount((n) => n + 1);
     const [first] = next.cards;
     if (first !== undefined) focusAfterRender.current = promptTextField(first.id);
     setPrompts(next.cards);
@@ -302,6 +313,38 @@ export function CreateRoomForm({
     }
     setOpenPromptId(id);
     focusAfterRender.current = promptAnswersField(id);
+  }
+
+  /** "submit" replaces every field error; "save" replaces only the card errors and keeps the password and timer ones. */
+  function showErrors(errors: CollectedErrors, mode: "submit" | "save") {
+    setFieldErrors((prev) =>
+      mode === "submit"
+        ? errors.fields
+        : { ...Object.fromEntries(Object.entries(prev).filter(([key]) => !isCardField(key))), ...errors.fields },
+    );
+    setFormError(errors.form);
+    const first = fieldOrder(prompts).find((key) => key in errors.fields);
+    const collapsed = prompts.find(
+      (p) => p.draft === "drafted" && p.id !== openPromptId && promptAnswersField(p.id) === first,
+    );
+    if (collapsed) {
+      setOpenPromptId(collapsed.id);
+      focusAfterRender.current = promptAnswersField(collapsed.id);
+    } else if (first) {
+      document.getElementById(first)?.focus();
+    }
+  }
+
+  function validateCards(): Prompt[] | null {
+    const parsed = CardsSchema.safeParse({
+      prompts: prompts.map((p) => ({ text: p.text, answers: parseAnswerLines(p.answers) })),
+    });
+    if (parsed.success) {
+      showErrors({ fields: {}, form: null }, "save");
+      return parsed.data.prompts;
+    }
+    showErrors(collectErrors(parsed.error.issues, prompts), "save");
+    return null;
   }
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
@@ -317,19 +360,7 @@ export function CreateRoomForm({
       })),
     });
     if (!parsed.success) {
-      const errors = collectErrors(parsed.error.issues, prompts);
-      setFieldErrors(errors.fields);
-      setFormError(errors.form);
-      const first = fieldOrder(prompts).find((key) => key in errors.fields);
-      const collapsed = prompts.find(
-        (p) => p.draft === "drafted" && p.id !== openPromptId && promptAnswersField(p.id) === first,
-      );
-      if (collapsed) {
-        setOpenPromptId(collapsed.id);
-        focusAfterRender.current = promptAnswersField(collapsed.id);
-      } else if (first) {
-        document.getElementById(first)?.focus();
-      }
+      showErrors(collectErrors(parsed.error.issues, prompts), "submit");
       return;
     }
 
@@ -411,10 +442,17 @@ export function CreateRoomForm({
         {errorText(TIMER_FIELD)}
       </div>
 
+      <SavedPackList
+        confirm={hasContent}
+        disabled={submitting || drafting}
+        onLoad={(pack: SavedPack) => loadPrompts(pack.prompts, { savedPackName: pack.name })}
+        onEmptied={() => document.getElementById(SAVE_PACK_BUTTON_ID)?.focus()}
+      />
+
       <PromptPackPicker
         confirm={hasContent}
         disabled={submitting || drafting}
-        onPick={loadPack}
+        onPick={(pack) => loadPrompts(pack.prompts, null)}
         unlock={unlock}
       />
 
@@ -524,6 +562,13 @@ export function CreateRoomForm({
       >
         Add prompt
       </button>
+
+      <SavePackControl
+        key={loadCount}
+        disabled={submitting || drafting}
+        initialName={prefillName}
+        validateCards={validateCards}
+      />
 
       <button
         type="submit"
