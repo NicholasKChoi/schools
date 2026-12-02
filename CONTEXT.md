@@ -77,6 +77,7 @@ Room store (`src/lib/store/types.ts`): `RoomStore`. Env keys, read in `src/lib/s
 | M1 game design | `projects/game-mvp/design/M1.md` (state dir) | room, round, reveal, store, and API design of M1 |
 | M2 game design | `projects/game-mvp/design/M2.md` (state dir) | host review, drinks, and host controls of M2 |
 | M3 game design | `projects/game-mvp/design/M3.md` (state dir) | aliases, submit correction, reveal merge suggestions, Claude answer drafting |
+| M6 saved packs | `projects/game-mvp/design/M6.md` (state dir) | saved-pack storage (`localStorage` key `schools:packs`, `src/lib/client/saved-packs.ts`) and the create form's "Your packs" and "Save as pack" |
 
 ## Out of scope
 

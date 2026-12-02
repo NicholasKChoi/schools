@@ -69,4 +69,15 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q68
+next: Q69
+
+## Q68: M6.5: save a pack on a phone, reuse it in a later session, play a round
+kind: handoff
+blocks: M6.5 (A host saves a pack on a Vercel preview deployment, then cr…)
+options: A) Done | B) Not now
+
+All code for M6 (saved packs) is merged (PR #73). M6.5 is the evidence check only you can do.
+- On the Vercel preview/production deploy: save a pack on your phone, close the browser, reopen later, create a room from the saved pack, and play one round.
+- Nothing else is waiting on it; the retro and M6 close follow once it is done.
+
+### Answer
