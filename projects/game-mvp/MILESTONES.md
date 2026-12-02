@@ -127,7 +127,6 @@ for host-written prompts (PROJECT.md Decisions 2026-11-21: the host sets prompts
 
 - Matching stays programmatic (PROJECT.md Decisions). A pack is only a prefilled accepted-answer list the matcher reads.
 - Pack contents reach the browser only after the pack password, on the create form, before a room exists; once a room is created its prompts and lists are stored and hidden exactly like host-written ones (invariants: prompts stay hidden until played, no answer shown before the reveal).
-- Pack PRs wait for the owner's review and merge (M4.4); they are never auto-merged.
 
 ## M5: Schools looks and sounds like a school
 

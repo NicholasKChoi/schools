@@ -70,17 +70,3 @@ An example, one of three items split from a backlog triage:
     - A deleted build's link shows a blank page instead of "not found". Low.
 
 next: Q68
-
-## Q67: Review and merge PRs #71 and #72 (M6 saved packs)
-kind: handoff
-blocks: SCH-078 (Wire saved packs into the create form with acceptance spec)
-options: A) Done, merged | B) Not now
-recommendation: A: review on the Vercel previews, then merge
-thread: 1577540632740892794
-
-Both M6 PRs have green CI (ci + Vercel) and wait on your review; milestone PRs are never auto-merged.
-- #72 SCH-076 saved-pack list (merge risk low)
-- #71 SCH-077 save-pack control (merge risk low)
-- SCH-078 (e2e spec for both) waits until both merge
-
-### Answer

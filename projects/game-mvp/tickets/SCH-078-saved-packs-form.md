@@ -84,3 +84,20 @@ none
 - Underspecified: criterion 65 said the request carries the pack's password and timer, but a saved pack holds only prompts and accepted answers.
 - Changed: criterion 65 now says the request carries the form's current password and timer (kept across the load) and the loaded pack's prompts, in the unchanged `createRoom` shape; no Scope line stated the same claim.
 - No branch work exists yet; nothing to keep or discard.
+
+## Rework 1 - 2026-12-01 (review)
+
+Source: reports/SCH-078-review-8.md; passed tips: none; bounced tip: 74fbb692a0e37ecd67b91ea7858d7d0da847797e
+
+### Required fixes
+
+- [ ] src/components/create-room-form.test.tsx:1509 - after `save("Fresh")`, add `expect(savedNames()).toEqual(["Other"]);` so the "writes nothing" claim in the test name is checked. Then mutation-check it with this break at `create-room-form.tsx:346-347`: replace `return null` with `const bad = new Set(parsed.error.issues.map((i) => i.path[1])); return prompts.filter((_, i) => !bad.has(i)).map((p) => ({ text: p.text, answers: parseAnswerLines(p.answers) }));`. The store goes from `["Other"]` to `["Fresh", "Other"]`, so the assertion fails in both rows. Record the failing lines in the Mutation checks.
+- [ ] src/components/create-room-form.test.tsx:1528 - rename the test to `it("keeps a shown password error on a failed save and focuses the card field, not the password", ...)`, since its assertions check only that the password error is kept (1535) and where focus goes (1536). No timer error can be shown through the form.
+
+## Rework 2 - 2026-12-01 (review)
+
+Source: reports/SCH-078-review-10.md; passed tips: none; bounced tip: d2ccd2e14e706ed6eaad09872c4edfd6f4eb4be1
+
+### Required fixes
+
+- [ ] src/components/create-room-form.test.tsx:1512 - re-run implementer-7's three breaks against the current test, in both `it.each` rows, and record each failing `file:line` in the Mutation checks. The breaks are: `validateCards` failure shows `{ fields: {} }` (expected 1512); `document.getElementById(first)?.focus()` replaced by `void first` in `showErrors` (expected 1513); the save failure maps every message to `"x"` (expected 1517). The rows for 1512, 1513 and 1517 are stale because the 1510 insertion changed their test after implementer-7 recorded them. No code or test change is needed if each break fails on its own line.

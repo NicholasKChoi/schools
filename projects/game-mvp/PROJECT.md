@@ -48,7 +48,6 @@ an evening of a couple of hours.
 - 2026-11-24: No answer counts as schooled: every player who times out is marked schooled on the reveal, even when only one player has no answer.
 - 2026-11-25: Drink scoring: one drink per schooling, per round; no-answer counts as a schooling (2026-11-24). Host review (merge/reject) changes who is schooled before drinks are counted.
 - 2026-11-26: AI may draft answer lists, never judge answers (M3). When a host creates a room, Claude Sonnet 5.5 (`claude-sonnet-5-5`, Anthropic API, server-side) drafts each prompt's accepted answers with aliases; the host edits them. Results are cached in Redis by normalized prompt text so a repeated prompt costs nothing. Matching and merge suggestions stay programmatic. Lists hold up to 250 entries (2026-11-27); expected cost ~$0.08–0.12 per uncached prompt, ~$0.55–0.85 per 7-prompt room before caching (rooms hold at most 7 prompts, 2026-11-27).
-- 2026-11-28: Prompt-pack content (`src/lib/packs/<pack>.ts`) waits for the owner: a PR that adds or changes a pack file is never auto-merged; the manager logs `needs-you: #<n> owner review of pack content (M4.4)` when it opens or updates such a PR, and the owner merges it on GitHub.
 - 2026-11-28: Ready-made packs are kept hidden until the party behind one pack password (`PACKS_PASSWORD`, server-only env); pack content reaches the browser only after it.
 
 ## Open questions
