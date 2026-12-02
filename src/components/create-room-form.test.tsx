@@ -1507,6 +1507,7 @@ describe("CreateRoomForm saved packs", () => {
       edit();
 
       save("Fresh");
+      expect(savedNames()).toEqual(["Other"]);
       const message = errorFor(target());
       expect(message).toMatch(/\S/);
       expect(document.activeElement).toBe(target());
@@ -1525,7 +1526,7 @@ describe("CreateRoomForm saved packs", () => {
       expect(document.activeElement).toBe(answersBox(1));
     });
 
-    it("neither checks nor clears the password and timer, and focuses the card field, not the password", () => {
+    it("keeps a shown password error on a failed save and focuses the card field, not the password", () => {
       render(<CreateRoomForm />);
       type("Room password", "   ");
       fireEvent.click(createButton());
