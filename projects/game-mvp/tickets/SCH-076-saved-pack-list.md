@@ -28,7 +28,7 @@ All names and rules are those of the M6 design; copy them exactly. Code SCH-075 
   - Focus after a confirmed delete: the next row's Load control; when the deleted row was last, the previous row's Load control; when it was the only row, `onEmptied()` is called instead. "Load control" is the plain button or the `ConfirmAction` trigger, whichever the current `confirm` renders; find it through a wrapper ref as `PromptPackPicker` finds its first pack button, since `ConfirmAction` has no ref or controlled-open prop.
   - `disabled` disables every Load and Delete control (and, through `ConfirmAction`'s `disabled`, the open Confirm button).
   - Reuse `secondaryButtonClass` exported by `prompt-pack-picker.tsx`; do not edit that file.
-- Tests (new `src/components/saved-pack-list.test.tsx`): seed `localStorage` through `savePack` or a builder in the test file, clear it after each test, follow `src/components/prompt-pack-picker.test.tsx` for helpers and `src/components/prompt-pack-fixture.ts` for fixture style. Existing tests are unaffected: no existing file changes.
+- Tests (new `src/components/saved-pack-list.test.tsx`): include a server-only import test following the `vi.resetModules` + `vi.doMock("server-only", ...)` test in `src/components/prompt-pack-picker.test.tsx` (`PromptPackPicker imports`), also rendering the component; seed `localStorage` through `savePack` or a builder in the test file, clear it after each test, follow `src/components/prompt-pack-picker.test.tsx` for helpers and `src/components/prompt-pack-fixture.ts` for fixture style. Existing tests are unaffected: no existing file changes.
 - Docs: none to update; no doc names saved packs today and the form ticket documents the feature once it is visible (README and docs search found no mention of `schools:packs`, "Your packs", or saved packs).
 
 **Out of scope:** `src/components/create-room-form.tsx` (SCH-078 wires the list in, passes `confirm` and `disabled`, and points `onEmptied` at the Save as pack button), `prompt-pack-picker.tsx`, `ConfirmAction`, the "Save as pack" control, `loadPrompts`, the acceptance spec, README or docs, rename.
@@ -47,9 +47,15 @@ Single-component change outside the core control loop; no diagram required.
 - [ ] After a confirmed delete focus goes to the next row's Load control; when the last row was deleted it goes to the previous row's Load control; when the only row was deleted `onEmptied` is called once and the section is gone; a test checks `document.activeElement` for each of the three cases and fails if focus is lost to `body`, and covers both `confirm` values for the Load control it lands on
 - [ ] With `disabled: true` every Load and Delete control is disabled, and re-enabling restores them
 - [ ] A pack saved by `savePack` after the component has mounted appears without a reload (the list follows the hook)
-- [ ] The component imports no server-only module; the type check and lint pass
+- [ ] The module loads, and `SavedPackList` renders a saved pack, when `server-only` throws on import; a test (in the `PromptPackPicker imports` style of `src/components/promp.pack-picker.test.tsx`) fails if the component or anything it imports pulls in a server-only module (respec 1)
+- [ ] The type check and lint pass
 - [ ] No INVARIANTS.md regressions
 
 ## Open questions
 
 none
+
+## Re-spec 1 - 2026-12-01
+
+- The "imports no server-only module" criterion could only be checked by reading imports. It is now a test criterion (module loads and renders with `server-only` throwing), with type check and lint a separate criterion; Scope's Tests line names the test.
+- No existing branch work is affected.
