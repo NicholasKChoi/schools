@@ -53,7 +53,7 @@ Statuses: `draft` → `spec_ready` → `ready` → `in_progress` → `needs_revi
 | SCH-072 | Document the Fish flip and bob props | none | none | | low | SCH-070,SCH-071 | | sch-072-document-fish-flip-bob | ef488bbc2da90deb532efe28baa2398fe2342f35 | integrated | | 66 | tickets/SCH-072-document-fish-flip-bob.md |
 | SCH-073 | Player name takes the player's fish color | none | none | web-app | standard | none | | sch-073-player-name-fish-color | b8172653afddb4a5e121acca3a1e013de3a52192 | integrated | | 67 | tickets/SCH-073-player-name-fish-color.md |
 | SCH-074 | Document that player names take the player's fish color | none | none | | low | none | | sch-074-document-player-name-fish-color | c02dfe813ddc78ef33de0da7fd6477ac63f9afa8 | integrated | | 68 | tickets/SCH-074-document-player-name-fish-color.md |
-| SCH-075 | Saved-pack schema, phone storage module, and useSavedPacks hook | M6 | M6.1,M6.3,M6.4 | | standard | none | | sch-075-saved-pack-storage | 453a7b4f0b260da4baf862be3ad719056acaa3e1 | needs_review | | | tickets/SCH-075-saved-pack-storage.md |
-| SCH-076 | Your packs list with Load and Delete | M6 | M6.2,M6.3 | | standard | SCH-075 | | | | spec_ready | | | tickets/SCH-076-saved-pack-list.md |
-| SCH-077 | Save as pack control with name field and replace confirm | M6 | M6.1,M6.3 | | standard | SCH-075 | | | | spec_ready | | | tickets/SCH-077-save-pack-control.md |
+| SCH-075 | Saved-pack schema, phone storage module, and useSavedPacks hook | M6 | M6.1,M6.3,M6.4 | | standard | none | | sch-075-saved-pack-storage | 453a7b4f0b260da4baf862be3ad719056acaa3e1 | integrated | 1 | 70 | tickets/SCH-075-saved-pack-storage.md |
+| SCH-076 | Your packs list with Load and Delete | M6 | M6.2,M6.3 | | standard | SCH-075 | | | | ready | | | tickets/SCH-076-saved-pack-list.md |
+| SCH-077 | Save as pack control with name field and replace confirm | M6 | M6.1,M6.3 | | standard | SCH-075 | | | | ready | | | tickets/SCH-077-save-pack-control.md |
 | SCH-078 | Wire saved packs into the create form with acceptance spec | M6 | M6.1,M6.2,M6.3,M6.4 | | standard | SCH-076,SCH-077 | | | | spec_ready | | | tickets/SCH-078-saved-packs-form.md |

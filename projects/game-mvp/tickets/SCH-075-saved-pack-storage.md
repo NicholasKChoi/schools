@@ -68,3 +68,16 @@ none
 
 - Criterion on `normalizePackName` required an unobservable "folding is shared" test; replaced with a parity table rule plus separate limit rows. Also pinned the tie-break comparison and a `packs` non-array read row.
 - Scope and the other criteria are unchanged; no branch work exists yet.
+
+## Rework 1 - 2026-12-01 (review)
+
+Source: reports/SCH-075-review-6.md; passed tips: none; bounced tip: 453a7b4f0b260da4baf862be3ad719056acaa3e1
+
+Code and tests need no change; the mutation record is inaccurate. Re-run the breaks in a mutate scratch and fix the rows in the implementer report.
+
+### Required fixes
+
+- [ ] src/lib/client/saved-packs.test.ts:156 - Add a Mutation checks row for this assertion. In the mutate scratch, insert `writePacks(readSavedPacks());` as the first statement of `savePack` (`src/lib/client/saved-packs.ts:77`). The stored value goes from `null` to `{"v":1,"packs":[]}` while 155 still passes. Record the failing line 156 for each of the four rows.
+- [ ] src/lib/client/saved-packs.test.ts:66 - Re-run the "readSavedPacks without try/catch" break and record the failing line as the item's own assertion line 66, not the mock's throw line 64.
+- [ ] src/lib/client/saved-packs.test.ts:211 - Re-run the "deleteSavedPack write without try/catch" break at the final tip and record the failing line 211 (the `not.toThrow()` assertion). The current row cites the earlier tip's 212 and 211.
+- [ ] src/lib/client/saved-packs.test.ts:212 - Re-run the `removeItem`-before-`setItem` break inside the `writePacks` try (`src/lib/client/saved-packs.ts:59`) and record the failing line 212. The current row cites the earlier tip's 212 and 213. Quote the `mutation-items.sh` `at` line again in the new report.
