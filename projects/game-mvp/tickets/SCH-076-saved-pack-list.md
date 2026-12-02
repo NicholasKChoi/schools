@@ -47,7 +47,7 @@ Single-component change outside the core control loop; no diagram required.
 - [ ] After a confirmed delete focus goes to the next row's Load control; when the last row was deleted it goes to the previous row's Load control; when the only row was deleted `onEmptied` is called once and the section is gone; a test checks `document.activeElement` for each of the three cases and fails if focus is lost to `body`, and covers both `confirm` values for the Load control it lands on
 - [ ] With `disabled: true` every Load and Delete control is disabled, and re-enabling restores them
 - [ ] A pack saved by `savePack` after the component has mounted appears without a reload (the list follows the hook)
-- [ ] The module loads, and `SavedPackList` renders a saved pack, when `server-only` throws on import; a test (in the `PromptPackPicker imports` style of `src/components/promp.pack-picker.test.tsx`) fails if the component or anything it imports pulls in a server-only module (respec 1)
+- [ ] The module loads, and `SavedPackList` renders a saved pack, when `server-only` throws on import; a test (in the `PromptPackPicker imports` style of `src/components/prompt-pack-picker.test.tsx`) fails if the component or anything it imports pulls in a server-only module (respec 1)
 - [ ] The type check and lint pass
 - [ ] No INVARIANTS.md regressions
 

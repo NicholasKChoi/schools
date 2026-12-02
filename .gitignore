@@ -1,1 +1,4 @@
 worktrees/
+scratch/
+scratch-*/
+projects/*/scratch/

@@ -62,7 +62,7 @@ flowchart LR
 - [ ] (respec 1) The Save as pack name field is prefilled with the name of the saved pack most recently loaded, and is empty after a ready-made pack load that follows it (a test fails if a ready-made load keeps the old name); a successful save does not remount the control, so its "Saved <name>." status line is still shown after the save (a test fails if the form remounts the control on save)
 - [ ] Deleting the only saved pack moves focus to the Save as pack button; deleting a pack leaves the form's cards untouched
 - [ ] A saved pack's Load, a Save over a stored name (confirm, then replaced keeping its `id`), and Delete each update the "Your packs" list without a reload
-- [ ] Create room after loading a saved pack sends the pack's password, timer and prompts through the same `createRoom` request shape as a hand-typed room, and `readSavedPacks()` afterwards returns the pack unchanged
+- [ ] (respec 2) Create room after loading a saved pack sends the form's current room password and timer (kept across the load) and the loaded pack's prompts, through the same `createRoom` request shape as a hand-typed room, and `readSavedPacks()` afterwards returns the pack unchanged
 - [ ] (respec 1) Picking a ready-made pack still replaces the cards with collapsed, drafted cards holding that pack's prompts; the form's pre-existing tests, including the ready-made pack picker tests and the `packCards` tests, pass with unchanged assertions
 - [ ] The README has a saved-packs section that says packs stay on the phone's browser storage and reach no server before room creation, names the Your packs list and Save as pack, says a save holds prompts and answers but not the password or timer, and states the name and count limits and the replace-by-name rule (review reads it against the code; it quotes no timing or count other than the limit constants)
 - [ ] `e2e/saved-packs.spec.ts`: a pack saved from a 2-prompt form is still listed after a reload; a fresh browser context lists no saved pack; loading it and creating the room gives a room whose player view shows the current prompt and never another prompt's text; replacing under the same name (after the confirm) changes the listed count and leaves one pack; deleting the pack removes the section; a 30-character name causes no horizontal overflow in light or dark theme
@@ -77,4 +77,10 @@ none
 
 - Underspecified: the post-save prefill rested on what SCH-077's control shows on a reopen after a successful save, which SCH-077 does not pin, so no test could fail on the form's `onSaved` wiring; criterion 66 quoted `loadPack`, which this change removes; the shared error-apply function's two modes and the `packButtons` overlap with saved-pack button names were left implicit.
 - Changed: the form passes no `onSaved` and keeps no post-save prefill (only a load sets the prefill or remounts the control); criterion 62 now covers the load prefill and the no-remount-on-save status line; criteria 60, 61 and Scope pin submit mode (replace all errors) versus save mode (replace card errors only, focus only new errors); criterion 66 states the ready-made load as behavior; Scope tells the mixed saved/ready-made test not to use `packButtons` unchanged.
+- No branch work exists yet; nothing to keep or discard.
+
+## Re-spec 2 - 2026-12-01
+
+- Underspecified: criterion 65 said the request carries the pack's password and timer, but a saved pack holds only prompts and accepted answers.
+- Changed: criterion 65 now says the request carries the form's current password and timer (kept across the load) and the loaded pack's prompts, in the unchanged `createRoom` shape; no Scope line stated the same claim.
 - No branch work exists yet; nothing to keep or discard.
