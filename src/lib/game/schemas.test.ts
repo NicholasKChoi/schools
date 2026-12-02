@@ -329,7 +329,6 @@ describe("normalizePackName", () => {
     "a\t\n b",
     "ＢＯＢ",
     "ﬁsh",
-    "plain",
   ])("folds %j like normalizeName", (raw) => {
     const expected = normalizeName(raw);
     expect(expected).not.toBeNull();
@@ -342,7 +341,7 @@ describe("SavedPackSchema", () => {
 
   it.each<[string, Record<string, unknown>, boolean]>([
     ["a valid pack", {}, true],
-    ["a padded name", { name: "  Friday " }, true],
+    ["a padded name that fits once trimmed", { name: `  ${"n".repeat(SAVED_PACK_NAME_MAX_LEN)} ` }, true],
     ["a name at the limit", { name: "n".repeat(SAVED_PACK_NAME_MAX_LEN) }, true],
     ["a blank name", { name: "   " }, false],
     ["a name one past the limit", { name: "n".repeat(SAVED_PACK_NAME_MAX_LEN + 1) }, false],

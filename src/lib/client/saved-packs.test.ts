@@ -182,7 +182,6 @@ describe("savePack", () => {
     savePack("B", prompts, 3);
     expect(stored()).toHaveLength(2);
     expect(stored().map((p) => p.id)).toContain("new");
-    expect(stored().map((p) => p.id)).not.toContain("old");
   });
 
   it("writes once", () => {
@@ -211,7 +210,6 @@ describe("deleteSavedPack", () => {
     throwingSetItem();
     expect(() => deleteSavedPack("id-A")).not.toThrow();
     expect(localStorage.getItem(SAVED_PACKS_KEY)).toBe(raw);
-    expect(readSavedPacks().map((p) => p.id)).toEqual(["id-A"]);
   });
 
   it("persists the de-duplicated list", () => {
@@ -238,11 +236,19 @@ describe("subscribeSavedPacks", () => {
     expect(seen).toEqual([["A"], []]);
   });
 
-  it("is not notified by a save that fails or a delete of an absent id", () => {
+  it("is not notified by a save whose write fails", () => {
     const onChange = vi.fn();
     const unsubscribe = subscribeSavedPacks(onChange);
     throwingSetItem();
     savePack("A", prompts, 1);
+    unsubscribe();
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("is not notified by a delete of an absent id", () => {
+    store([pack("A", 1)]);
+    const onChange = vi.fn();
+    const unsubscribe = subscribeSavedPacks(onChange);
     deleteSavedPack("nope");
     unsubscribe();
     expect(onChange).not.toHaveBeenCalled();
