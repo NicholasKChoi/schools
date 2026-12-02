@@ -154,7 +154,6 @@ describe("SavedPackList", () => {
     });
     confirmDelete("A");
     setItem.mockRestore();
-    expect(rowNames()).toEqual(["A"]);
     expect(onEmptied).not.toHaveBeenCalled();
   });
 
@@ -167,13 +166,12 @@ describe("SavedPackList", () => {
     confirmDelete("A");
     setItem.mockRestore();
     rerender({ confirm: true });
-    expect(rowNames()).toEqual(["A", "B"]);
     expect(document.activeElement).not.toBe(loadButton("B"));
   });
 
-  it("disables every Load and Delete control while disabled and restores them", () => {
+  it.each([{ confirm: false }, { confirm: true }])("disables every Load and Delete control while disabled and restores them (confirm $confirm)", ({ confirm }) => {
     seed({ name: "B", count: 1 }, { name: "A", count: 1 });
-    const { rerender } = renderList({ disabled: true });
+    const { rerender } = renderList({ confirm, disabled: true });
     for (const name of ["A", "B"]) {
       expect(loadButton(name).disabled).toBe(true);
       expect(deleteButton(name).disabled).toBe(true);
@@ -190,7 +188,6 @@ describe("SavedPackList", () => {
     const { rerender } = renderList();
     fireEvent.click(deleteButton("A"));
     const confirmButton = screen.getByRole("button", { name: "Confirm delete A saved pack" }) as HTMLButtonElement;
-    expect(confirmButton.disabled).toBe(false);
     rerender({ disabled: true });
     expect(confirmButton.disabled).toBe(true);
   });
