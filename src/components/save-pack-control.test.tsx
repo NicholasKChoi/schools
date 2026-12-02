@@ -241,6 +241,7 @@ describe("storage errors", () => {
     fireEvent.change(field()!, { target: { value: " " } });
     fireEvent.click(saveButton());
     expect(screen.getByText("Name your pack.")).toBeTruthy();
+    expect(screen.queryByText(/could not save/)).toBeNull();
   });
 });
 
