@@ -59,3 +59,18 @@ none
 
 - The "imports no server-only module" criterion could only be checked by reading imports. It is now a test criterion (module loads and renders with `server-only` throwing), with type check and lint a separate criterion; Scope's Tests line names the test.
 - No existing branch work is affected.
+
+## Rework 1 - 2026-12-01 (review)
+
+Source: reports/SCH-076-review-8.md; bounced tip: 2f535dc73116bfabe4976ff8adf0fff616a63c24
+
+### Findings
+
+- src/components/saved-pack-list.test.tsx:112 delete test no longer asserts storage; :58 mutation row records the wrong line; :141 only-row delete never asserts focus; :71 test name overclaims wrapping. Component code is correct; test-only fixes.
+
+### Required fixes
+
+- [ ] src/components/saved-pack-list.test.tsx:112 - Add `expect(readSavedPacks().map((p) => p.name)).toEqual(["Old"]);` after the `rowNames()` assertion. Record its break: at `saved-pack-list.tsx:37`, replace `deleteSavedPack(pack.id)` with a local `useState` set of hidden ids filtered out of the rendered rows. Storage then stays `["New", "Old"]`.
+- [ ] src/components/saved-pack-list.test.tsx:58 - Run and record a break that fails line 58 at its own line. Example: at `saved-pack-list.tsx:58`, change `"1 prompt"` to `"one prompt"`. The current row records only line 59.
+- [ ] src/components/saved-pack-list.test.tsx:141 - In the only-row delete test: append an outside `<button>` to `document.body` and remove it at the end of the test; make `onEmptied` focus it (`onEmptied.mockImplementation(() => outside.focus())`); before Confirm, assert `document.activeElement` is the open "Confirm delete Solo saved pack" button; after Confirm, assert `expect(document.activeElement).toBe(outside)`. Record the break: drop the `onEmptied()` call at `saved-pack-list.tsx:40`, so focus falls to `body`.
+- [ ] src/components/saved-pack-list.test.tsx:71 - Rename the test to `it("gives the pack name the wrap-anywhere class", ...)`, since jsdom cannot observe wrapping or overflow. Keep the assertion at line 75.

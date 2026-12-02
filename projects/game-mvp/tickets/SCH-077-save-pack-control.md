@@ -57,3 +57,15 @@ Single-component change outside the core control loop; no diagram required.
 ## Open questions
 
 none
+
+## Rework 1 - 2026-12-01 (review)
+
+Source: reports/SCH-077-review-4.md; bounced tip: 030af2a6975875d93ac1fecf48250753db271c0b
+
+### Findings
+
+- src/components/save-pack-control.test.tsx:227 test "...then a name error replaces it" never checks the storage-failed text is gone. Component code is correct; test-only fix.
+
+### Required fixes
+
+- [x] src/components/save-pack-control.test.tsx:243 - After line 243, add `expect(screen.queryByText(/could not save/)).toBeNull();` so the test checks the "replaces it" claim in its name. The storage-failed text is present at line 236 and must be null after the second Save. Verify it with the break of a second storage-message state set at `save-pack-control.tsx:76`, cleared only on success, and rendered in its own `<p>` beside the error paragraph (lines 139-143). Record that break in the Mutation checks table.
