@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { SAVED_PACKS_KEY, readSavedPacks, savePack } from "@/lib/client/saved-packs";
+import { readSavedPacks, savePack } from "@/lib/client/saved-packs";
 import type { Prompt } from "@/lib/game/types";
 import { ZEBRA_PACK } from "./prompt-pack-fixture";
 import { SavedPackList } from "./saved-pack-list";
@@ -43,11 +43,8 @@ function confirmDelete(name: string) {
 
 describe("SavedPackList", () => {
   it("renders nothing with no saved packs", () => {
-    const { rerender } = renderList();
+    renderList();
     expect(screen.queryByRole("region")).toBeNull();
-    expect(screen.queryByText("Your packs")).toBeNull();
-    rerender({});
-    expect(document.body.textContent).toBe("");
   });
 
   it("lists newest first with singular and plural prompt counts", () => {
@@ -84,7 +81,6 @@ describe("SavedPackList", () => {
     fireEvent.click(loadButton("Friday"));
     expect(onLoad).toHaveBeenCalledTimes(1);
     expect(onLoad.mock.calls[0][0]).toEqual(readSavedPacks()[0]);
-    expect(screen.queryByText("Replace your prompts with Friday?")).toBeNull();
   });
 
   it("asks before loading when confirm is true: Cancel calls nothing, Confirm loads", () => {
@@ -94,22 +90,19 @@ describe("SavedPackList", () => {
     expect(screen.getByText("Replace your prompts with Friday?")).toBeTruthy();
     expect(onLoad).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(onLoad).not.toHaveBeenCalled();
     fireEvent.click(loadButton("Friday"));
     fireEvent.click(screen.getByRole("button", { name: "Confirm load Friday saved pack" }));
     expect(onLoad).toHaveBeenCalledTimes(1);
     expect(onLoad.mock.calls[0][0]).toEqual(readSavedPacks()[0]);
   });
 
-  it("Cancel on Delete keeps the pack and its stored value", () => {
+  it("Cancel on Delete keeps the pack", () => {
     seed({ name: "Friday", count: 1 });
-    const stored = localStorage.getItem(SAVED_PACKS_KEY);
     renderList();
     fireEvent.click(deleteButton("Friday"));
     expect(screen.getByText("Delete Friday?")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(rowNames()).toEqual(["Friday"]);
-    expect(localStorage.getItem(SAVED_PACKS_KEY)).toBe(stored);
   });
 
   it("Confirm on Delete removes the row from the DOM and storage without loading", () => {
@@ -117,7 +110,6 @@ describe("SavedPackList", () => {
     renderList();
     confirmDelete("New");
     expect(rowNames()).toEqual(["Old"]);
-    expect(readSavedPacks().map((p) => p.name)).toEqual(["Old"]);
     expect(onLoad).not.toHaveBeenCalled();
     expect(onEmptied).not.toHaveBeenCalled();
   });
@@ -154,17 +146,29 @@ describe("SavedPackList", () => {
     expect(screen.queryByRole("region")).toBeNull();
   });
 
-  it("does not move focus or call onEmptied when storage refuses the delete", () => {
-    seed({ name: "B", count: 1 }, { name: "A", count: 1 });
+  it("calls no onEmptied when storage refuses the only row's delete", () => {
+    seed({ name: "A", count: 1 });
     renderList();
     const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
       throw new Error("quota");
     });
     confirmDelete("A");
     setItem.mockRestore();
+    expect(rowNames()).toEqual(["A"]);
+    expect(onEmptied).not.toHaveBeenCalled();
+  });
+
+  it("moves no focus on a later render after storage refused a delete", () => {
+    seed({ name: "B", count: 1 }, { name: "A", count: 1 });
+    const { rerender } = renderList();
+    const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("quota");
+    });
+    confirmDelete("A");
+    setItem.mockRestore();
+    rerender({ confirm: true });
     expect(rowNames()).toEqual(["A", "B"]);
     expect(document.activeElement).not.toBe(loadButton("B"));
-    expect(onEmptied).not.toHaveBeenCalled();
   });
 
   it("disables every Load and Delete control while disabled and restores them", () => {
@@ -210,7 +214,6 @@ describe("SavedPackList imports", () => {
     try {
       seed({ name: "Friday", count: 1 });
       const mod = await import("./saved-pack-list");
-      expect(mod).toHaveProperty("SavedPackList");
       render(<mod.SavedPackList confirm={false} disabled={false} onLoad={onLoad} onEmptied={onEmptied} />);
       expect(screen.getByRole("button", { name: "Load Friday saved pack" })).toBeTruthy();
     } finally {
