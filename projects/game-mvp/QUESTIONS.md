@@ -69,7 +69,7 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q69
+next: Q70
 
 ## Q68: M6.5: save a pack on a phone, reuse it in a later session, play a round
 kind: handoff
@@ -80,5 +80,20 @@ thread: 1577552379794952256
 All code for M6 (saved packs) is merged (PR #73). M6.5 is the evidence check only you can do.
 - On the Vercel preview/production deploy: save a pack on your phone, close the browser, reopen later, create a room from the saved pack, and play one round.
 - Nothing else is waiting on it; the retro and M6 close follow once it is done.
+
+### Answer
+
+## Q69: Backlog triage: host can reveal a round early. How should we handle it?
+kind: decision
+blocks: backlog
+options: A) standalone bug | B) standalone chore | C) debug | D) milestone: small visible behavior plus a rule question | E) docs | F) drop
+recommendation: D: adds visible host behavior and needs a rule decision on late answerers
+research: discovery/milestone-2026-12-07-1.md
+priority: low
+thread: 1579646368082043063
+
+Discovery found that while a round is answering the host can only Skip prompt (discards the round) or End game. One slow phone holds a ~30-person room for up to the full timer (30-120 s).
+- AhaSlides ends the timer when all have answered and offers an 'End now' button
+- A 'Reveal now' would count unanswered players as no answer (schooled, 2026-11-24), which the host may find harsh
 
 ### Answer
