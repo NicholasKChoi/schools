@@ -69,16 +69,17 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q70
+next: Q71
 
-## Q68: M6.5: save a pack on a phone, reuse it in a later session, play a round
+## Q70: Run the M6 retro
 kind: handoff
-blocks: M6.5 (A host saves a pack on a Vercel preview deployment, then cr…)
+blocks: M6 (Hosts can save and reuse their own prompt packs)
 options: A) Done | B) Not now
-thread: 1577552379794952256
+thread: 1579682560185868379
+retro: M6
 
-All code for M6 (saved packs) is merged (PR #73). M6.5 is the evidence check only you can do.
-- On the Vercel preview/production deploy: save a pack on your phone, close the browser, reopen later, create a room from the saved pack, and play one round.
-- Nothing else is waiting on it; the retro and M6 close follow once it is done.
+Every M6 (saved packs) criterion is done and its PR merged, so the milestone is closed. The retro stays with you because it changes the engine and repo profile.
+- Run `/code-factory:manage game-mvp retro` in an interactive session.
+- Nothing else waits on it, but the next milestone will not start until the retro has run.
 
 ### Answer

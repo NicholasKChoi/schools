@@ -180,7 +180,7 @@ per-pack passwords). QR join and play again stay in the backlog for a later mile
 | M6.2 | The "Prompt packs" section shows the host's saved packs next to the ready-made ones (name, prompt count). Picking one fills the cards exactly as a ready-made pack does: collapsed cards, editable, and a confirm before replacing cards that hold text. | code | SCH-076, SCH-078 | done |
 | M6.3 | The host can overwrite a saved pack with the current cards and delete a saved pack; the list updates at once. | code | SCH-075, SCH-076, SCH-077, SCH-078 | done |
 | M6.4 | Saved packs live only on the host's phone (browser storage; owner, 2026-12-01): no server change, no password, and they survive a reload and a browser restart. Another phone, or a phone whose browser data was cleared, sees none. Once a room is created from a saved pack, its prompts and lists are stored and hidden exactly like host-written ones. | code | SCH-075, SCH-078 | done |
-| M6.5 | A host saves a pack on a Vercel preview deployment, then creates a new room from it in a later session and plays one round. | evidence | | |
+| M6.5 | A host saves a pack on a Vercel preview deployment, then creates a new room from it in a later session and plays one round. | evidence | | done |
 
 ### Delivery sequence
 
