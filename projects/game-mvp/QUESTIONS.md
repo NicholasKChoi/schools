@@ -70,16 +70,3 @@ An example, one of three items split from a backlog triage:
     - A deleted build's link shows a blank page instead of "not found". Low.
 
 next: Q71
-
-## Q70: Run the M6 retro
-kind: handoff
-blocks: M6 (Hosts can save and reuse their own prompt packs)
-options: A) Done | B) Not now
-thread: 1579682560185868379
-retro: M6
-
-Every M6 (saved packs) criterion is done and its PR merged, so the milestone is closed. The retro stays with you because it changes the engine and repo profile.
-- Run `/code-factory:manage game-mvp retro` in an interactive session.
-- Nothing else waits on it, but the next milestone will not start until the retro has run.
-
-### Answer
