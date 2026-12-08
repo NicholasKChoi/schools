@@ -8,7 +8,9 @@ import {
   draftAnswers,
   endGame,
   fetchRoomState,
+  isAnswerStored,
   isAnswerSuggestion,
+  isAnswerUnlisted,
   joinRoom,
   removePlayer,
   reviewRound,
@@ -313,14 +315,20 @@ describe("network_error", () => {
 });
 
 describe("submitAnswer bodies", () => {
-  it.each<[string, SubmitAnswerResult, boolean]>([
-    ["a suggestion", { suggestion: "Krillin" }, true],
-    ["a room view", makeRoomView(), false],
-  ])("passes %s through, and isAnswerSuggestion tells it apart", async (_name, body, isSuggestion) => {
+  it.each<[string, SubmitAnswerResult, { suggestion: boolean; unlisted: boolean; stored: boolean }]>([
+    ["a suggestion", { suggestion: "Krillin" }, { suggestion: true, unlisted: false, stored: false }],
+    ["an unlisted warning", { unlisted: true }, { suggestion: false, unlisted: true, stored: false }],
+    ["a room view", makeRoomView(), { suggestion: false, unlisted: false, stored: true }],
+  ])("passes %s through, and the guards tell it apart", async (_name, body, expected) => {
     fetchMock.mockResolvedValue(jsonResponse(body));
     const result = await submitAnswer("room1", player, answerReq);
     expect(result).toEqual({ ok: true, data: body });
-    expect(result.ok && isAnswerSuggestion(result.data)).toBe(isSuggestion);
+    if (!result.ok) return;
+    expect({
+      suggestion: isAnswerSuggestion(result.data),
+      unlisted: isAnswerUnlisted(result.data),
+      stored: isAnswerStored(result.data),
+    }).toEqual(expected);
   });
 });
 

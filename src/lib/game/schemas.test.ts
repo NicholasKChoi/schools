@@ -151,6 +151,9 @@ describe("SubmitAnswerRequestSchema", () => {
     ["text at the limit", { roundIndex: 0, text: "x".repeat(ANSWER_MAX_LEN) }, true],
     ["text one past the limit", { roundIndex: 0, text: "x".repeat(ANSWER_MAX_LEN + 1) }, false],
     ["padded text at the limit", { roundIndex: 0, text: ` ${"x".repeat(ANSWER_MAX_LEN)} ` }, true],
+    ["confirmUnlisted true", { roundIndex: 0, text: "x", confirmUnlisted: true }, true],
+    ["confirmUnlisted false", { roundIndex: 0, text: "x", confirmUnlisted: false }, true],
+    ["confirmUnlisted not a boolean", { roundIndex: 0, text: "x", confirmUnlisted: "yes" }, false],
   ])("%s", (_name, input, accepted) => {
     expect(SubmitAnswerRequestSchema.safeParse(input).success).toBe(accepted);
   });

@@ -1,5 +1,6 @@
 import "server-only";
 import { editDistance, isClose } from "./fuzzy";
+import { buildAnswerIndex } from "./match";
 import { normalizeAnswer } from "./normalize";
 import type { Prompt } from "./types";
 
@@ -36,4 +37,14 @@ export function suggestEntry(prompt: Prompt, text: string): string | null {
     }
   }
   return best?.text ?? null;
+}
+
+/**
+ * Whether a typed answer matches no entry name or alias of a prompt that lists entries, by the same
+ * index the reveal groups answers with, so only the host's review can count it. A prompt that lists no
+ * entry leaves every answer to the host, and no answer to it is unlisted.
+ */
+export function isUnlisted(prompt: Prompt, text: string): boolean {
+  const index = buildAnswerIndex(prompt);
+  return index.size > 0 && !index.has(normalizeAnswer(text));
 }

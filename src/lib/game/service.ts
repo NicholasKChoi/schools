@@ -47,7 +47,7 @@ import {
   type SkipRequest,
   type SubmitAnswerRequest,
 } from "./schemas";
-import { suggestEntry } from "./suggest";
+import { isUnlisted, suggestEntry } from "./suggest";
 import type {
   CreateRoomResponse,
   JoinRoomResponse,
@@ -389,8 +389,10 @@ export async function submitAnswer(
   if (normalizeAnswer(req.text) === "") {
     throw new GameError("answer_empty", "That answer has no letters or digits.");
   }
-  const suggestion = suggestEntry(await loadPrompt(deps, roomId, round.index), req.text);
+  const prompt = await loadPrompt(deps, roomId, round.index);
+  const suggestion = suggestEntry(prompt, req.text);
   if (suggestion !== null) return { suggestion };
+  if (req.confirmUnlisted !== true && isUnlisted(prompt, req.text)) return { unlisted: true };
   const displayText = req.text.trim().replace(/\s+/g, " ");
   const result = await deps.store.submitAnswer(
     roomId,

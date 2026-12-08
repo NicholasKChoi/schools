@@ -14,12 +14,15 @@ async function startedRound(request: APIRequestContext, answers: Entry[]) {
 
   const send = (headers: { authorization: string } | undefined, text: string, roundIndex = 0) =>
     request.post(`/api/rooms/${roomId}/answer`, { headers, data: { roundIndex, text } });
+  /** Sends `text` confirmed, so an answer that matches no entry is stored without the warning. */
+  const store = (headers: { authorization: string }, text: string) =>
+    request.post(`/api/rooms/${roomId}/answer`, { headers, data: { roundIndex: 0, text, confirmUnlisted: true } });
   const stateOf = async (headers: { authorization: string }) => {
     const res = await request.get(`/api/rooms/${roomId}/state`, { headers });
     expect(res.status()).toBe(200);
     return (await res.json()) as RoomView;
   };
-  return { roomId, host, ann: players[0], ben: players[1], send, stateOf };
+  return { roomId, host, ann: players[0], ben: players[1], send, store, stateOf };
 }
 
 /** The status and error code of a response; a body without an error reports `none`. */
@@ -56,7 +59,7 @@ test.describe("answer correction over the API", () => {
 
   test("a suggestion does not close the round when it comes from the last expected player", async ({ request }) => {
     const r = await startedRound(request, [{ text: "Krillin", aliases: ["Kuririn"] }]);
-    expect((await r.send(r.ann.headers, "Yamcha")).status()).toBe(200);
+    expect((await r.store(r.ann.headers, "Yamcha")).status()).toBe(200);
 
     expect(await (await r.send(r.ben.headers, "Kuririn")).json()).toEqual({ suggestion: "Krillin" });
     expect((await r.stateOf(r.host)).phase).toBe("answering");
@@ -83,6 +86,25 @@ test.describe("answer correction over the API", () => {
     expect(await close.json()).toEqual({ suggestion: "Zedd" });
   });
 
+  test("an answer matching no entry returns only the unlisted warning, stores nothing, and stores confirmed", async ({ request }) => {
+    const r = await startedRound(request, [{ text: "Krillin", aliases: ["Kuririn"] }, { text: "Goku" }]);
+
+    const warned = await r.send(r.ann.headers, "Yamcha");
+    expect(warned.status()).toBe(200);
+    expect(await warned.json()).toEqual({ unlisted: true });
+    expect((await r.stateOf(r.ann.headers)).round!.myAnswer).toBeNull();
+
+    const stored = await r.store(r.ann.headers, "Yamcha");
+    expect(((await stored.json()) as RoomView).round!.myAnswer).toBe("Yamcha");
+  });
+
+  test("a prompt with no accepted answers stores any answer without the warning", async ({ request }) => {
+    const r = await startedRound(request, []);
+
+    const res = await r.send(r.ann.headers, "Yamcha");
+    expect(((await res.json()) as RoomView).round!.myAnswer).toBe("Yamcha");
+  });
+
   test("close text without valid credentials is 401 with no suggestion", async ({ request }) => {
     const r = await startedRound(request, [{ text: "Krillin" }]);
 
@@ -101,7 +123,7 @@ test.describe("answer correction over the API", () => {
       host: await outcome(await r.send(r.host, "krillion")),
     }).toEqual({ empty: "400 answer_empty", wrongRound: "409 round_closed", host: "409 not_in_round" });
 
-    expect((await r.send(r.ann.headers, "Yamcha")).status()).toBe(200);
+    expect((await r.store(r.ann.headers, "Yamcha")).status()).toBe(200);
     expect(await (await r.send(r.ann.headers, "krillion")).json()).toEqual({ suggestion: "Krillin" });
     expect(await outcome(await r.send(r.ann.headers, "Krillin"))).toBe("409 already_answered");
   });
@@ -148,5 +170,18 @@ test.describe("answer correction in the page", () => {
     await expect(page.getByText("Kuririn -> Krillin")).toBeVisible();
     await answer.press("Enter");
     await expect(page.getByText("Locked in: Krillin. No take-backs.")).toBeVisible();
+  });
+
+  test("an answer matching no entry shows the warning, and the second Submit locks it in", async ({ page, request }) => {
+    const answer = await pageRound(page, request);
+    const warning = page.getByText("Not on the list. The host will judge it. Submit again to lock it in.", { exact: true });
+
+    await answer.fill("Yamcha");
+    await page.getByRole("button", { name: "Submit" }).click();
+    await expect(warning).toBeVisible();
+    await expect(answer).toHaveValue("Yamcha");
+
+    await page.getByRole("button", { name: "Submit" }).click();
+    await expect(page.getByText("Locked in: Yamcha. No take-backs.")).toBeVisible();
   });
 });

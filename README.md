@@ -180,6 +180,20 @@ On the phone, `src/components/room/round-view.tsx` shows the suggestion as a `<t
 under the input. Submitting the same text again sends the entry name, which is stored, so the player
 never has to retype it. Editing the text drops the suggestion.
 
+**Unlisted answers.** A typed answer that gets no suggestion and matches no entry name or alias (by
+`buildAnswerIndex` in `src/lib/game/match.ts`, the index the reveal groups with) is unlisted: only the
+host's review can count it. `isUnlisted` (`src/lib/game/suggest.ts`) decides this.
+
+- Unless the request sets `confirmUnlisted: true`, `submitAnswer` stores nothing for an unlisted
+  answer and returns `{ unlisted: true }`, changing no round state.
+- With `confirmUnlisted: true` the answer is stored as typed. The flag never skips a suggestion.
+- A prompt that lists no entry leaves every answer to the host, so no answer to it is unlisted.
+- The response says only that the answer is unlisted, never which answers are listed.
+
+The phone shows "Not on the list. The host will judge it. Submit again to lock it in." under the
+input. Submitting the same text again sends it with `confirmUnlisted: true`. Editing the text drops
+the warning.
+
 **At the reveal.** `computeReveal` (`src/lib/game/match.ts`) records each pair of unlisted answer
 groups, meaning groups that match no listed entry or alias, whose normalized answers are close. A
 listed group is never in a pair. `buildRoomView` (`src/lib/game/rules.ts`) strips these pairs from

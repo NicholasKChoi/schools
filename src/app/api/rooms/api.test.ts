@@ -173,7 +173,7 @@ describe("wire statuses and bodies", () => {
     const res = await send("answer", {
       roomId,
       auth: ann.auth,
-      body: { roundIndex: 0, text: "  Quokka   Vermont  " },
+      body: { roundIndex: 0, text: "  Quokka   Vermont  ", confirmUnlisted: true },
     });
     expect(view(res).round?.myAnswer).toBe("Quokka Vermont");
   });
@@ -183,6 +183,15 @@ describe("wire statuses and bodies", () => {
     const res = await send("answer", { roomId, auth: ann.auth, body: { roundIndex: 0, text: "new yrok" } });
     expect({ status: res.status, body: res.body }).toEqual({ status: 200, body: { suggestion: "New York" } });
     expect(await store.listAnswers(roomId, 0)).toEqual({});
+  });
+
+  it("answer returns 200 with only the unlisted warning for an unlisted answer, then stores it confirmed", async () => {
+    const { roomId, ann } = await startedRoom();
+    const warned = await send("answer", { roomId, auth: ann.auth, body: { roundIndex: 0, text: "Idaho" } });
+    expect({ status: warned.status, body: warned.body }).toEqual({ status: 200, body: { unlisted: true } });
+    expect(await store.listAnswers(roomId, 0)).toEqual({});
+    const stored = await send("answer", { roomId, auth: ann.auth, body: { roundIndex: 0, text: "Idaho", confirmUnlisted: true } });
+    expect(view(stored).round?.myAnswer).toBe("Idaho");
   });
 
   it("advance returns 200 with the next phase", async () => {
@@ -365,9 +374,9 @@ describe("service errors map to their status", () => {
       "already_answered",
       async () => {
         const { roomId, ann } = await startedRoom();
-        const body = { roundIndex: 0, text: "Idaho" };
+        const body = { roundIndex: 0, text: "Idaho", confirmUnlisted: true };
         expect((await send("answer", { roomId, auth: ann.auth, body })).status).toBe(200);
-        return send("answer", { roomId, auth: ann.auth, body: { roundIndex: 0, text: "Ohio" } });
+        return send("answer", { roomId, auth: ann.auth, body: { roundIndex: 0, text: "Ohio", confirmUnlisted: true } });
       },
     ],
     [
@@ -459,7 +468,7 @@ describe("the remove endpoint", () => {
   async function endedRoom(): Promise<Started> {
     const r = await startedRoom();
     for (const p of [r.ann, r.ben]) {
-      await send("answer", { roomId: r.roomId, auth: p.auth, body: { roundIndex: 0, text: p.playerId } });
+      await send("answer", { roomId: r.roomId, auth: p.auth, body: { roundIndex: 0, text: p.playerId, confirmUnlisted: true } });
     }
     const second = view(await send("advance", { roomId: r.roomId, auth: r.host, body: { from: { phase: "revealed", roundIndex: 0 } } }));
     clock.now = (second.round?.deadline ?? 0) + ROUND_GRACE_MS;
@@ -538,8 +547,8 @@ describe("the review endpoint", () => {
   /** Ann and Ben give the same answer, which reveals round 0 with one schooled group. */
   async function revealedRoom(): Promise<Started> {
     const r = await startedRoom();
-    await send("answer", { roomId: r.roomId, auth: r.ann.auth, body: { roundIndex: 0, text: "Pizza" } });
-    const res = await send("answer", { roomId: r.roomId, auth: r.ben.auth, body: { roundIndex: 0, text: "pizza" } });
+    await send("answer", { roomId: r.roomId, auth: r.ann.auth, body: { roundIndex: 0, text: "Pizza", confirmUnlisted: true } });
+    const res = await send("answer", { roomId: r.roomId, auth: r.ben.auth, body: { roundIndex: 0, text: "pizza", confirmUnlisted: true } });
     expect(view(res).phase).toBe("revealed");
     return r;
   }
@@ -659,7 +668,7 @@ describe("a whole game through the handlers", () => {
     expect(started.round?.prompt).toBe(prompts[0].text);
 
     const annAnswered = await check(
-      await send("answer", { roomId, auth: ann.auth, body: { roundIndex: 0, text: ANN_ANSWER } }),
+      await send("answer", { roomId, auth: ann.auth, body: { roundIndex: 0, text: ANN_ANSWER, confirmUnlisted: true } }),
       "answering",
       0,
     );
@@ -670,7 +679,7 @@ describe("a whole game through the handlers", () => {
     expect((await stateOf(host)).text).not.toContain(ANN_ANSWER);
 
     const revealed = await check(
-      await send("answer", { roomId, auth: ben.auth, body: { roundIndex: 0, text: BEN_ANSWER } }),
+      await send("answer", { roomId, auth: ben.auth, body: { roundIndex: 0, text: BEN_ANSWER, confirmUnlisted: true } }),
       "revealed",
       0,
     );

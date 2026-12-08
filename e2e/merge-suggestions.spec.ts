@@ -11,7 +11,7 @@ async function playRound(request: APIRequestContext, answers: Answers, typed: st
     typed.map((_, i) => `Player${i}`),
   );
   const send = (p: (typeof players)[number], text: string) =>
-    request.post(`/api/rooms/${roomId}/answer`, { headers: p.headers, data: { roundIndex: 0, text } });
+    request.post(`/api/rooms/${roomId}/answer`, { headers: p.headers, data: { roundIndex: 0, text, confirmUnlisted: true } });
   const corrections: Record<string, string> = {};
   for (const [i, p] of players.entries()) {
     const res = await send(p, typed[i]);

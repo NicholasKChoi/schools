@@ -44,6 +44,8 @@ export type JoinRoomRequest = z.infer<typeof JoinRoomRequestSchema>;
 export const SubmitAnswerRequestSchema = z.object({
   roundIndex: z.number().int().min(0),
   text: trimmedText(ANSWER_MAX_LEN),
+  /** True to store a text that matches no accepted answer, after the server warned about it. */
+  confirmUnlisted: z.boolean().optional(),
 });
 export type SubmitAnswerRequest = z.infer<typeof SubmitAnswerRequestSchema>;
 
