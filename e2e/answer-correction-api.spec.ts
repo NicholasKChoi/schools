@@ -174,7 +174,7 @@ test.describe("answer correction in the page", () => {
 
   test("an answer matching no entry shows the warning, and the second Submit locks it in", async ({ page, request }) => {
     const answer = await pageRound(page, request);
-    const warning = page.getByText("Not on the list. The host will judge it. Submit again to lock it in.", { exact: true });
+    const warning = page.getByText("Not on the answer key. The host grades this one by hand. Submit again to hand it in.", { exact: true });
 
     await answer.fill("Yamcha");
     await page.getByRole("button", { name: "Submit" }).click();

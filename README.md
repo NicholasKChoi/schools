@@ -190,7 +190,7 @@ host's review can count it. `isUnlisted` (`src/lib/game/suggest.ts`) decides thi
 - A prompt that lists no entry leaves every answer to the host, so no answer to it is unlisted.
 - The response says only that the answer is unlisted, never which answers are listed.
 
-The phone shows "Not on the list. The host will judge it. Submit again to lock it in." under the
+The phone shows "Not on the answer key. The host grades this one by hand. Submit again to hand it in." under the
 input. Submitting the same text again sends it with `confirmUnlisted: true`. Editing the text drops
 the warning.
 
