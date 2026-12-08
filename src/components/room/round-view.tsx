@@ -19,7 +19,7 @@ import { PlayerName } from "./player-name";
 
 type Round = NonNullable<RoomView["round"]>;
 
-export const UNLISTED_WARNING = "Not on the answer key. The host grades this one by hand. Submit again to hand it in.";
+export const UNLISTED_WARNING = "Off the answer key. Extra credit is up to the host. Submit again to hand it in.";
 
 type RoundViewProps = Pick<RoomStateHook, "applyView" | "refresh" | "clockOffsetMs"> & {
   view: RoomView;
