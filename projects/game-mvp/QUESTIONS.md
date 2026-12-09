@@ -69,7 +69,7 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q73
+next: Q74
 
 ## Q71: Triage: add client import-boundary rule to CONTEXT.md?
 kind: decision
@@ -96,5 +96,18 @@ thread: 1580361511543509163
 Backlog item from the 2026-12-08 retro: add src/lib/client/use-room-state.imports.test.ts to REPO.md exemplars, showing the client import-boundary test (throwing server-only mock, then the import).
 - Evidence: SCH-076 Re-spec 1; pairs with the CONTEXT.md rule item.
 - It edits state-dir files only, no code.
+
+### Answer
+
+## Q73: Start M7: run '/code-factory:manage game-mvp milestone M7' in a session
+kind: handoff
+blocks: M7
+options: A) Done | B) Not now
+recommendation: A: nothing else is in flight
+
+M6 is closed and its retro is done. Starting M7 asks its criteria questions in chat (designQuestions: chat), so a drive cannot do it.
+- Run in an interactive session in the code repo: /code-factory:manage game-mvp milestone M7
+- Candidates tagged (milestone) in BACKLOG.md: QR-code join, play again with the same group, host closes a round early.
+- Nothing else waits on this; no tickets are open.
 
 ### Answer
