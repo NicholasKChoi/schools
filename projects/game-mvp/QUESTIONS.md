@@ -104,6 +104,7 @@ kind: handoff
 blocks: M7
 options: A) Done | B) Not now
 recommendation: A: nothing else is in flight
+thread: 1580361713084268608
 
 M6 is closed and its retro is done. Starting M7 asks its criteria questions in chat (designQuestions: chat), so a drive cannot do it.
 - Run in an interactive session in the code repo: /code-factory:manage game-mvp milestone M7
