@@ -43,6 +43,8 @@ exemplars:
     shows: setup() deps builder and room-phase helpers (roundRoom, revealFirstRound, playToEnd) new service tests reuse
   - path: "src/lib/store/room-store.contract.ts"
     shows: store contract suite run by every RoomStore implementation
+  - path: "src/lib/client/use-room-state.imports.test.ts"
+    shows: client import-boundary test (a throwing `server-only` mock, then the import); a client module that must import no server-only module gets one
   - path: "e2e/helpers.ts"
     shows: shared acceptance helpers (room by API, started round, no-overflow check); a new spec imports these, never a local copy
 

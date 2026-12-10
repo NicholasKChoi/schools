@@ -71,34 +71,6 @@ An example, one of three items split from a backlog triage:
 
 next: Q74
 
-## Q71: Triage: add client import-boundary rule to CONTEXT.md?
-kind: decision
-blocks: backlog
-options: A) Standalone bug: not a fit, wrong behavior is not at issue | B) Standalone chore: treat as a ticket | E) Docs: a missing doc line | F) Drop: skip it
-recommendation: E: only a doc line is missing
-priority: low
-thread: 1580361506472591485
-
-Backlog item from the 2026-12-08 retro: add a rule to CONTEXT.md (state dir) after line 44 saying a client module that must import no server-only module is proven by a test that mocks server-only to throw, then imports and renders it.
-- Evidence: SCH-076 Re-spec 1; six such tests already exist; repeats retro pattern G, whose fix covered only the server side.
-- It edits state-dir files only, no code, so nothing owner-visible changes.
-
-### Answer
-
-## Q72: Triage: add import-boundary test to REPO.md exemplars?
-kind: decision
-blocks: backlog
-options: B) Standalone chore: treat as a ticket | E) Docs: a missing doc line | F) Drop: skip it
-recommendation: E: only a doc line is missing
-priority: low
-thread: 1580361511543509163
-
-Backlog item from the 2026-12-08 retro: add src/lib/client/use-room-state.imports.test.ts to REPO.md exemplars, showing the client import-boundary test (throwing server-only mock, then the import).
-- Evidence: SCH-076 Re-spec 1; pairs with the CONTEXT.md rule item.
-- It edits state-dir files only, no code.
-
-### Answer
-
 ## Q73: Start M7: run '/code-factory:manage game-mvp milestone M7' in a session
 kind: handoff
 blocks: M7

@@ -42,6 +42,8 @@ module that must stay server-only starts with `import "server-only"` and is list
 reaches it; `npm run build` catches a client import only when a route reaches it. A ticket proves the boundary
 by adding the module to that list, never by a review-reads-the-diff criterion. Two tickets in one wave
 that both add to the list conflict at the batch merge; the later one sets Depends on the earlier.
+A client module that must import no server-only module is proven by a test that mocks `server-only` to throw, then
+imports and renders the module; the criterion names that test, never "imports no server-only module" alone.
 
 - `types.ts`: `GamePhase`, `Prompt`, `RoomDoc`, `PlayerRecord`, `Session`, `Viewer`, `RoomView`,
   `RoundView`, `RoundReveal`, `CreateRoomResponse` (`roomId`, `hostToken`), `JoinRoomResponse`
