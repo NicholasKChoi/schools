@@ -362,7 +362,7 @@ describe("RoomScreen phases", () => {
     const heading = screen.getByRole("heading", { name: "Report card" });
     const dismissed = screen.getByText("Class dismissed.");
     const summary = screen.getByRole("list", { name: "Drinks per player" });
-    const water = screen.getByText("Water is also a beverage.");
+    const hallPass = screen.getByText("Hall pass not required.");
     const link = screen.getByRole("link", { name: "Start a new term" });
     const reveal = screen.getByText("Schooled!");
     expect(screen.getByText("Name an ended state")).toBeTruthy();
@@ -373,9 +373,9 @@ describe("RoomScreen phases", () => {
     expect(screen.queryByRole("button")).toBeNull();
     expect(screen.queryByRole("list", { name: "Players" })).toBeNull();
     const follows = (a: Node, b: Node) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING;
-    const inOrder = [heading, dismissed, summary, water, link, reveal];
+    const inOrder = [heading, dismissed, summary, hallPass, link, reveal];
     inOrder.slice(1).forEach((node, i) => expect(follows(inOrder[i], node)).toBeTruthy());
-    for (const inside of [heading, dismissed, summary, water, link]) expect(card.contains(inside)).toBe(true);
+    for (const inside of [heading, dismissed, summary, hallPass, link]) expect(card.contains(inside)).toBe(true);
     expect(card.contains(reveal)).toBe(false);
   });
 
