@@ -70,17 +70,3 @@ An example, one of three items split from a backlog triage:
     - A deleted build's link shows a blank page instead of "not found". Low.
 
 next: Q74
-
-## Q73: Start M7: run '/code-factory:manage game-mvp milestone M7' in a session
-kind: handoff
-blocks: M7
-options: A) Done | B) Not now
-recommendation: A: nothing else is in flight
-thread: 1580361713084268608
-
-M6 is closed and its retro is done. Starting M7 asks its criteria questions in chat (designQuestions: chat), so a drive cannot do it.
-- Run in an interactive session in the code repo: /code-factory:manage game-mvp milestone M7
-- Candidates tagged (milestone) in BACKLOG.md: QR-code join, play again with the same group, host closes a round early.
-- Nothing else waits on this; no tickets are open.
-
-### Answer

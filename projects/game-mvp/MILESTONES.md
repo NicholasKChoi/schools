@@ -193,3 +193,33 @@ per-pack passwords). QR join and play again stay in the backlog for a later mile
 - Matching stays programmatic (PROJECT.md Decisions). A saved pack is only a prefilled accepted-answer list the matcher reads.
 - Invariants still hold: prompts stay hidden until played, no answer shown before the reveal.
 - Ready-made packs stay behind `PACKS_PASSWORD`; saving a pack never exposes them.
+
+## M7: The host can end a round early and reveal what is in
+
+**Outcome:** While a round is being answered, the host can end it now instead of waiting on the
+slowest phone or the timer. The round reveals with the answers already in, exactly as when the timer
+runs out, so one distracted guest no longer holds a 30-person room for up to 2 minutes. Players with
+no answer when the host ends the round count as no answer: schooled, one drink (Decisions
+2026-11-24, 2026-11-25; owner, 2026-12-11: keep the rule). Wanted before the party on 2026-12-12.
+QR join and play again stay in the backlog.
+
+### Exit criteria
+
+| id | criterion | kind | covered by | status |
+|----|-----------|------|------------|--------|
+| M7.1 | While a round is answering, the host's controls offer "Pencils down" next to Skip prompt and End game, behind a confirm step like End game's (owner, 2026-12-11). Confirming closes the round and moves it to `revealed` with the answers stored so far, through the same reveal, review, and drink counting as a timer expiry; Skip prompt and End game keep their behavior. | code | | |
+| M7.2 | Every player with no stored answer when the host ends the round counts as no answer on the reveal: schooled, one drink, as after a timeout. | code | | |
+| M7.3 | Only the host can end a round (others get `not_host`). An answer sent after the host ended the round is refused as after the deadline, and a repeated or late end request (double tap, the round already revealed) changes nothing and returns the current state. | code | | |
+| M7.4 | The host ends a round early on a Vercel preview deployment with at least 2 phones, one of which has not answered, and sees that phone marked no answer on the reveal. | evidence | | |
+
+### Delivery sequence
+
+1. The server action that ends an answering round early.
+2. The host control on the round screen.
+
+### Safety and contracts
+
+- Matching stays programmatic; no change to normalization, matching, or the review.
+- Invariants still hold: no answer shown before the reveal, prompts stay hidden until played.
+- The phase machine gains one transition (`answering` to `revealed` on the host's request) that must
+  converge with the timer and all-answered paths under concurrent writes.
