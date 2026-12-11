@@ -659,14 +659,16 @@ async function roundRoom(env: Env = setup(), extraNames: string[] = []) {
 }
 type RoundRoom = Awaited<ReturnType<typeof roundRoom>>;
 
-/** The view of a submit that stored its answer; a suggestion fails the test. */
+/** The view of a submit that stored its answer; a suggestion or an unlisted warning fails the test. */
 async function storedView(result: Promise<SubmitAnswerResult>): Promise<RoomView> {
   const settled = await result;
   if ("suggestion" in settled) throw new Error(`Expected a stored answer, got the suggestion ${settled.suggestion}`);
+  if ("unlisted" in settled) throw new Error("Expected a stored answer, got the unlisted warning");
   return settled;
 }
+/** Submits `text` confirmed, so an unlisted answer is stored without the warning round trip. */
 const answer = (r: RoundRoom, auth: AuthInput, text: string, roundIndex = 0) =>
-  storedView(submitAnswer(r.env.deps, r.roomId, auth, { roundIndex, text }));
+  storedView(submitAnswer(r.env.deps, r.roomId, auth, { roundIndex, text, confirmUnlisted: true }));
 const view = (r: HostRoom, auth: AuthInput) => getRoomView(r.env.deps, r.roomId, auth);
 const advance = (r: RoundRoom, req: AdvanceRequest) => advanceRoom(r.env.deps, r.roomId, r.host, req);
 
@@ -897,19 +899,62 @@ describe("submitAnswer correction", () => {
     });
   });
 
+  it("returns only the unlisted warning for a text matching no form, stores nothing, and does not close the round on the last answer", async () => {
+    const r = await correctionRoom();
+    await answer(r, r.ann, "Yamcha");
+    const before = storeOrFinalizeCalls(r);
+
+    const warned = await submit(r, r.bob, "Vegeta");
+
+    const after = {
+      calls: storeOrFinalizeCalls(r),
+      answers: await r.env.inner.listAnswers(r.roomId, 0),
+      phase: (await storedDoc(r.env, r.roomId)).phase,
+    };
+    expect({ warned, after }).toEqual({
+      warned: { unlisted: true },
+      after: { calls: before, answers: { [playerId(r.ann)]: "Yamcha" }, phase: "answering" },
+    });
+  });
+
+  it("stores the warned text when it is sent again with confirmUnlisted, closing the round on the last answer", async () => {
+    const r = await correctionRoom();
+    await answer(r, r.ann, "Yamcha");
+    expect(await submit(r, r.bob, "Vegeta")).toEqual({ unlisted: true });
+
+    const stored = await storedView(
+      submitAnswer(r.env.deps, r.roomId, r.bob, { roundIndex: 0, text: "Vegeta", confirmUnlisted: true }),
+    );
+
+    expect({ phase: stored.phase, answers: await r.env.inner.listAnswers(r.roomId, 0) }).toEqual({
+      phase: "revealed",
+      answers: { [playerId(r.ann)]: "Yamcha", [playerId(r.bob)]: "Vegeta" },
+    });
+  });
+
+  it.each<[string, string, unknown]>([
+    ["an alias", "Kakarot", { suggestion: "Goku" }],
+    ["a close text", "krillion", { suggestion: "Krillin" }],
+  ])("gives %s its suggestion even with confirmUnlisted", async (_name, text, expected) => {
+    const r = await correctionRoom();
+    expect(await submitAnswer(r.env.deps, r.roomId, r.ann, { roundIndex: 0, text, confirmUnlisted: true })).toEqual(expected);
+  });
+
   it("checks an edited text again from scratch", async () => {
     const r = await correctionRoom();
     const results = [];
     for (const text of ["krillion", "Kakarot", "Yamcha"]) results.push(myAnswerOf(await outcome(submit(r, r.ann, text))));
-    expect(results).toEqual([{ suggestion: "Krillin" }, { suggestion: "Goku" }, "Yamcha"]);
+    expect(results).toEqual([{ suggestion: "Krillin" }, { suggestion: "Goku" }, { unlisted: true }]);
   });
 
-  it.each<[string, Prompt, string]>([
-    ["a prompt with no entries", { text: "Name anything", answers: [] }, "krillion"],
-    ["a text close to no form", dragonBall, "Yamcha"],
-  ])("stores as typed for %s", async (_name, prompt, text) => {
+  it.each<[string, Prompt, string, boolean]>([
+    ["a prompt with no entries", { text: "Name anything", answers: [] }, "krillion", false],
+    ["a prompt whose entries all normalize to empty", { text: "Name anything", answers: [{ text: "?!" }] }, "Yamcha", false],
+    ["a listed entry name", dragonBall, "krillin", false],
+    ["a confirmed text close to no form", dragonBall, "Yamcha", true],
+  ])("stores as typed for %s", async (_name, prompt, text, confirmUnlisted) => {
     const r = await correctionRoom(prompt);
-    const stored = await outcome(submit(r, r.ann, text));
+    const stored = await outcome(submitAnswer(r.env.deps, r.roomId, r.ann, { roundIndex: 0, text, confirmUnlisted }));
     expect({ myAnswer: myAnswerOf(stored), answers: await r.env.inner.listAnswers(r.roomId, 0) }).toEqual({
       myAnswer: text,
       answers: { [playerId(r.ann)]: text },
@@ -1516,7 +1561,7 @@ describe("prompt secrecy", () => {
     for (const [index, req] of [fromLobby, fromRevealed(0)].entries()) {
       expect(check(await advanceRoom(l.env.deps, l.roomId, l.host, req)).round?.prompt).toBe(promptTexts[index]);
       await views();
-      for (const s of [ann, bob]) check(await storedView(submitAnswer(l.env.deps, l.roomId, s, { roundIndex: index, text: `${playerId(s)} ${index}` })));
+      for (const s of [ann, bob]) check(await storedView(submitAnswer(l.env.deps, l.roomId, s, { roundIndex: index, text: `${playerId(s)} ${index}`, confirmUnlisted: true })));
       await views();
     }
     check(await advanceRoom(l.env.deps, l.roomId, l.host, fromRevealed(1)));
@@ -2071,7 +2116,7 @@ async function reviewRoom(env: Env = setup(), prompts: Prompt[] = createReq.prom
 const reviewAs = (r: HostRoom, op: ReviewOp, roundIndex = 0, auth: AuthInput = r.host) =>
   reviewRound(r.env.deps, r.roomId, auth, { roundIndex, op });
 const say = (r: HostRoom, s: Session, text: string, roundIndex = 0) =>
-  storedView(submitAnswer(r.env.deps, r.roomId, s, { roundIndex, text }));
+  storedView(submitAnswer(r.env.deps, r.roomId, s, { roundIndex, text, confirmUnlisted: true }));
 const advanceFrom = (r: HostRoom, roundIndex: number) => advanceRoom(r.env.deps, r.roomId, r.host, fromRevealed(roundIndex));
 const drinksOf = (v: RoomView) => Object.fromEntries(v.players.map((p) => [p.playerId, p.drinks]));
 const reject = (s: Session): ReviewOp => ({ type: "reject", playerId: playerId(s) });

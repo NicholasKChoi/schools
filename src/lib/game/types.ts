@@ -182,8 +182,14 @@ export type RoomView = {
 /** Body of a /answer success that stored nothing: the entry the typed answer is corrected to. */
 export type AnswerSuggestion = { suggestion: string };
 
+/**
+ * Body of a /answer success that stored nothing: the typed answer matches no accepted answer, so the
+ * host will judge it. Sending the same text with `confirmUnlisted` stores it.
+ */
+export type AnswerUnlisted = { unlisted: true };
+
 /** Body of every /answer success. */
-export type SubmitAnswerResult = RoomView | AnswerSuggestion;
+export type SubmitAnswerResult = RoomView | AnswerSuggestion | AnswerUnlisted;
 
 export type CreateRoomResponse = { roomId: string; hostToken: string };
 export type JoinRoomResponse = { playerId: string; token: string };

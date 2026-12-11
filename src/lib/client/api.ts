@@ -16,6 +16,7 @@ import type {
 } from "@/lib/game/schemas";
 import type {
   AnswerSuggestion,
+  AnswerUnlisted,
   CreateRoomResponse,
   DraftAnswersResponse,
   JoinRoomResponse,
@@ -108,6 +109,15 @@ export function submitAnswer(
 
 export function isAnswerSuggestion(data: SubmitAnswerResult): data is AnswerSuggestion {
   return "suggestion" in data;
+}
+
+export function isAnswerUnlisted(data: SubmitAnswerResult): data is AnswerUnlisted {
+  return "unlisted" in data;
+}
+
+/** Whether an /answer success stored the answer, rather than returning a suggestion or a warning. */
+export function isAnswerStored(data: SubmitAnswerResult): data is RoomView {
+  return !isAnswerSuggestion(data) && !isAnswerUnlisted(data);
 }
 
 export function advanceRoom(

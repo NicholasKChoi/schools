@@ -1,7 +1,12 @@
 "use client";
 
 import { useRef, useState, type FormEvent } from "react";
-import { isAnswerSuggestion, submitAnswer, type ClientErrorCode } from "@/lib/client/api";
+import {
+  isAnswerStored,
+  isAnswerSuggestion,
+  submitAnswer,
+  type ClientErrorCode,
+} from "@/lib/client/api";
 import { useMounted } from "@/lib/client/use-mounted";
 import type { RoomStateHook } from "@/lib/client/use-room-state";
 import { ANSWER_MAX_LEN } from "@/lib/game/limits";
@@ -13,6 +18,8 @@ import { HostControls } from "./host-controls";
 import { PlayerName } from "./player-name";
 
 type Round = NonNullable<RoomView["round"]>;
+
+export const UNLISTED_WARNING = "Off the answer key. Extra credit is up to the host. Submit again to hand it in.";
 
 type RoundViewProps = Pick<RoomStateHook, "applyView" | "refresh" | "clockOffsetMs"> & {
   view: RoomView;
@@ -72,7 +79,13 @@ function RoundPanel({
           <AnswerForm
             timeUp={timeUp}
             mounted={mounted}
-            send={(text) => submitAnswer(roomId, session, { roundIndex: round.index, text })}
+            send={(text, confirmUnlisted) =>
+              submitAnswer(roomId, session, {
+                roundIndex: round.index,
+                text,
+                ...(confirmUnlisted && { confirmUnlisted }),
+              })
+            }
             applyView={applyView}
             refresh={refresh}
           />
@@ -94,12 +107,14 @@ function AnswerForm({
 }: Pick<RoomStateHook, "applyView" | "refresh"> & {
   timeUp: boolean;
   mounted: { readonly current: boolean };
-  send: (text: string) => ReturnType<typeof submitAnswer>;
+  send: (text: string, confirmUnlisted: boolean) => ReturnType<typeof submitAnswer>;
 }) {
   const [text, setText] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [suggestion, setSuggestion] = useState<{ from: string; to: string } | null>(null);
+  // The text the server last warned matches no accepted answer; sending it again stores it.
+  const [unlisted, setUnlisted] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const canSubmit = !submitting && !timeUp && text.trim() !== "";
 
@@ -109,26 +124,33 @@ function AnswerForm({
     const sent = suggestion !== null && text === suggestion.from ? suggestion.to : text;
     setSubmitting(true);
     setError(null);
-    const result = await send(sent);
+    const result = await send(sent, unlisted !== null && sent === unlisted);
     if (!mounted.current) {
-      // A suggestion stored nothing, so the server's round state is unchanged.
+      // A suggestion or an unlisted warning stored nothing, so the server's round state is unchanged.
       const serverChanged = result.ok
-        ? !isAnswerSuggestion(result.data)
+        ? isAnswerStored(result.data)
         : SERVER_CHANGED.has(result.error.code);
       if (serverChanged) refresh();
       return;
     }
     if (result.ok) {
+      if (isAnswerStored(result.data)) {
+        applyView(result.data);
+        return;
+      }
       if (isAnswerSuggestion(result.data)) {
         setSuggestion({ from: sent, to: result.data.suggestion });
-        setSubmitting(false);
-        inputRef.current?.focus();
+        setUnlisted(null);
       } else {
-        applyView(result.data);
+        setSuggestion(null);
+        setUnlisted(sent);
       }
+      setSubmitting(false);
+      inputRef.current?.focus();
       return;
     }
     setSuggestion(null);
+    setUnlisted(null);
     if (result.error.code === "already_answered") {
       refresh();
       return;
@@ -155,11 +177,13 @@ function AnswerForm({
         onChange={(e) => {
           setText(e.target.value);
           setSuggestion(null);
+          setUnlisted(null);
         }}
         className="w-full rounded-lg border border-rule bg-paper px-3 py-2 text-base text-ink disabled:opacity-60"
       />
       <p aria-live="polite" className="min-h-5 text-sm">
         {suggestion !== null && `${suggestion.from} -> ${suggestion.to}`}
+        {unlisted !== null && UNLISTED_WARNING}
       </p>
       {error !== null && (
         <p role="alert" className="text-sm text-red">

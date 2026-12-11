@@ -76,7 +76,7 @@ test.describe("alias matching in a played round", () => {
     const send = async (headers: { authorization: string }, text: string) => {
       const res = await request.post(`/api/rooms/${roomId}/answer`, {
         headers,
-        data: { roundIndex: 0, text },
+        data: { roundIndex: 0, text, confirmUnlisted: true },
       });
       expect(res.status()).toBe(200);
       return (await res.json()) as SubmitAnswerResult;

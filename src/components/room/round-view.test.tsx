@@ -4,7 +4,7 @@ import { submitAnswer, type ApiResult } from "@/lib/client/api";
 import { fallbackFishColor, fishColorVar } from "@/lib/game/fish-color";
 import { ANSWER_MAX_LEN } from "@/lib/game/limits";
 import type { PlayerView, RoomView, Session, SubmitAnswerResult } from "@/lib/game/types";
-import { RoundView } from "./round-view";
+import { RoundView, UNLISTED_WARNING } from "./round-view";
 import { makeRoomView, ROOM_ID } from "./room-view-fixture";
 
 vi.mock("@/lib/client/api", async (importOriginal) => ({
@@ -573,5 +573,93 @@ describe("RoundView lock-in", () => {
 
     expect(hint()).not.toBeNull();
     expect(document.body.textContent).not.toContain(secret);
+  });
+});
+
+describe("RoundView unlisted warning", () => {
+  const liveLine = () => document.querySelector('[aria-live="polite"]')?.textContent ?? null;
+  const sentRequests = () => submitMock.mock.calls.map(([, , req]) => req);
+
+  /** Ann submits `typed` and the server warns it matches no accepted answer. */
+  async function warned(typed = "Vegeta") {
+    const { call } = startSubmit(makeView(), typed);
+    await call.settle({ ok: true, data: { unlisted: true } });
+  }
+
+  it("shows the warning in the live region, keeps the text and focus, enables Submit, and applies nothing", async () => {
+    await warned();
+
+    expect(applyView).not.toHaveBeenCalled();
+    expect(refresh).not.toHaveBeenCalled();
+    expect(liveLine()).toBe(UNLISTED_WARNING);
+    expect(input()!.value).toBe("Vegeta");
+    expect(document.activeElement).toBe(input());
+    expect(submitButton()!.disabled).toBe(false);
+  });
+
+  it("sends the same text again confirmed, then applies the stored view", async () => {
+    await warned();
+    const call = pending();
+
+    fireEvent.submit(answerForm());
+    expect(sentRequests()).toEqual([
+      { roundIndex: 2, text: "Vegeta" },
+      { roundIndex: 2, text: "Vegeta", confirmUnlisted: true },
+    ]);
+
+    const returned = makeView({ answeredPlayerIds: [ANN], myAnswer: "Vegeta" });
+    await call.settle({ ok: true, data: returned });
+    expect(applyView.mock.calls).toEqual([[returned]]);
+  });
+
+  it("drops the warning on an edit, and the next Submit is not confirmed", async () => {
+    await warned();
+
+    type("Vegito");
+    const lineAfterEdit = liveLine();
+    pending();
+    fireEvent.submit(answerForm());
+
+    expect({ lineAfterEdit, last: sentRequests().at(-1) }).toEqual({
+      lineAfterEdit: "",
+      last: { roundIndex: 2, text: "Vegito" },
+    });
+  });
+
+  it("replaces a suggestion line with the warning, and a suggestion replaces the warning", async () => {
+    const { call } = startSubmit(makeView(), "krillion");
+    await call.settle({ ok: true, data: { suggestion: "Krillin" } });
+    expect(liveLine()).toBe("krillion -> Krillin");
+
+    const second = pending();
+    fireEvent.submit(answerForm());
+    await second.settle({ ok: true, data: { unlisted: true } });
+    expect(liveLine()).toBe(UNLISTED_WARNING);
+
+    const third = pending();
+    fireEvent.submit(answerForm());
+    await third.settle({ ok: true, data: { suggestion: "Krillin" } });
+    expect(liveLine()).toBe("krillion -> Krillin");
+  });
+
+  it("removes the warning on an error result", async () => {
+    await warned();
+    const call = pending();
+    fireEvent.submit(answerForm());
+
+    await call.settle(failure("store_unavailable"));
+
+    expect(liveLine()).toBe("");
+    expect(alertText()).toBe("Message for store_unavailable");
+  });
+
+  it("does not refresh for a warning that settles after unmount", async () => {
+    const { call, unmount } = startSubmit(makeView(), "Vegeta");
+
+    unmount();
+    await call.settle({ ok: true, data: { unlisted: true } });
+
+    expect(refresh).not.toHaveBeenCalled();
+    expect(applyView).not.toHaveBeenCalled();
   });
 });

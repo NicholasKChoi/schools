@@ -63,7 +63,7 @@ test.beforeAll(async ({ playwright }, testInfo) => {
     if (text === null) continue;
     const sent = await request.post(`/api/rooms/${roomId}/answer`, {
       headers: player.headers,
-      data: { roundIndex: 0, text },
+      data: { roundIndex: 0, text, confirmUnlisted: true },
     });
     expect(sent.status()).toBe(200);
   }

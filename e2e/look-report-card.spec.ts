@@ -47,7 +47,7 @@ async function endedRoom(
   for (const [roundIndex, schooled] of schooledPerRound.entries()) {
     for (const [i, player] of players.entries()) {
       const text = i < schooled ? SHARED_ANSWER : `${player.name} alone`;
-      await request.post(`/api/rooms/${roomId}/answer`, { headers: player.headers, data: { roundIndex, text } });
+      await request.post(`/api/rooms/${roomId}/answer`, { headers: player.headers, data: { roundIndex, text, confirmUnlisted: true } });
     }
     await closeRound(request, roomId, host, roundIndex);
   }
