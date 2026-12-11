@@ -169,7 +169,7 @@ function PhaseView(props: PhaseViewProps) {
             </h2>
             <p className="font-pencil text-lg leading-5 text-ink-soft">Class dismissed.</p>
             <SummaryView view={props.view} />
-            <p className="font-pencil text-lg leading-5 text-teal">Water is also a beverage.</p>
+            <p className="font-pencil text-lg leading-5 text-teal">Hall pass not required.</p>
             <Link href="/" className={linkClass}>
               Start a new term
             </Link>
