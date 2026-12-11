@@ -27,10 +27,19 @@ function words(text: string): string[] {
     .filter((word) => word !== "");
 }
 
-export function normalizeAnswer(text: string): string {
+function contentWords(text: string): string[] {
   const parts = words(text);
   if (parts.length > 1 && LEADING_ARTICLES.has(parts[0])) parts.shift();
-  return parts.map(singularize).join("");
+  return parts;
+}
+
+export function normalizeAnswer(text: string): string {
+  return contentWords(text).map(singularize).join("");
+}
+
+/** normalizeAnswer's form without the plural and trailing-e stripping: the answer as typed, which closeness measures its length on. */
+export function typedAnswer(text: string): string {
+  return contentWords(text).join("");
 }
 
 /** Display form of an answer: normalizeAnswer's folding with spaces kept and no singularizing or article stripping. Never a matching key. */

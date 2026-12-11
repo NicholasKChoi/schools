@@ -186,8 +186,8 @@ about the typed text before it stores anything.
 
 - A typed answer that normalizes to a listed entry name is stored as typed.
 - An exact alias of an entry, or a text close to an entry name or alias (`isClose` in
-  `src/lib/game/fuzzy.ts`: the tolerance grows with the answer's length, and very short answers are
-  never close), is not stored. The call returns `{ suggestion }` carrying the entry's name instead.
+  `src/lib/game/fuzzy.ts`: the tolerance grows with the length of the answer as typed, before plural
+  or trailing-`e` stripping, and an answer under 4 typed characters is never close), is not stored. The call returns `{ suggestion }` carrying the entry's name instead.
 - An alias goes to the lowest-index entry that lists it. Otherwise the closest form wins, and a tie goes
   to the lower entry index.
 - A suggestion changes no round state: the player has not answered yet.

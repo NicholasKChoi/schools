@@ -447,6 +447,15 @@ describe("computeReveal", () => {
       ["an unlisted answer close to a listed alias", [krillin], { p1: "Kuririn", p2: "kuririm" }, null],
       ["answers that normalize to the same text are one group", [], { p1: "Krillin", p2: "krillins!" }, null],
       ["no close pair", [], { p1: "Pizza", p2: "Sushi" }, null],
+      ["a typed 4 pair that keys to 3", [], { p1: "blue", p2: "bleu" }, [pair(0, 1, ["blue", "bleu"])]],
+      ["a typed 4 plural pair", [], { p1: "cats", p2: "bats" }, [pair(0, 1, ["cats", "bats"])]],
+      ["typed 8 with 7-character keys at distance 2", [], { p1: "penguins", p2: "pinguens" }, [pair(0, 1, ["penguins", "pinguens"])]],
+      ["a typed 3 pair", [], { p1: "cat", p2: "bat" }, null],
+      ["another typed 3 pair", [], { p1: "red", p2: "rod" }, null],
+      ["typed 3 against typed 4", [], { p1: "cat", p2: "cart" }, null],
+      ["an article is not counted in the typed length", [], { p1: "the cat", p2: "cart" }, null],
+      ["punctuation is not counted in the typed length", [], { p1: "Cat!", p2: "cart" }, null],
+      ["a longer word shortened within the same band", [], { p1: "krillions", p2: "krillin" }, [pair(0, 1, ["krillions", "krillin"])]],
     ])("%s", (_name, accepted, answers, expected) => {
       const result = reveal(accepted, answers);
 

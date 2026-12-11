@@ -1,20 +1,24 @@
 import "server-only";
-import { editDistance, isClose } from "./fuzzy";
+import { editDistance, isClose, type ClosenessForm } from "./fuzzy";
 import { buildAnswerIndex } from "./match";
-import { normalizeAnswer } from "./normalize";
+import { normalizeAnswer, typedAnswer } from "./normalize";
 import type { Prompt } from "./types";
 
-type Target = { text: string; name: string; aliases: string[] };
+type Target = { text: string; name: ClosenessForm; aliases: ClosenessForm[] };
+
+function closenessForm(text: string): ClosenessForm {
+  return { key: normalizeAnswer(text), typedLength: typedAnswer(text).length };
+}
 
 /** Entries a player can be corrected to, with normalized forms. An entry whose name normalizes to empty is left out, since that name could not be submitted. */
 function suggestionTargets(prompt: Prompt): Target[] {
   return prompt.answers
     .map((answer) => ({
       text: answer.text,
-      name: normalizeAnswer(answer.text),
-      aliases: (answer.aliases ?? []).map(normalizeAnswer).filter((form) => form !== ""),
+      name: closenessForm(answer.text),
+      aliases: (answer.aliases ?? []).map(closenessForm).filter((form) => form.key !== ""),
     }))
-    .filter((target) => target.name !== "");
+    .filter((target) => target.name.key !== "");
 }
 
 /**
@@ -23,16 +27,16 @@ function suggestionTargets(prompt: Prompt): Target[] {
  * the closest form wins, ties going to the lower entry index.
  */
 export function suggestEntry(prompt: Prompt, text: string): string | null {
-  const typed = normalizeAnswer(text);
+  const typed = closenessForm(text);
   const targets = suggestionTargets(prompt);
-  if (targets.some((target) => target.name === typed)) return null;
-  const aliasHit = targets.find((target) => target.aliases.includes(typed));
+  if (targets.some((target) => target.name.key === typed.key)) return null;
+  const aliasHit = targets.find((target) => target.aliases.some((alias) => alias.key === typed.key));
   if (aliasHit !== undefined) return aliasHit.text;
   let best: { text: string; distance: number } | null = null;
   for (const target of targets) {
     for (const form of [target.name, ...target.aliases]) {
       if (!isClose(typed, form)) continue;
-      const distance = editDistance(typed, form);
+      const distance = editDistance(typed.key, form.key);
       if (best === null || distance < best.distance) best = { text: target.text, distance };
     }
   }

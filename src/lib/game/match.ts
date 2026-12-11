@@ -1,6 +1,6 @@
 import "server-only";
-import { isClose } from "./fuzzy";
-import { normalizeAnswer, readableAnswer } from "./normalize";
+import { isClose, type ClosenessForm } from "./fuzzy";
+import { normalizeAnswer, readableAnswer, typedAnswer } from "./normalize";
 import { phraseSeed, pickPhrase, SCHOOLED_PHRASES } from "./phrases";
 import type {
   MergeSuggestion,
@@ -54,7 +54,12 @@ function storedAnswer(
 }
 
 /** One raw group, from its first member in join order. */
-type GroupHead = { listed: boolean; normalized: string; answer: string };
+type GroupHead = {
+  listed: boolean;
+  normalized: string;
+  typedLength: number;
+  answer: string;
+};
 
 /** Every pair of unlisted groups whose normalized answers are close, each once with a < b, sorted. */
 function closePairs(heads: readonly GroupHead[]): MergeSuggestion[] {
@@ -62,10 +67,14 @@ function closePairs(heads: readonly GroupHead[]): MergeSuggestion[] {
     .map((head, group) => ({ ...head, group }))
     .filter((head) => !head.listed);
   const answerOf = ({ answer }: GroupHead) => readableAnswer(answer) || answer;
+  const formOf = ({ normalized, typedLength }: GroupHead): ClosenessForm => ({
+    key: normalized,
+    typedLength,
+  });
   const pairs: MergeSuggestion[] = [];
   unlisted.forEach((a, i) => {
     for (const b of unlisted.slice(i + 1)) {
-      if (isClose(a.normalized, b.normalized)) {
+      if (isClose(formOf(a), formOf(b))) {
         pairs.push({ groups: [a.group, b.group], answers: [answerOf(a), answerOf(b)] });
       }
     }
@@ -90,7 +99,12 @@ export function computeReveal(input: RevealInput): RoundReveal {
       groupByKey.set(key, group);
       groupSizes.push(0);
       const normalized = normalizeAnswer(text);
-      heads.push({ listed: index.has(normalized), normalized, answer });
+      heads.push({
+        listed: index.has(normalized),
+        normalized,
+        typedLength: typedAnswer(text).length,
+        answer,
+      });
     }
     groupSizes[group] += 1;
     return { player, answer, group };

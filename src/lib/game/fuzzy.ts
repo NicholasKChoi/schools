@@ -20,14 +20,17 @@ export function editDistance(a: string, b: string): number {
   return d[a.length][b.length];
 }
 
-/** Edits allowed between two keys, by the shorter key's length. */
-export function maxEdits(a: string, b: string): number {
-  const shorter = Math.min(a.length, b.length);
+/** An answer's normalizeAnswer key, and the length of its typedAnswer form. */
+export type ClosenessForm = { key: string; typedLength: number };
+
+/** Edits allowed between two answers, by the shorter typed length: none under 4, one under 8, else two. */
+export function maxEdits(a: ClosenessForm, b: ClosenessForm): number {
+  const shorter = Math.min(a.typedLength, b.typedLength);
   if (shorter < 4) return 0;
   return shorter < 8 ? 1 : 2;
 }
 
-export function isClose(a: string, b: string): boolean {
+export function isClose(a: ClosenessForm, b: ClosenessForm): boolean {
   const allowed = maxEdits(a, b);
-  return a !== b && allowed > 0 && editDistance(a, b) <= allowed;
+  return a.key !== b.key && allowed > 0 && editDistance(a.key, b.key) <= allowed;
 }
