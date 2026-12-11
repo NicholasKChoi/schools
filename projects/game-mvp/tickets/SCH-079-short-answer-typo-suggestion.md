@@ -50,7 +50,7 @@ Single-component change outside the core control loop; no diagram required.
 - [ ] With `blue` listed, `suggestEntry` returns the entry `blue` for the typed text `bleu`, in either letter case; a test fails at the base (where it returns null).
 - [ ] The same pair at the reveal: two unlisted answers `blue` and `bleu` appear as one merge suggestion from `computeReveal`; a test fails at the base.
 - [ ] No unrelated short answers collide (respec 1): `suggestEntry` and `computeReveal` give no suggestion for `cat`/`bat` or `red`/`rod`, and none for a 3-character answer against a different 4-character answer (`cat`/`cart`). A test fails if the allowance is taken from the longer typed length of the pair instead of the shorter.
-- [ ] Multiword and punctuated answers follow the typed length rule (respec 1): with `blue` listed, `suggestEntry` returns `blue` for `the bleu`, and a test fails at the base. With `bat` listed, `suggestEntry` gives no suggestion for `the cat` or `Cat!`, and that test fails if the leading article or the punctuation is counted in the typed length.
+- [ ] Multiword and punctuated answers follow the typed length rule (respec 1): with `blue` listed, `suggestEntry` returns `blue` for `the bleu`, and a test fails at the base. (respec 2) With `cart` listed, `suggestEntry` gives no suggestion for `the cat` or `Cat!` (typed length 3, so no allowance), and that test fails if the leading article or the punctuation is counted in the typed length.
 - [ ] Trailing-`s` boundary at 4 typed characters (respec 1): with `bats` listed, `suggestEntry` returns `bats` for `cats`, and two unlisted answers `cats` and `bats` appear as one merge suggestion from `computeReveal`; a test fails at the base, where each key is 3 characters.
 - [ ] 8-character boundary (respec 1): a pair that is 8 characters as typed on its shorter side, has a 7-character key, and is at key distance 2 is close. With `penguins` listed, `suggestEntry` returns `penguins` for `pinguens`, and the two as unlisted answers appear as one merge suggestion from `computeReveal`; a test fails at the base, where the 7-character key allows 1 edit.
 - [ ] The allowance still follows the typed length for longer words: an answer that singularize shortens within the 4 to 7 band (for example `krillions` against `krillin`) keeps its current result; a test pins the existing `krillion`/`krillin` behavior.
@@ -68,3 +68,20 @@ none
 - Underspecified: "typed length" had no rule for multiword, article-led, or punctuated answers. Criterion 3 was vague. The two boundaries where the rule changes results (4 typed characters with a trailing `s`, 8 typed characters with a 7-character key) had no criteria. The `maxEdits` comment and CONTEXT.md's `fuzzy.ts` line were missing from the docs to update.
 - Changed: Scope states the typed-form rule (normalizeAnswer's folding and article drop, words joined, no suffix stripping, shorter of the pair) and adds a typed-form export in `normalize.ts`. Criterion 3 now names `cat`/`cart` and the shorter-versus-longer mutation. New criteria cover the multiword case and the two boundaries. The docs criterion covers the `maxEdits` comment, and On merge covers CONTEXT.md.
 - Branch work: no implementation exists on `sch-079-short-answer-typo-suggestion` yet; nothing to keep or discard.
+
+## Re-spec 2 - 2026-12-11
+
+- Underspecified: the multiword criterion listed `bat` (3 characters), so counting the article or punctuation still gave allowance 0 and the mutation could not fail.
+- Changed: that criterion lists the 4-character answer `cart` for the `the cat` and `Cat!` cases.
+- Branch work: no implementation exists yet; nothing to keep or discard.
+
+## Rework 1 - 2026-12-11 (review)
+
+Source: reports/SCH-079-review-8.md; passed tips: none; bounced tip: 42e570f7549ab08fff72bb79896e1538dbbdf20a
+
+### Required fixes
+
+- [ ] SCH-079-implementer-7.md Mutation checks - re-run the mutation check at the final tip for every item `mutation-items.sh <checkout> origin/main` prints (fuzzy.test.ts:38, 39, 42 with its claim rows, 43, 44, 66, 67, 81, 82, at the line numbers of the new tip after the fixes below) and quote the `at` line whose hash matches the final tip's range.
+- [ ] src/lib/game/fuzzy.test.ts:76 - rename the row so its name claims only the article: `["an article is not counted", "the cat", "cart", false],`
+- [ ] src/lib/game/match.ts:64 - (text) replace the line with exactly `/** Every pair of unlisted groups whose answers are close, each once with a < b, sorted. */`
+- [ ] README.md:215 - (text) replace the line with exactly `groups, meaning groups that match no listed entry or alias, whose answers are close by `isClose`. A`
