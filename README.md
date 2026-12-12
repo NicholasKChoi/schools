@@ -112,6 +112,27 @@ Removed records stay in the store. A removed player still counts toward `MAX_PLA
 removed. The record also still counts in the `nextFishColor` input in `joinRoom`, so its fish color
 slot is never reused.
 
+### Joining after a room has started
+
+`joinRoom` (`src/lib/game/service.ts`) accepts a join in every phase except `ended`: the lobby,
+`answering`, and `revealed`. A join to an ended game is refused with `game_ended`. The password and
+name checks apply in every phase.
+
+A round's players are fixed when it starts. `startRound` (`src/lib/game/rules.ts`, through
+`answeringRound`) stores `playerIds` on the round from the players in the room then, leaving out
+removed ones. A player who joins later is not in `round.playerIds`, so `submitAnswer` refuses them with
+`not_in_round`, and the reveal lists none of their answers. They play from the next round that starts,
+which includes them. A player who joins in the lobby is in the first round.
+
+What a late joiner sees, while the round they missed is still on screen:
+
+- During `answering`, `RoundPanel` (`src/components/room/round-view.tsx`) shows a note that they play
+  from the next round, in place of the answer form.
+- During `revealed`, `RevealView` (`src/components/room/reveal-view.tsx`) shows a note of the same kind
+  below the reveal, and "Waiting for the host" like any other non-host viewer.
+- Both notes appear only when a next round exists. A joiner who arrives during the last prompt's round
+  sees no note, because no round follows it.
+
 ### Screen stays awake while a round is answered
 
 A phone's auto-lock would hide the countdown mid-round, so the room screen asks the browser to keep
