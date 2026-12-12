@@ -6,6 +6,7 @@ import type {
   CreateRoomRequest,
   DraftAnswersRequest,
   EndRequest,
+  EndRoundRequest,
   JoinRoomRequest,
   RemovePlayerRequest,
   ReviewRequest,
@@ -150,6 +151,14 @@ export function skipPrompt(
   req: SkipRequest,
 ): Promise<ApiResult<RoomView>> {
   return request("POST", roomPath(roomId, "skip"), session, req);
+}
+
+export function endRound(
+  roomId: string,
+  session: Session,
+  req: EndRoundRequest,
+): Promise<ApiResult<RoomView>> {
+  return request("POST", roomPath(roomId, "end-round"), session, req);
 }
 
 export function endGame(

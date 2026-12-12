@@ -7,6 +7,7 @@ import {
   createRoom,
   draftAnswers,
   endGame,
+  endRound,
   fetchRoomState,
   isAnswerStored,
   isAnswerSuggestion,
@@ -44,6 +45,7 @@ const reviewReq = {
 };
 const skipReq = { roundIndex: 3 };
 const endReq = { from: { phase: "revealed" as const, roundIndex: 2 } };
+const endRoundReq = { roundIndex: 4 };
 const draftReq = { prompt: "Name a US state", regenerate: true };
 const unlockReq = { password: "pack pass" };
 
@@ -179,6 +181,14 @@ const calls: Call[] = [
     method: "POST",
     path: "/api/rooms/room1/end",
     body: endReq,
+    session: host,
+  },
+  {
+    name: "endRound (host)",
+    run: () => endRound("room1", host, endRoundReq),
+    method: "POST",
+    path: "/api/rooms/room1/end-round",
+    body: endRoundReq,
     session: host,
   },
   {

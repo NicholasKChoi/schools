@@ -11,6 +11,7 @@ import type { RoomStore } from "@/lib/store/types";
 import { POST as answerPOST } from "./[roomId]/answer/route";
 import { POST as advancePOST } from "./[roomId]/advance/route";
 import { POST as endPOST } from "./[roomId]/end/route";
+import { POST as endRoundPOST } from "./[roomId]/end-round/route";
 import { POST as joinPOST } from "./[roomId]/join/route";
 import { POST as removePOST } from "./[roomId]/remove/route";
 import { POST as reviewPOST } from "./[roomId]/review/route";
@@ -51,7 +52,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-type Route = "create" | "join" | "state" | "answer" | "advance" | "remove" | "review" | "skip" | "end";
+type Route = "create" | "join" | "state" | "answer" | "advance" | "remove" | "review" | "skip" | "end" | "end-round";
 type SendOptions = { roomId?: string; body?: unknown; rawBody?: string; auth?: string };
 type Sent = { status: number; text: string; body: unknown };
 
@@ -64,10 +65,12 @@ const roomHandlers = {
   review: reviewPOST,
   skip: skipPOST,
   end: endPOST,
+  "end-round": endRoundPOST,
 };
 const REVIEW_BODY = { roundIndex: 0, op: { type: "reject", playerId: UNKNOWN_PLAYER_ID } };
 const SKIP_BODY = { roundIndex: 0 };
 const END_BODY = { from: { phase: "answering", roundIndex: 0 } };
+const END_ROUND_BODY = { roundIndex: 0 };
 
 async function send(route: Route, opts: SendOptions = {}): Promise<Sent> {
   const { roomId = UNKNOWN_ROOM_ID, body, rawBody, auth } = opts;
@@ -237,6 +240,10 @@ describe("body validation precedes auth and room lookup", () => {
     ["end, empty", "end", { rawBody: "" }],
     ["end, from the lobby", "end", { body: { from: { phase: "lobby", roundIndex: null } } }],
     ["end, from ended", "end", { body: { from: { phase: "ended", roundIndex: 0 } } }],
+    ["end-round, not JSON", "end-round", { rawBody: NOT_JSON }],
+    ["end-round, empty", "end-round", { rawBody: "" }],
+    ["end-round, a negative round index", "end-round", { body: { roundIndex: -1 } }],
+    ["end-round, a non-integer round index", "end-round", { body: { roundIndex: 0.5 } }],
   ];
 
   it.each(rows)("%s gives 400 for an unknown room, an existing room, and no header", async (_name, route, bad) => {
@@ -336,8 +343,9 @@ describe("room id handling stays in the service", () => {
     review: REVIEW_BODY,
     skip: SKIP_BODY,
     end: END_BODY,
+    "end-round": END_ROUND_BODY,
   };
-  const rows = (["join", "state", "answer", "advance", "remove", "review", "skip", "end"] as const).flatMap((route) =>
+  const rows = (["join", "state", "answer", "advance", "remove", "review", "skip", "end", "end-round"] as const).flatMap((route) =>
     [
       ["an id that fails the pattern", "bad-id!"],
       ["a well-formed id with no room", UNKNOWN_ROOM_ID],
@@ -419,6 +427,7 @@ describe("failure paths", () => {
     ["review", REVIEW_BODY, { roundIndex: 0, op: { type: "undo" } }],
     ["skip", SKIP_BODY, { roundIndex: "0" }],
     ["end", END_BODY, { from: { phase: "lobby", roundIndex: null } }],
+    ["end-round", END_ROUND_BODY, { roundIndex: -1 }],
   ];
   const host = bearer({ role: "host", token: "tok" });
 
@@ -570,12 +579,13 @@ describe("the review endpoint", () => {
   });
 });
 
-describe("the skip and end endpoints", () => {
+describe("the skip, end, and end-round endpoints", () => {
   type Started = Awaited<ReturnType<typeof startedRoom>>;
 
   it.each<[string, Route, unknown, GamePhase, number]>([
     ["skip starts the next round", "skip", SKIP_BODY, "answering", 1],
     ["end from answering ends the game", "end", END_BODY, "ended", 0],
+    ["end-round reveals the round", "end-round", END_ROUND_BODY, "revealed", 0],
   ])("%s and returns 200 with the host's view", async (_name, route, body, phase, index) => {
     const r = await startedRoom();
     const v = view(await send(route, { roomId: r.roomId, auth: r.host, body }));
@@ -606,15 +616,15 @@ describe("the skip and end endpoints", () => {
       },
     ],
   ];
-  const rows = (["skip", "end"] as const).flatMap((route) =>
+  const bodies = { skip: SKIP_BODY, end: END_BODY, "end-round": END_ROUND_BODY };
+  const rows = (["skip", "end", "end-round"] as const).flatMap((route) =>
     cases.map(([name, code, prepare]) => [route, name, code, prepare] as const),
   );
 
   it.each(rows)("%s with %s gives %s", async (route, _name, code, prepare) => {
     const r = await startedRoom();
     const auth = await prepare(r);
-    const body = route === "skip" ? SKIP_BODY : END_BODY;
-    expectError(await send(route, { roomId: r.roomId, auth: auth || undefined, body }), code);
+    expectError(await send(route, { roomId: r.roomId, auth: auth || undefined, body: bodies[route] }), code);
   });
 });
 

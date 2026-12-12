@@ -16,6 +16,7 @@ import {
   AdvanceRequestSchema,
   CreateRoomRequestSchema,
   EndRequestSchema,
+  EndRoundRequestSchema,
   JoinRoomRequestSchema,
   PromptListSchema,
   RemovePlayerRequestSchema,
@@ -234,6 +235,19 @@ describe("SkipRequestSchema", () => {
     ["a null round index", { roundIndex: null }, false],
   ])("%s", (_name, input, accepted) => {
     expect(SkipRequestSchema.safeParse(input).success).toBe(accepted);
+  });
+});
+
+describe("EndRoundRequestSchema", () => {
+  it.each<[string, unknown, boolean]>([
+    ["round 0", { roundIndex: 0 }, true],
+    ["round 4", { roundIndex: 4 }, true],
+    ["no round index", {}, false],
+    ["a negative round index", { roundIndex: -1 }, false],
+    ["a fractional round index", { roundIndex: 0.5 }, false],
+    ["a string round index", { roundIndex: "0" }, false],
+  ])("%s", (_name, input, accepted) => {
+    expect(EndRoundRequestSchema.safeParse(input).success).toBe(accepted);
   });
 });
 

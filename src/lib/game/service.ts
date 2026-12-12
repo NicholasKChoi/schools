@@ -41,6 +41,7 @@ import {
   type AdvanceRequest,
   type CreateRoomRequest,
   type EndRequest,
+  type EndRoundRequest,
   type JoinRoomRequest,
   type RemovePlayerRequest,
   type ReviewRequest,
@@ -326,21 +327,33 @@ async function storeReveal(
 
 type Finalized = { doc: RoomDoc; reveal: RoundReveal | null };
 
+type FinalizeOptions = {
+  /**
+   * Reveals this round whether or not it is due, while the doc is still `answering` it. Bound to the
+   * requested index, not the re-read doc's, so after a skip lands between attempts the next round is
+   * not revealed.
+   */
+  force?: { roundIndex: number };
+};
+
 /**
- * Moves a due `answering` round to `revealed`. Every write is idempotent, so concurrent or
- * interrupted calls converge. After `SWAP_ATTEMPTS` lost swaps it returns the still-`answering` doc
+ * Moves a due `answering` round, or with `force` the named one, to `revealed`. Every write is
+ * idempotent, so concurrent or interrupted calls converge. After `SWAP_ATTEMPTS` lost swaps it returns the still-`answering` doc
  * without an error, and a later request closes the round.
  */
 async function finalizeRound(
   deps: GameDeps,
   roomId: string,
   doc: RoomDoc,
+  { force }: FinalizeOptions = {},
 ): Promise<Finalized> {
   let current = doc;
   for (let attempt = 0; attempt < SWAP_ATTEMPTS; attempt++) {
-    if (!(await roundIsDue(deps, roomId, current))) {
-      return { doc: current, reveal: null };
-    }
+    const ready =
+      force === undefined
+        ? await roundIsDue(deps, roomId, current)
+        : current.phase === "answering" && current.round?.index === force.roundIndex;
+    if (!ready) return { doc: current, reveal: null };
     const reveal = await storeReveal(deps, roomId, current);
     const next = { ...markRevealed(current), version: current.version + 1 };
     if (await deps.store.swapRoom(roomId, current.version, next)) {
@@ -582,6 +595,32 @@ export async function skipPrompt(
     doc = await loadRoom(deps, roomId);
   }
   throw staleState();
+}
+
+/**
+ * Reveals the answering round now, as its timer would: players with no stored answer get the no-answer
+ * entry. A repeat on the already revealed round returns the view without a write; after lost swaps the
+ * round stays closed and `answering`, and a retry or the timer reveals it.
+ */
+export async function endRound(
+  deps: GameDeps,
+  rawRoomId: string,
+  auth: AuthInput,
+  req: EndRoundRequest,
+): Promise<RoomView> {
+  const room = await authenticate(deps, rawRoomId, auth);
+  if (room.viewer.role !== "host") {
+    throw new GameError("not_host", "Only the host can end the round.");
+  }
+  const { roomId } = room;
+  const settled = (await finalizeRound(deps, roomId, room.doc)).doc;
+  const { doc, reveal } = await finalizeRound(deps, roomId, settled, {
+    force: { roundIndex: req.roundIndex },
+  });
+  if (doc.phase !== "revealed" || doc.round?.index !== req.roundIndex) {
+    throw staleState();
+  }
+  return buildView(deps, { ...room, doc }, reveal);
 }
 
 /**
