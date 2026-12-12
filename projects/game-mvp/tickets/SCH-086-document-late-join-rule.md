@@ -43,3 +43,15 @@ Single-component change outside the core control loop; no diagram required.
 ## Open questions
 
 none
+
+## Rework 1 - 2026-12-12 (review, text)
+
+Source: reports/SCH-086-review-3.md; passed tips: none; bounced tip: ba3c64e685148c157c1ec1cc2c308d2ae0ef77f6
+
+### Findings
+
+- README.md:118: "The password and name checks apply in every phase." is untrue for `ended`; `joinRoom` (src/lib/game/service.ts:166-167) throws `game_ended` before the password (169) or name (172) check.
+
+### Required fixes
+
+- [x] README.md:118 - (text) Replace "The password and name checks apply in every phase." with exactly: "The password and name checks apply in each of those phases; a join to an ended game gets `game_ended` before either check runs."
