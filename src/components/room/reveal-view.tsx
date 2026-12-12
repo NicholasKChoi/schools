@@ -250,7 +250,11 @@ export function RevealView(props: RevealViewProps) {
   const isHost = view.viewer.role === "host";
   const viewer = view.viewer;
   const joinedLate =
-    view.phase === "revealed" && viewer.role === "player" && !view.round?.playerIds.includes(viewer.playerId);
+    view.phase === "revealed" &&
+    view.round !== null &&
+    view.round.index < view.promptCount - 1 &&
+    viewer.role === "player" &&
+    !view.round.playerIds.includes(viewer.playerId);
 
   return (
     <section className="flex flex-col gap-4">

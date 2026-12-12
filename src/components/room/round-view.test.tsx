@@ -408,6 +408,22 @@ describe("RoundView mid-round joiner", () => {
   });
 });
 
+describe("RoundView late joiner on the last round", () => {
+  const danSession: Session = { role: "player", playerId: DAN, token: "dan" };
+
+  it("shows the next-round note on an earlier round but not on the last", () => {
+    renderRound(makeView({ viewer: danViewer, index: 3 }), danSession);
+    expect(screen.getByText(/play from the next round/)).toBeTruthy();
+    cleanup();
+
+    renderRound(makeView({ viewer: danViewer, index: 4 }), danSession);
+
+    expect(screen.getByText("Prompt text number 4")).toBeTruthy();
+    expect(screen.queryByText(/play from the next round/)).toBeNull();
+    expect(input()).toBeNull();
+  });
+});
+
 describe("RoundView time's up", () => {
   it("disables the form at 0", () => {
     renderRound(makeView());

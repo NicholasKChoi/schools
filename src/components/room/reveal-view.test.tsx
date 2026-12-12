@@ -313,8 +313,8 @@ describe("RevealView late joiner", () => {
   const lateSession: Session = { role: "player", playerId: "llllllllllll", token: "t" };
   const note = "You joined after this round started; you play from the next round.";
 
-  function withLateViewer(phase: GamePhase) {
-    const view = makeView(phase, lateViewer);
+  function withLateViewer(phase: GamePhase, roundIndex = 1) {
+    const view = makeView(phase, lateViewer, defaultEntries, roundIndex);
     const players = [...view.players, { playerId: "llllllllllll", name: "Lee", drinks: 0, color: 0 as FishColor }];
     return { ...view, players };
   }
@@ -327,6 +327,19 @@ describe("RevealView late joiner", () => {
     renderReveal(view, lateSession);
 
     expect(screen.getByText(note)).toBeTruthy();
+    expect(screen.getByText("Waiting for the host")).toBeTruthy();
+  });
+
+  it("shows no note on the last round, only waiting, while the round before it shows the note", () => {
+    const before = withLateViewer("revealed", 3);
+    expect(before.promptCount).toBe(5);
+    renderReveal(before, lateSession);
+    expect(screen.getByText(note)).toBeTruthy();
+    cleanup();
+
+    renderReveal(withLateViewer("revealed", 4), lateSession);
+
+    expect(screen.queryByText(note)).toBeNull();
     expect(screen.getByText("Waiting for the host")).toBeTruthy();
   });
 
