@@ -58,7 +58,7 @@ imports and renders the module; the criterion names that test, never "imports no
 - `limits.ts`: `MAX_PLAYERS`, `ROOM_TTL_SECONDS`, `TIMER_OPTIONS`, `POLL_INTERVAL_MS`, id patterns, and
   the other limits.
 - `normalize.ts` and `match.ts`: answer normalization and reveal grouping (`computeReveal`).
-- `suggest.ts` (`suggestEntry`, server-only) and `fuzzy.ts` (`editDistance`, `maxEdits`, `isClose`, server-only): submit-time correction and closeness. `AnswerSuggestion` and `SubmitAnswerResult` are the types; `submitAnswer` now returns `SubmitAnswerResult`.
+- `suggest.ts` (`suggestEntry`, server-only) and `fuzzy.ts` (`editDistance`, `maxEdits`, `isClose`, `ClosenessForm`; server-only; `maxEdits` and `isClose` take forms, and the edit allowance follows the shorter typed length): submit-time correction and closeness. `AnswerSuggestion` and `SubmitAnswerResult` are the types; `submitAnswer` now returns `SubmitAnswerResult`.
 - Claude answer drafting: `POST /api/drafts` (`draftAnswers`, `DraftAnswersRequestSchema`), server-only modules `src/lib/draft/*`, and `DraftStore` in `src/lib/store/draft-store.ts`; env key `ANTHROPIC_API_KEY`.
 - Prompt packs (M4): `POST /api/packs` (`UnlockPacksRequestSchema`; error codes `wrong_password`, `packs_unavailable` 503), server-only modules `src/lib/packs/*` (`PROMPT_PACKS`, `getPack`, `unlock.ts`) with client-safe `src/lib/packs/types.ts`; env key `PACKS_PASSWORD` (server-only).
 
