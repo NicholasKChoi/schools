@@ -42,7 +42,7 @@ Single-component change outside the core control loop; no diagram required.
 
 - [ ] Store contract (runs for the memory store, and for the Redis store whenever its contract run executes): after a record is stored with a `nameKey` and its id is passed as removed, `addPlayer` with a different player id and the same `nameKey` returns `ok`; at the base it returns `name_taken`.
 - [ ] Store contract: with the same `nameKey` held by a record whose id is not in the removed list (while some other id is), `addPlayer` still returns `name_taken`; a test fails if the check skips every record or ignores the list.
-- [ ] Store contract: after a removed holder's name is taken over by a new player, a third `addPlayer` with that `nameKey` and no removed ids returns `name_taken` (the new holder owns the name, in both the memory scan and the Redis index), and `listPlayers` still returns the removed record.
+- [ ] Store contract: after a removed holder's name is taken over by a new player, a third `addPlayer` with that `nameKey`, with the removed holder's id passed as removed, returns `name_taken` (the new holder owns the name, in both the memory scan and the Redis index), and `listPlayers` still returns the removed record. (rework 1)
 - [ ] Store contract: the check order `room_full`, `name_taken`, `id_taken` still holds with removed ids passed, and `room_full` still counts the removed record.
 - [ ] Service test: a player is removed by the host, then `joinRoom` with the same name (and a differently-cased or spaced variant that normalizes to it) succeeds as a new player with a new `playerId`; the removed player's old token still gets `player_removed`; the room view lists the new player and not the removed one. The test replacing "keeps a removed player's name taken" fails at the base.
 - [ ] Service test: removing a player, then two joins with that name: the second gets `name_taken`.
@@ -52,3 +52,12 @@ Single-component change outside the core control loop; no diagram required.
 ## Open questions
 
 none
+
+## Rework 1 - 2026-12-11 (review)
+
+Source: reports/SCH-082-review-4.md; passed tips: none; bounced tip: fffda7bbf7454d8f1fe55bdb7131491168f13607
+
+### Required fixes
+
+- [ ] src/lib/store/room-store.contract.ts:302 - pass the removed holder's id on the third add: `expect(await add(roomId, makePlayer("p3", { nameKey: "bob" }), 50, ["p1"])).toBe("name_taken");`. It fails when memory.ts:108-112 checks only the first stored holder of the nameKey, or when redis.ts:65 writes the names index with HSETNX (before the break: `name_taken`, after: `ok`). Record the claim row (the new holder owns the name) with this break and the failing line.
+- [ ] src/lib/store/memory.test.ts:80 - fill the mutation-record rows for memory.test.ts:80, :110, :124 and redis.test.ts:284 with a break and that assertion's own failing `file:line` (for redis.test.ts:284, the break plus a note that its block is skipped without REDIS_TEST_URL/TOKEN), replacing "n/a".

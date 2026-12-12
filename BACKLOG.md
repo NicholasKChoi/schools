@@ -7,4 +7,3 @@
 
 - (chore) The doc comment on typedAnswer (src/lib/game/normalize.ts:40) says it skips plural and trailing-e stripping but it skips all of singularize, including the ie-to-y rewrite [follow-up SCH-081]
 
-- (docs) Document that a removed player's name can be reused: after the host removes a player, that name is free for a new join; removed records stay stored and still count toward the player cap and fish colors (src/lib/game/service.ts joinRoom/removePlayer, src/lib/store/types.ts RoomStore.addPlayer) [follow-up SCH-082]
