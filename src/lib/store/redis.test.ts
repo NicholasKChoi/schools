@@ -65,7 +65,7 @@ const everyMethod: [string, Call, unknown, string[]][] = [
   ]],
   ["getPrompt", (s) => s.getPrompt(ROOM, 3), null, [`room:{${ROOM}}:prompts`]],
   ["listPlayers", (s) => s.listPlayers(ROOM), [], [`room:{${ROOM}}:players`]],
-  ["addPlayer", (s) => s.addPlayer(ROOM, player, 50, liveExpiresAt()), "ok", [
+  ["addPlayer", (s) => s.addPlayer(ROOM, player, 50, liveExpiresAt(), []), "ok", [
     `room:{${ROOM}}:players`,
     `room:{${ROOM}}:names`,
   ]],
@@ -125,6 +125,20 @@ describe("createRedisRoomStore with a stub client", () => {
     expect(evalFn).not.toHaveBeenCalled();
   });
 
+  it("addPlayer sends the removed ids after the five fixed script arguments", async () => {
+    const { evalFn, redis } = stubRedis(async () => "ok");
+    await createRedisRoomStore(redis).addPlayer(ROOM, player, 50, 123, ["rem1", "rem2"]);
+    expect(evalFn.mock.calls[0][2]).toEqual([
+      player.playerId,
+      player.nameKey,
+      JSON.stringify(player),
+      50,
+      123,
+      "rem1",
+      "rem2",
+    ]);
+  });
+
   it.each(everyMethod)("%s turns a client rejection into store_unavailable", async (_name, call) => {
     const cause = new Error("connection reset");
     const { evalFn, redis } = stubRedis(async () => {
@@ -151,7 +165,7 @@ describe("createRedisRoomStore with a stub client", () => {
   it("turns an unexpected script result into store_unavailable", async () => {
     const { redis } = stubRedis(async () => "maybe");
     const err = await createRedisRoomStore(redis)
-      .addPlayer(ROOM, player, 50, liveExpiresAt())
+      .addPlayer(ROOM, player, 50, liveExpiresAt(), [])
       .catch((e: unknown) => e);
     expect((err as GameError).code).toBe("store_unavailable");
   });
@@ -267,7 +281,7 @@ describe.skipIf(!testUrl || !testToken)("createRedisRoomStore on Redis", () => {
   it("gives every key of a room an expiry", async () => {
     const expiresAt = liveExpiresAt();
     const { store, roomId } = await createdRoom({ expiresAt });
-    expect(await store.addPlayer(roomId, player, 50, expiresAt)).toBe("ok");
+    expect(await store.addPlayer(roomId, player, 50, expiresAt, [])).toBe("ok");
     expect(await store.submitAnswer(roomId, 0, player.playerId, "pear", expiresAt)).toBe("ok");
     await store.closeRound(roomId, 0, expiresAt);
     await store.putReveal(roomId, reveal(0), expiresAt);

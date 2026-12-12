@@ -301,8 +301,8 @@ describe("joinRoom results", () => {
     const doc = await storedDoc(env, roomId);
     const base = { joinedAt: T0, tokenHash: "h" };
     const stored = ((fallbackFishColor("bbbbbbbbbbbb") + 1) % 5) as FishColor;
-    await env.inner.addPlayer(roomId, { ...base, playerId: "aaaaaaaaaaaa", name: "Old", nameKey: "old" }, 50, doc.expiresAt);
-    await env.inner.addPlayer(roomId, { ...base, playerId: "bbbbbbbbbbbb", name: "New", nameKey: "new", color: stored }, 50, doc.expiresAt);
+    await env.inner.addPlayer(roomId, { ...base, playerId: "aaaaaaaaaaaa", name: "Old", nameKey: "old" }, 50, doc.expiresAt, []);
+    await env.inner.addPlayer(roomId, { ...base, playerId: "bbbbbbbbbbbb", name: "New", nameKey: "new", color: stored }, 50, doc.expiresAt, []);
 
     const view = await getRoomView(env.deps, roomId, host);
 
@@ -363,11 +363,11 @@ describe("joinRoom results", () => {
     let existingId = "";
     const tried: string[] = [];
     const env = setup((inner) => ({
-      addPlayer: async (roomId, p, max, expiresAt) => {
-        if (existingId === "") return inner.addPlayer(roomId, p, max, expiresAt);
+      addPlayer: async (roomId, p, max, expiresAt, removed) => {
+        if (existingId === "") return inner.addPlayer(roomId, p, max, expiresAt, removed);
         tried.push(p.playerId);
         const collide = tried.length < ROOM_ID_ATTEMPTS;
-        return inner.addPlayer(roomId, collide ? { ...p, playerId: existingId } : p, max, expiresAt);
+        return inner.addPlayer(roomId, collide ? { ...p, playerId: existingId } : p, max, expiresAt, removed);
       },
     }));
     const { roomId } = await newRoom(env);
@@ -2072,12 +2072,37 @@ describe("rounds and joins after a removal", () => {
     }
   });
 
-  it("keeps a removed player's name taken, and another name joins as a new player", async () => {
+  it.each([["the same name", "Bob", "Bob"], ["a differently cased and spaced name", "  bOB ", "bOB"]])(
+    "lets a new player take a removed player's name with %s, and the removed token stays removed",
+    async (_name, typed, shown) => {
+      const r = await roundRoom();
+      await revealFirstRound(r);
+      await remove(r, playerId(r.bob));
+
+      r.env.clock.now += 1_000;
+      const joined = await joinRoom(r.env.deps, r.roomId, { password: "pizza", name: typed });
+
+      await expectGameError(view(r, r.bob), "player_removed");
+      const players = (await view(r, r.ann)).players;
+      expect(players.map((p) => p.playerId)).toEqual(ids([r.ann, r.late]).concat(joined.playerId));
+      expect(players.find((p) => p.playerId === joined.playerId)?.name).toBe(shown);
+    },
+  );
+
+  it("gives a removed player's name to the first new join only", async () => {
     const r = await roundRoom();
     await revealFirstRound(r);
     await remove(r, playerId(r.bob));
 
-    await expectGameError(joinRoom(r.env.deps, r.roomId, { password: "pizza", name: "Bob" }), "name_taken");
+    await joinRoom(r.env.deps, r.roomId, { password: "pizza", name: "Bob" });
+    await expectGameError(joinRoom(r.env.deps, r.roomId, { password: "pizza", name: "bob" }), "name_taken");
+  });
+
+  it("keeps a removed player out of the next round and lets another name join as a new player", async () => {
+    const r = await roundRoom();
+    await revealFirstRound(r);
+    await remove(r, playerId(r.bob));
+
     r.env.clock.now += 1_000;
     const bobby = await join(r.env, r.roomId, "Bobby");
 

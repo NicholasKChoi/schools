@@ -101,12 +101,14 @@ export function createMemoryRoomStore(
       return [...roomPlayers.values()].sort(byJoinOrder).map(copy);
     },
 
-    async addPlayer(roomId, p, maxPlayers) {
+    async addPlayer(roomId, p, maxPlayers, _expiresAt, removedIds) {
       if (!live(roomId)) return "ok";
       const roomPlayers = getOrCreate(players, roomId, () => new Map());
       if (roomPlayers.size >= maxPlayers) return "room_full";
       for (const other of roomPlayers.values()) {
-        if (other.nameKey === p.nameKey) return "name_taken";
+        if (other.nameKey === p.nameKey && !removedIds.includes(other.playerId)) {
+          return "name_taken";
+        }
       }
       if (roomPlayers.has(p.playerId)) return "id_taken";
       roomPlayers.set(p.playerId, copy(p));
