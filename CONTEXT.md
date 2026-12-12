@@ -16,7 +16,7 @@
   - HTTP API (route handlers, no server actions): `src/app/api/rooms/route.ts` (create) and
     `src/app/api/rooms/[roomId]/{join,state,answer,advance,review,remove,skip,end}/route.ts`, sharing `src/app/api/rooms/http.ts`.
   - Game service (`src/lib/game/service.ts`, server-only): `createRoom`, `joinRoom`, `getRoomView`,
-    `submitAnswer`, `advanceRoom`, `reviewRound`, `removePlayer`, `skipPrompt`, `endGameEarly`, over `GameDeps` (`store`, `now`).
+    `submitAnswer`, `advanceRoom`, `reviewRound`, `removePlayer`, `skipPrompt`, `endGameEarly`, `endRound`, over `GameDeps` (`store`, `now`).
   - Room store (`src/lib/store/*`, server-only): the `RoomStore` seam (`types.ts`), with Upstash Redis
     (`redis.ts`) and in-memory (`memory.ts`) implementations; `getRoomStore()` (`index.ts`) picks Redis
     when the store env is set, memory otherwise, and throws `store_unavailable` in production without it.
@@ -66,7 +66,7 @@ HTTP endpoints (`src/app/api/rooms/**`), authorized with the Bearer header above
 `POST /api/rooms`, `POST /api/rooms/[roomId]/join`, `GET /api/rooms/[roomId]/state`,
 `POST /api/rooms/[roomId]/answer`, `POST /api/rooms/[roomId]/advance`, `POST /api/rooms/[roomId]/review` (host review edits; `reviewRound`, `lockDrinks`),
 `POST /api/rooms/[roomId]/remove` (host removes a player; `removePlayer`, `RemovePlayerRequestSchema`),
-`POST /api/rooms/[roomId]/skip` (`skipPrompt`, `SkipRequestSchema`) and `POST /api/rooms/[roomId]/end` (`endGameEarly`, `EndRequestSchema`); `RoundState.discarded` marks a skipped or ended round whose answers are never revealed.
+`POST /api/rooms/[roomId]/skip` (`skipPrompt`, `SkipRequestSchema`) and `POST /api/rooms/[roomId]/end` (`endGameEarly`, `EndRequestSchema`); `POST /api/rooms/[roomId]/end-round` (`endRound`, `EndRoundRequestSchema`) closes an answering round early for the host (Pencils down); `RoundState.discarded` marks a skipped or ended round whose answers are never revealed.
 
 Room store (`src/lib/store/types.ts`): `RoomStore`. Env keys, read in `src/lib/store/index.ts`:
 `KV_REST_API_URL` and `KV_REST_API_TOKEN`, or `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`.
@@ -80,6 +80,7 @@ Room store (`src/lib/store/types.ts`): `RoomStore`. Env keys, read in `src/lib/s
 | M2 game design | `projects/game-mvp/design/M2.md` (state dir) | host review, drinks, and host controls of M2 |
 | M3 game design | `projects/game-mvp/design/M3.md` (state dir) | aliases, submit correction, reveal merge suggestions, Claude answer drafting |
 | M6 saved packs | `projects/game-mvp/design/M6.md` (state dir) | saved-pack storage (`localStorage` key `schools:packs`, `src/lib/client/saved-packs.ts`) and the create form's "Your packs" and "Save as pack" |
+| M7 Pencils down | `projects/game-mvp/design/M7.md` (state dir) | the host ending an answering round early (`endRound`, `finalizeRound` force) |
 
 ## Out of scope
 

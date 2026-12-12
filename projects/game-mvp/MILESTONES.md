@@ -207,9 +207,9 @@ QR join and play again stay in the backlog.
 
 | id | criterion | kind | covered by | status |
 |----|-----------|------|------------|--------|
-| M7.1 | While a round is answering, the host's controls offer "Pencils down" next to Skip prompt and End game, behind a confirm step like End game's (owner, 2026-12-11). Confirming closes the round and moves it to `revealed` with the answers stored so far, through the same reveal, review, and drink counting as a timer expiry; Skip prompt and End game keep their behavior. | code | SCH-080 | |
-| M7.2 | Every player with no stored answer when the host ends the round counts as no answer on the reveal: schooled, one drink, as after a timeout. | code | SCH-080 | |
-| M7.3 | Only the host can end a round (others get `not_host`). An answer sent after the host ended the round is refused as after the deadline, and a repeated or late end request (double tap, the round already revealed) changes nothing and returns the current state. | code | SCH-080 | |
+| M7.1 | While a round is answering, the host's controls offer "Pencils down" next to Skip prompt and End game, behind a confirm step like End game's (owner, 2026-12-11). Confirming closes the round and moves it to `revealed` with the answers stored so far, through the same reveal, review, and drink counting as a timer expiry; Skip prompt and End game keep their behavior. | code | SCH-080 | done |
+| M7.2 | Every player with no stored answer when the host ends the round counts as no answer on the reveal: schooled, one drink, as after a timeout. | code | SCH-080 | done |
+| M7.3 | Only the host can end a round (others get `not_host`). An answer sent after the host ended the round is refused as after the deadline, and a repeated or late end request (double tap, the round already revealed) changes nothing and returns the current state. | code | SCH-080 | done |
 | M7.4 | The host ends a round early on a Vercel preview deployment with at least 2 phones, one of which has not answered, and sees that phone marked no answer on the reveal. | evidence | | |
 
 ### Delivery sequence
