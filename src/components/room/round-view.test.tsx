@@ -148,7 +148,7 @@ describe("RoundView host viewer", () => {
     renderRound(makeView({ viewer: hostViewer, answeredPlayerIds: [BEN] }), hostSession);
 
     expect(input()).toBeNull();
-    expect(screen.queryAllByRole("button").map((b) => b.textContent)).toEqual(["Skip prompt", "End game"]);
+    expect(screen.queryAllByRole("button").map((b) => b.textContent)).toEqual(["Skip prompt", "Pencils down", "End game"]);
     expect(screen.getByText("Prompt 3 of 5 · No conferring.")).toBeTruthy();
     expect(screen.getByRole("timer").textContent).toBe("60");
     expect(progressRows()).toEqual([

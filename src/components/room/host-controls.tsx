@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { advanceRoom, endGame, skipPrompt, type ApiResult } from "@/lib/client/api";
+import { advanceRoom, endGame, endRound, skipPrompt, type ApiResult } from "@/lib/client/api";
 import { useMounted } from "@/lib/client/use-mounted";
 import type { RoomStateHook } from "@/lib/client/use-room-state";
 import { MIN_PLAYERS_TO_START } from "@/lib/game/limits";
@@ -109,14 +109,24 @@ function ControlPanel({
           </button>
         )}
         {skipIndex !== null && (
-          <button
-            type="button"
-            onClick={() => send(() => skipPrompt(roomId, session, { roundIndex: skipIndex }))}
-            disabled={busy}
-            className={buttonClass}
-          >
-            Skip prompt
-          </button>
+          <>
+            <button
+              type="button"
+              onClick={() => send(() => skipPrompt(roomId, session, { roundIndex: skipIndex }))}
+              disabled={busy}
+              className={buttonClass}
+            >
+              Skip prompt
+            </button>
+            <ConfirmAction
+              label="Pencils down"
+              confirmLabel="Yes, pencils down"
+              cancelLabel="Never mind"
+              disabled={busy}
+              onConfirm={() => send(() => endRound(roomId, session, { roundIndex: skipIndex }))}
+              className={buttonClass}
+            />
+          </>
         )}
         {end !== null && (
           <ConfirmAction
