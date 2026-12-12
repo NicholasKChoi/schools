@@ -69,4 +69,17 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q74
+next: Q75
+
+## Q74: SCH-081 follow-ups: 1 item (a doc-comment wording nit)
+kind: decision
+blocks: none
+options: A) Keep defects only: none are defects, so this deletes it | B) Triage each: ask about it on its own | C) Drop all: delete it
+recommendation: C: it is a wording nit, nothing behaves wrongly
+priority: low
+thread: 1581181820135800872
+
+SCH-081 left one follow-up in the backlog.
+- Nit: the doc comment on typedAnswer (src/lib/game/normalize.ts:40) says it skips plural and trailing-e stripping, but it skips all of singularize, including the ie-to-y rewrite. Wording only; no behavior is wrong.
+
+### Answer
