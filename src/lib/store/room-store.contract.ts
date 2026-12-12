@@ -299,7 +299,9 @@ export function runRoomStoreContract(makeStore: () => RoomStore): void {
         const next = makePlayer("p2", { nameKey: "bob", joinedAt: 200 });
         expect(await add(roomId, old)).toBe("ok");
         expect(await add(roomId, next, 50, ["p1"])).toBe("ok");
-        expect(await add(roomId, makePlayer("p3", { nameKey: "bob" }))).toBe("name_taken");
+        expect(await add(roomId, makePlayer("p3", { nameKey: "bob" }), 50, ["p1"])).toBe(
+          "name_taken",
+        );
         expect(await store.listPlayers(roomId)).toEqual([old, next]);
       });
 
