@@ -95,6 +95,23 @@ the default text color, not a fish color.
 Names inside accessible labels (such as the `aria-label` of the `Remove` button in `PlayerList` and of
 the reveal's `Reject` and `Select` buttons) are plain strings and stay uncolored.
 
+### Joining after a removal
+
+When the host removes a player, a new join may use that player's name. `joinRoom`
+(`src/lib/game/service.ts`) compares names by `nameKey` from `normalizeName`
+(`src/lib/game/schemas.ts`), so a variant that differs only in case or spacing counts as the same
+name. It passes `removedIds(doc)` to `RoomStore.addPlayer` (`src/lib/store/types.ts`), and a stored
+record whose id is on that list does not hold its `nameKey`.
+
+The new join is a new player with its own id and token. The removed player's old token still gets
+`player_removed`. Once the name is taken over, the new player holds it, and a further join with it
+gets `name_taken`.
+
+Removed records stay in the store. A removed player still counts toward `MAX_PLAYERS`
+(`src/lib/game/limits.ts`), so the room can report `room_full` while some of its players are
+removed. The record also still counts in the `nextFishColor` input in `joinRoom`, so its fish color
+slot is never reused.
+
 ### Screen stays awake while a round is answered
 
 A phone's auto-lock would hide the countdown mid-round, so the room screen asks the browser to keep
