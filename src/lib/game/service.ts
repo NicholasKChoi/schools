@@ -338,8 +338,8 @@ type FinalizeOptions = {
 
 /**
  * Moves a due `answering` round, or with `force` the named one, to `revealed`. Every write is
- * idempotent, so concurrent or interrupted calls converge. After `SWAP_ATTEMPTS` lost swaps it returns the still-`answering` doc
- * without an error, and a later request closes the round.
+ * idempotent, so concurrent or interrupted calls converge. After `SWAP_ATTEMPTS` lost swaps it
+ * returns the still-`answering` doc without an error, and a later request closes the round.
  */
 async function finalizeRound(
   deps: GameDeps,

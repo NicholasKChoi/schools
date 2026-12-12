@@ -86,10 +86,8 @@ export const SkipRequestSchema = z.object({
 });
 export type SkipRequest = z.infer<typeof SkipRequestSchema>;
 
-export const EndRoundRequestSchema = z.object({
-  roundIndex: z.number().int().min(0),
-});
-export type EndRoundRequest = z.infer<typeof EndRoundRequestSchema>;
+export const EndRoundRequestSchema = SkipRequestSchema;
+export type EndRoundRequest = SkipRequest;
 
 export const EndRequestSchema = z.object({
   from: z.discriminatedUnion("phase", [
