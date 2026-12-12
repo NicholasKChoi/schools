@@ -308,6 +308,39 @@ describe("RevealView role", () => {
   });
 });
 
+describe("RevealView late joiner", () => {
+  const lateViewer: RoomView["viewer"] = { role: "player", playerId: "llllllllllll", name: "Lee" };
+  const lateSession: Session = { role: "player", playerId: "llllllllllll", token: "t" };
+  const note = "You joined after this round started; you play from the next round.";
+
+  function withLateViewer(phase: GamePhase) {
+    const view = makeView(phase, lateViewer);
+    const players = [...view.players, { playerId: "llllllllllll", name: "Lee", drinks: 0, color: 0 as FishColor }];
+    return { ...view, players };
+  }
+
+  it("tells a player outside the round they play from the next round, and still shows waiting", () => {
+    const view = withLateViewer("revealed");
+    expect(view.players.some((p) => p.playerId === "llllllllllll")).toBe(true);
+    expect(view.round?.playerIds).not.toContain("llllllllllll");
+
+    renderReveal(view, lateSession);
+
+    expect(screen.getByText(note)).toBeTruthy();
+    expect(screen.getByText("Waiting for the host")).toBeTruthy();
+  });
+
+  it.each<[string, RoomView, Session]>([
+    ["a player in the round", makeView("revealed", playerViewer), playerSession],
+    ["the host", { ...withLateViewer("revealed"), viewer: hostViewer }, hostSession],
+    ["a player outside the round when the game has ended", withLateViewer("ended"), lateSession],
+  ])("shows no note to %s", (_name, view, session) => {
+    renderReveal(view, session);
+
+    expect(screen.queryByText(note)).toBeNull();
+  });
+});
+
 describe("RevealView rejected section", () => {
   const rejectedEntry = (playerId: string, name: string, answer: string, group: number | null): RevealEntry =>
     mk(playerId, name, answer, group, { schooled: true, rejected: true });
