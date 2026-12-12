@@ -70,7 +70,7 @@ function RoundPanel({
       {timeUp && <p className="font-body text-lg font-bold text-red">Time&apos;s up. Pencils down.</p>}
       {viewer.role === "player" &&
         (!inRound ? (
-          <p>You joined mid-round; you play from the next round.</p>
+          round.index < view.promptCount - 1 && <p>You joined mid-round; you play from the next round.</p>
         ) : round.myAnswer !== null ? (
           <p className="rounded-xl border-[1.5px] border-dashed border-teal bg-teal-soft px-2.5 py-2">
             Locked in: <strong className="font-bold">{round.myAnswer}</strong>. No take-backs.

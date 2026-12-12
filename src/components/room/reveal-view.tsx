@@ -248,6 +248,13 @@ export function RevealView(props: RevealViewProps) {
   if (view.reveal === null) return null;
   const { entries, suggestions } = view.reveal;
   const isHost = view.viewer.role === "host";
+  const viewer = view.viewer;
+  const joinedLate =
+    view.phase === "revealed" &&
+    view.round !== null &&
+    view.round.index < view.promptCount - 1 &&
+    viewer.role === "player" &&
+    !view.round.playerIds.includes(viewer.playerId);
 
   return (
     <section className="flex flex-col gap-4">
@@ -264,6 +271,7 @@ export function RevealView(props: RevealViewProps) {
       ) : (
         <EntryList entries={entries} review={null} players={view.players} />
       )}
+      {joinedLate && <p>You joined after this round started; you play from the next round.</p>}
       {view.phase === "revealed" &&
         (isHost ? <HostControls {...props} /> : <p>Waiting for the host</p>)}
     </section>
