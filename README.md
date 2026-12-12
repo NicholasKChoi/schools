@@ -116,7 +116,8 @@ slot is never reused.
 
 `joinRoom` (`src/lib/game/service.ts`) accepts a join in every phase except `ended`: the lobby,
 `answering`, and `revealed`. A join to an ended game is refused with `game_ended`. The password and
-name checks apply in every phase.
+name checks apply in each of those phases; a join to an ended game gets `game_ended` before either
+check runs.
 
 A round's players are fixed when it starts. `startRound` (`src/lib/game/rules.ts`, through
 `answeringRound`) stores `playerIds` on the round from the players in the room then, leaving out
