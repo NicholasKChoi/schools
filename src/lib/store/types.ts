@@ -32,13 +32,15 @@ export interface RoomStore {
   /**
    * Checks run in this order and the first hit wins: player count `>= maxPlayers` -> `room_full`;
    * `p.nameKey` already used -> `name_taken`; `p.playerId` already used -> `id_taken`. Any result
-   * other than `ok` writes nothing.
+   * other than `ok` writes nothing. A stored record whose id is in `removedIds` does not hold its
+   * `nameKey`, but still counts toward `maxPlayers`.
    */
   addPlayer(
     roomId: string,
     p: PlayerRecord,
     maxPlayers: number,
     expiresAt: number,
+    removedIds: readonly string[],
   ): Promise<"ok" | "name_taken" | "room_full" | "id_taken">;
   /** The first answer of a player for a round is kept; nothing is written after `closeRound`. */
   submitAnswer(

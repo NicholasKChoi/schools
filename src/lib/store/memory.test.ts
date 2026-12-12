@@ -77,7 +77,7 @@ describe("createMemoryRoomStore expiry", () => {
     const { clock, store } = fakeClockStore();
     const expiresAt = T + 1000;
     expect(await store.createRoom(makeDoc(expiresAt), prompts)).toBe("ok");
-    expect(await store.addPlayer(roomId, player, 50, expiresAt)).toBe("ok");
+    expect(await store.addPlayer(roomId, player, 50, expiresAt, [])).toBe("ok");
     expect(
       await store.submitAnswer(roomId, 0, player.playerId, "apple", expiresAt),
     ).toBe("ok");
@@ -107,7 +107,7 @@ describe("createMemoryRoomStore expiry", () => {
       const { clock, store } = fakeClockStore();
       await setup(store, clock);
       const expiresAt = clock.now + 1000;
-      expect(await store.addPlayer(roomId, player, 50, expiresAt)).toBe("ok");
+      expect(await store.addPlayer(roomId, player, 50, expiresAt, [])).toBe("ok");
       expect(
         await store.submitAnswer(roomId, 0, player.playerId, "apple", expiresAt),
       ).toBe("ok");
@@ -121,7 +121,7 @@ describe("createMemoryRoomStore expiry", () => {
   it("ignores the expiresAt passed to addPlayer", async () => {
     const { store } = fakeClockStore();
     expect(await store.createRoom(makeDoc(T + 1000), prompts)).toBe("ok");
-    expect(await store.addPlayer(roomId, player, 50, T - 1000)).toBe("ok");
+    expect(await store.addPlayer(roomId, player, 50, T - 1000, [])).toBe("ok");
     expect(await store.listPlayers(roomId)).toEqual([player]);
   });
 

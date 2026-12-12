@@ -52,7 +52,14 @@ return 1
 
 const ADD_PLAYER = `${EXPIRE_NEW}
 if redis.call('HLEN', KEYS[1]) >= tonumber(ARGV[4]) then return 'room_full' end
-if redis.call('HEXISTS', KEYS[2], ARGV[2]) == 1 then return 'name_taken' end
+local holder = redis.call('HGET', KEYS[2], ARGV[2])
+if holder then
+  local removed = false
+  for i = 6, #ARGV do
+    if ARGV[i] == holder then removed = true end
+  end
+  if not removed then return 'name_taken' end
+end
 if redis.call('HEXISTS', KEYS[1], ARGV[1]) == 1 then return 'id_taken' end
 redis.call('HSET', KEYS[1], ARGV[1], ARGV[3])
 redis.call('HSET', KEYS[2], ARGV[2], ARGV[1])
@@ -207,13 +214,20 @@ export function createRedisRoomStore(redis: Redis): RoomStore {
           .sort(byJoinOrder);
       }),
 
-    addPlayer: (roomId, p, maxPlayers, expiresAt) =>
+    addPlayer: (roomId, p, maxPlayers, expiresAt, removedIds) =>
       guarded("addPlayer", async () =>
         oneOf(
           await run(
             ADD_PLAYER,
             [playersKey(roomId), namesKey(roomId)],
-            [p.playerId, p.nameKey, JSON.stringify(p), maxPlayers, expiresAt],
+            [
+              p.playerId,
+              p.nameKey,
+              JSON.stringify(p),
+              maxPlayers,
+              expiresAt,
+              ...removedIds,
+            ],
           ),
           ["ok", "name_taken", "room_full", "id_taken"] as const,
         ),

@@ -191,6 +191,7 @@ export async function joinRoom(
       record,
       MAX_PLAYERS,
       doc.expiresAt,
+      removedIds(doc),
     );
     if (result === "ok") return { playerId: record.playerId, token };
     if (result === "name_taken") {

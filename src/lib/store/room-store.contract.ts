@@ -78,8 +78,12 @@ export function runRoomStoreContract(makeStore: () => RoomStore): void {
       return { roomId: doc.roomId, doc, prompts };
     }
 
-    const add = (roomId: string, p: PlayerRecord, maxPlayers = 50) =>
-      store.addPlayer(roomId, p, maxPlayers, liveExpiresAt());
+    const add = (
+      roomId: string,
+      p: PlayerRecord,
+      maxPlayers = 50,
+      removedIds: string[] = [],
+    ) => store.addPlayer(roomId, p, maxPlayers, liveExpiresAt(), removedIds);
     const submit = (roomId: string, round: number, playerId: string, text: string) =>
       store.submitAnswer(roomId, round, playerId, text, liveExpiresAt());
     const put = (roomId: string, reveal: RoundReveal) =>
@@ -273,6 +277,48 @@ export function runRoomStoreContract(makeStore: () => RoomStore): void {
         );
       });
 
+      it("lets a new player take the nameKey of a removed player", async () => {
+        const { roomId } = await createdRoom();
+        expect(await add(roomId, makePlayer("p1", { nameKey: "bob" }))).toBe("ok");
+        expect(await add(roomId, makePlayer("p2", { nameKey: "bob" }))).toBe("name_taken");
+        expect(await add(roomId, makePlayer("p2", { nameKey: "bob" }), 50, ["p1"])).toBe("ok");
+      });
+
+      it("returns name_taken when the holder is not in the removed list but another id is", async () => {
+        const { roomId } = await createdRoom();
+        expect(await add(roomId, makePlayer("p1", { nameKey: "bob" }))).toBe("ok");
+        expect(await add(roomId, makePlayer("p2", { nameKey: "ann" }))).toBe("ok");
+        expect(await add(roomId, makePlayer("p3", { nameKey: "bob" }), 50, ["p2"])).toBe(
+          "name_taken",
+        );
+      });
+
+      it("gives the nameKey to the new player, and keeps the removed record listed", async () => {
+        const { roomId } = await createdRoom();
+        const old = makePlayer("p1", { nameKey: "bob", joinedAt: 100 });
+        const next = makePlayer("p2", { nameKey: "bob", joinedAt: 200 });
+        expect(await add(roomId, old)).toBe("ok");
+        expect(await add(roomId, next, 50, ["p1"])).toBe("ok");
+        expect(await add(roomId, makePlayer("p3", { nameKey: "bob" }))).toBe("name_taken");
+        expect(await store.listPlayers(roomId)).toEqual([old, next]);
+      });
+
+      it("counts a removed record toward maxPlayers", async () => {
+        const { roomId } = await createdRoom();
+        expect(await add(roomId, makePlayer("p1", { nameKey: "bob" }), 1)).toBe("ok");
+        expect(await add(roomId, makePlayer("p2", { nameKey: "bob" }), 1, ["p1"])).toBe(
+          "room_full",
+        );
+      });
+
+      it("returns id_taken for a removed holder's own id, after the removed name check", async () => {
+        const { roomId } = await createdRoom();
+        expect(await add(roomId, makePlayer("p1", { nameKey: "bob" }))).toBe("ok");
+        expect(await add(roomId, makePlayer("p1", { nameKey: "bob" }), 50, ["p1"])).toBe(
+          "id_taken",
+        );
+      });
+
       it("lets exactly one of two concurrent joins with one nameKey win", async () => {
         const { roomId } = await createdRoom();
         const results = await Promise.all([
@@ -441,7 +487,7 @@ export function runRoomStoreContract(makeStore: () => RoomStore): void {
           "a player listPlayers returned",
           async (s, roomId) => {
             const player = makePlayer("p1");
-            expect(await s.addPlayer(roomId, player, 50, liveExpiresAt())).toBe("ok");
+            expect(await s.addPlayer(roomId, player, 50, liveExpiresAt(), [])).toBe("ok");
             (await s.listPlayers(roomId))[0].name = "changed";
             return { actual: await s.listPlayers(roomId), expected: [makePlayer("p1")] };
           },
@@ -450,7 +496,7 @@ export function runRoomStoreContract(makeStore: () => RoomStore): void {
           "the player passed to addPlayer",
           async (s, roomId) => {
             const player = makePlayer("p1");
-            expect(await s.addPlayer(roomId, player, 50, liveExpiresAt())).toBe("ok");
+            expect(await s.addPlayer(roomId, player, 50, liveExpiresAt(), [])).toBe("ok");
             player.name = "changed";
             return { actual: await s.listPlayers(roomId), expected: [makePlayer("p1")] };
           },
@@ -519,7 +565,7 @@ export function runRoomStoreContract(makeStore: () => RoomStore): void {
         const roomId = newRoomId();
         const expired = makeDoc(roomId, { expiresAt: pastExpiresAt() });
         expect(await store.createRoom(expired, makePrompts("old"))).toBe("ok");
-        await store.addPlayer(roomId, makePlayer("p1"), 50, pastExpiresAt());
+        await store.addPlayer(roomId, makePlayer("p1"), 50, pastExpiresAt(), []);
         const prompts = makePrompts("new");
         expect(await store.createRoom(makeDoc(roomId), prompts)).toBe("ok");
         expect(await store.listPlayers(roomId)).toEqual([]);
