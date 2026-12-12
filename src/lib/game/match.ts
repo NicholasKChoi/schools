@@ -61,7 +61,7 @@ type GroupHead = {
   answer: string;
 };
 
-/** Every pair of unlisted groups whose normalized answers are close, each once with a < b, sorted. */
+/** Every pair of unlisted groups whose answers are close, each once with a < b, sorted. */
 function closePairs(heads: readonly GroupHead[]): MergeSuggestion[] {
   const unlisted = heads
     .map((head, group) => ({ ...head, group }))

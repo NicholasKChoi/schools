@@ -73,7 +73,7 @@ describe("isClose", () => {
     ["typed 8 with 7-character keys at distance 2", "pinguens", "penguins", true],
     ["typed 3", "cat", "bat", false],
     ["typed 3 against typed 4", "cat", "cart", false],
-    ["an article and punctuation are not counted", "the cat", "cart", false],
+    ["an article is not counted", "the cat", "cart", false],
     ["a typed 3 with punctuation", "Cat!", "cart", false],
     ["a typed 4 with an article", "the bleu", "blue", true],
     ["a longer word still allows one edit", "krillions", "krillin", true],

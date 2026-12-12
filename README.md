@@ -212,7 +212,7 @@ input. Submitting the same text again sends it with `confirmUnlisted: true`. Edi
 the warning.
 
 **At the reveal.** `computeReveal` (`src/lib/game/match.ts`) records each pair of unlisted answer
-groups, meaning groups that match no listed entry or alias, whose normalized answers are close. A
+groups, meaning groups that match no listed entry or alias, whose answers are close by `isClose`. A
 listed group is never in a pair. `buildRoomView` (`src/lib/game/rules.ts`) strips these pairs from
 every viewer but the host. The host gets them only in the revealed phase, minus pairs already merged
 and pairs with a group whose members are all rejected. The host acts on a pair through the review
