@@ -29,6 +29,7 @@ the M3 design doc (state dir, design/M3.md), statements that become untrue, each
 - Submit correction section, step 3: "`isClose(n, f)`" compares keys only; it now compares the typed answer's and each form's `ClosenessForm`. Ranking still uses `editDistance` on keys.
 - `computeReveal` row "pairs" in the behavior table: "whose normalized keys are `isClose`".
 - Extension-points row "tuning closeness": check it still holds (`maxEdits` remains the only threshold).
+- Defaults section, "Threshold" line: "0 edits under 4 characters, 1 for 4–7, and 2 for 8 or more (normalized)" states the thresholds by key length; restate them as read on the shorter typed length.
 - The M3.3 task-table row names `isClose`/`editDistance`/`maxEdits`; add `typedAnswer` and `ClosenessForm` only if that row lists the exported surface.
 
 The implementer searches the state dir design docs and CONTEXT.md for any other statement of the key-length rule (`maxEdits`, `isClose`, `min(a.length`, "very short") and fixes the design docs; CONTEXT.md's `fuzzy.ts` line is handled by SCH-079's On merge. The README Answer correction text is SCH-079's and is not touched here.
@@ -43,7 +44,7 @@ Single-component change outside the core control loop; no diagram required.
 
 - [ ] The M3 design doc's Fuzzy section states that `maxEdits` and `isClose` decide by the shorter of the two answers' typed lengths (the `typedAnswer` form, before plural and trailing-`e` stripping), that `editDistance` is still measured between `normalizeAnswer` keys, and that the 0/1/2 thresholds are unchanged. Review checks it against `fuzzy.ts` and `normalize.ts` at the merged code.
 - [ ] No statement in the M3 design doc still says all three Fuzzy functions take keys or that the allowance is by key length; the Fuzzy section's samples state their allowance by typed length, and one sample shows a key shorter than its typed form.
-- [ ] The M3 design doc's module table, Submit correction step 3, and the `computeReveal` pairs row describe the closeness check consistently with the Fuzzy section.
+- [ ] (respec 1) The M3 design doc's module table, Submit correction step 3, the `computeReveal` pairs row, and the Defaults "Threshold" line describe the closeness check consistently with the Fuzzy section.
 - [ ] Every function, type, and file name the edited statements use exists at the merged code with that signature (review reads `fuzzy.ts`, `normalize.ts`, `suggest.ts`, `match.ts`).
 - [ ] Only design docs change; no source, test, or README file is in the diff.
 - [ ] No INVARIANTS.md regressions
@@ -51,3 +52,9 @@ Single-component change outside the core control loop; no diagram required.
 ## Open questions
 
 none
+
+## Re-spec 1 - 2026-12-11
+
+- Underspecified: the Defaults "Threshold" line in the M3 design doc also states the allowance by key length and was missing from Scope.
+- Changed: added it to Scope's statements list and to criterion 3's consistency list.
+- Nothing in the code branch is affected; this is a docs-only ticket.
