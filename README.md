@@ -186,8 +186,8 @@ about the typed text before it stores anything.
 
 - A typed answer that normalizes to a listed entry name is stored as typed.
 - An exact alias of an entry, or a text close to an entry name or alias (`isClose` in
-  `src/lib/game/fuzzy.ts`: the tolerance grows with the answer's length, and very short answers are
-  never close), is not stored. The call returns `{ suggestion }` carrying the entry's name instead.
+  `src/lib/game/fuzzy.ts`: the tolerance grows with the length of the answer as typed, before plural
+  or trailing-`e` stripping, and an answer under 4 typed characters is never close), is not stored. The call returns `{ suggestion }` carrying the entry's name instead.
 - An alias goes to the lowest-index entry that lists it. Otherwise the closest form wins, and a tie goes
   to the lower entry index.
 - A suggestion changes no round state: the player has not answered yet.
@@ -212,7 +212,7 @@ input. Submitting the same text again sends it with `confirmUnlisted: true`. Edi
 the warning.
 
 **At the reveal.** `computeReveal` (`src/lib/game/match.ts`) records each pair of unlisted answer
-groups, meaning groups that match no listed entry or alias, whose normalized answers are close. A
+groups, meaning groups that match no listed entry or alias, whose answers are close by `isClose`. A
 listed group is never in a pair. `buildRoomView` (`src/lib/game/rules.ts`) strips these pairs from
 every viewer but the host. The host gets them only in the revealed phase, minus pairs already merged
 and pairs with a group whose members are all rejected. The host acts on a pair through the review

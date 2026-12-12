@@ -1,6 +1,13 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { editDistance, isClose, maxEdits } from "./fuzzy";
+import { editDistance, isClose, maxEdits, type ClosenessForm } from "./fuzzy";
+import { normalizeAnswer, typedAnswer } from "./normalize";
+
+const form = (key: string, typedLength = key.length): ClosenessForm => ({ key, typedLength });
+const typedForm = (text: string): ClosenessForm => ({
+  key: normalizeAnswer(text),
+  typedLength: typedAnswer(text).length,
+});
 
 describe("editDistance", () => {
   it.each<[string, string, number]>([
@@ -21,15 +28,20 @@ describe("editDistance", () => {
 });
 
 describe("maxEdits", () => {
-  it.each<[string, string, number]>([
-    ["abc", "abcdefghij", 0],
-    ["abcd", "abcdefghij", 1],
-    ["abcdefg", "abcdefghij", 1],
-    ["abcdefgh", "abcdefghij", 2],
-    ["abcdefghij", "abcdefghijkl", 2],
-  ])("%j and %j allow %i", (a, b, expected) => {
-    expect(maxEdits(a, b)).toBe(expected);
-    expect(maxEdits(b, a)).toBe(expected);
+  it.each<[number, number, number]>([
+    [3, 10, 0],
+    [4, 10, 1],
+    [7, 10, 1],
+    [8, 10, 2],
+    [10, 12, 2],
+  ])("typed lengths %i and %i allow %i", (a, b, expected) => {
+    expect(maxEdits(form("x", a), form("y", b))).toBe(expected);
+    expect(maxEdits(form("y", b), form("x", a))).toBe(expected);
+  });
+
+  it("follows the typed length, not the key length", () => {
+    expect(maxEdits(form("abc", 4), form("abcdefghij"))).toBe(1);
+    expect(maxEdits(form("abcdefg", 8), form("abcdefghij"))).toBe(2);
   });
 });
 
@@ -51,7 +63,22 @@ describe("isClose", () => {
     ["longer keys at distance 3", "abcdefghijkl", "abcdefghixyz", false],
     ["lengths differ, shorter key 3", "cat", "cats", false],
   ])("%s: %j / %j", (_name, a, b, expected) => {
-    expect(isClose(a, b)).toBe(expected);
-    expect(isClose(b, a)).toBe(expected);
+    expect(isClose(form(a), form(b))).toBe(expected);
+    expect(isClose(form(b), form(a))).toBe(expected);
+  });
+
+  it.each<[string, string, string, boolean]>([
+    ["a typed 4 that keys to 3", "bleu", "blue", true],
+    ["a typed 4 plural that keys to 3", "cats", "bats", true],
+    ["typed 8 with 7-character keys at distance 2", "pinguens", "penguins", true],
+    ["typed 3", "cat", "bat", false],
+    ["typed 3 against typed 4", "cat", "cart", false],
+    ["an article is not counted", "the cat", "cart", false],
+    ["a typed 3 with punctuation", "Cat!", "cart", false],
+    ["a typed 4 with an article", "the bleu", "blue", true],
+    ["a longer word still allows one edit", "krillions", "krillin", true],
+  ])("by typed length: %s: %j / %j", (_name, a, b, expected) => {
+    expect(isClose(typedForm(a), typedForm(b))).toBe(expected);
+    expect(isClose(typedForm(b), typedForm(a))).toBe(expected);
   });
 });
