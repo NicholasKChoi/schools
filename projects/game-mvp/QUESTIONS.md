@@ -69,7 +69,7 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q75
+next: Q76
 
 ## Q74: SCH-081 follow-ups: 1 item (a doc-comment wording nit)
 kind: decision
@@ -81,5 +81,18 @@ thread: 1581181820135800872
 
 SCH-081 left one follow-up in the backlog.
 - Nit: the doc comment on typedAnswer (src/lib/game/normalize.ts:40) says it skips plural and trailing-e stripping, but it skips all of singularize, including the ie-to-y rewrite. Wording only; no behavior is wrong.
+
+### Answer
+
+## Q75: Host notice for a late join: how should it be handled?
+kind: decision
+blocks: none
+options: A) milestone: needs a design | B) standalone bug | C) standalone chore | D) docs | E) drop
+recommendation: A: it adds visible behavior and may change the RoomView contract
+research: reports/SCH-085-ticket-1.md
+thread: 1581362299296415764
+
+The host gets no notice when a player joins after the game has started; the name just appears in the player list. The ticket agent says this adds visible behavior and needs a design, so it is not a chore.
+- Open design choices: notice form (toast, banner, or mark on the row), duration and dismissal, which phases count as after start, and client-side detection versus a new server field on RoomView/PlayerView.
 
 ### Answer

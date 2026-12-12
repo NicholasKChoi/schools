@@ -8,3 +8,4 @@
 
 - (chore) The doc comment on typedAnswer (src/lib/game/normalize.ts:40) says it skips plural and trailing-e stripping but it skips all of singularize, including the ie-to-y rewrite [follow-up SCH-081]
 
+- The host gets no notice when a player joins after the game has started: the name just appears in the player list on the host phone. Seen locally 2026-12-12 in a Playwright run. (owner via session, 2026-12-12)
