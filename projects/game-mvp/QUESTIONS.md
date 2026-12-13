@@ -69,7 +69,7 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q77
+next: Q78
 
 ## Q74: SCH-081 follow-ups: 1 item (a doc-comment wording nit)
 kind: decision
@@ -97,16 +97,17 @@ The host gets no notice when a player joins after the game has started; the name
 
 ### Answer
 
-## Q76: M7.4: try Pencils down on a preview with 2+ phones
+## Q77: M7 is done: run the milestone retro
 kind: handoff
 blocks: M7 (The host can end a round early and reveal what is in)
-options: A) Done, it works | B) Not now | C) Found a problem
-recommendation: A: once you have checked it
+options: A) Done | B) Not now
+recommendation: A: run it when you are at a terminal
 priority: low
-thread: 1581723502271143986
+thread: 1581723717447454770
+retro: M7
 
-M7 code is merged (M7.1 to M7.3 done). M7.4 needs a check only you can do. Nothing else waits on it.
-- On a Vercel preview with at least 2 phones, start a round, leave one phone unanswered, tap Pencils down as host, confirm.
-- Check that the unanswered phone is marked no answer on the reveal.
+M7 (host ends a round early) is fully done: M7.4 was confirmed on a preview. The milestone retro is due and runs only in an interactive session. Nothing else waits on it; the next milestone does not start until it runs.
+- In a terminal in the code repo, run: /code-factory:manage game-mvp retro
+- Proceeds without it: Q74 and Q75 below, which you can answer from here.
 
 ### Answer
