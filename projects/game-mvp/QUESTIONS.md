@@ -69,7 +69,7 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q76
+next: Q77
 
 ## Q74: SCH-081 follow-ups: 1 item (a doc-comment wording nit)
 kind: decision
@@ -94,5 +94,19 @@ thread: 1581362299296415764
 
 The host gets no notice when a player joins after the game has started; the name just appears in the player list. The ticket agent says this adds visible behavior and needs a design, so it is not a chore.
 - Open design choices: notice form (toast, banner, or mark on the row), duration and dismissal, which phases count as after start, and client-side detection versus a new server field on RoomView/PlayerView.
+
+### Answer
+
+## Q76: M7.4: try Pencils down on a preview with 2+ phones
+kind: handoff
+blocks: M7 (The host can end a round early and reveal what is in)
+options: A) Done, it works | B) Not now | C) Found a problem
+recommendation: A: once you have checked it
+priority: low
+thread: 1581723502271143986
+
+M7 code is merged (M7.1 to M7.3 done). M7.4 needs a check only you can do. Nothing else waits on it.
+- On a Vercel preview with at least 2 phones, start a round, leave one phone unanswered, tap Pencils down as host, confirm.
+- Check that the unanswered phone is marked no answer on the reveal.
 
 ### Answer
